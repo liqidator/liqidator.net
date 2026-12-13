@@ -293,19 +293,20 @@ fun edgeAllowed(from: String, to: String) = when {
 ---
 
 ### Task 7: Protobuf contract checks
+**Status: DONE**, approved by human 2026-12-14 ("yes") after review-fix loop run-01 (APPROVED WITH NON-BLOCKING FINDINGS, 0 fix rounds; ARCHITECTURE-011 and TECHNOLOGY-002 PARTIAL accepted; F1/F3 to Task 8, F2 deferred, F4 human decision before Phase 4). Commit 69ed8d5; verified: clean build green incl. verifyProtoContracts, ArchitectureTest 2/2.
 **ADRs:** ARCHITECTURE-011 ("protobuf compatibility"), TECHNOLOGY-008 ("backward-compatible field numbers, reserve removed fields"), ARCHITECTURE-010
 
 **Files:**
 - Create: `contracts/integration/proto/buf.yaml`
 - Modify: `backend/build.gradle.kts` (task `verifyProtoContracts`, an `Exec` running `docker run --rm -v <repo>:/w bufbuild/buf@sha256:<pinned digest> …`), `docs/licenses/approvals.md` ("Build toolchain": buf, Apache-2.0)
 
-- [ ] **Step 1:** In `buf.yaml`, configure the module `contracts/integration/proto` with the `STANDARD` lint rules and `FILE` breaking rules.
-- [ ] **Step 2: Add `verifyProtoContracts` and make `check` depend on it.** It runs:
+- [x] **Step 1:** In `buf.yaml`, configure the module `contracts/integration/proto` with the `STANDARD` lint rules and `FILE` breaking rules.
+- [x] **Step 2: Add `verifyProtoContracts` and make `check` depend on it.** It runs:
   - `buf lint`
   - `buf breaking --against '.git#branch=main,subdir=contracts/integration/proto'`
-- [ ] **Step 3: Run it.** `./gradlew verifyProtoContracts`. Expected: PASS, or lint findings on `users.proto`, which get fixed only if no field number or name changes.
-- [ ] **Step 4: Negative check (do not commit).** Change `string user_id = 1;` to `= 3;` in `users.proto`. Expected: FAIL from buf breaking. Revert.
-- [ ] **Step 5: Docs and commit.** `implementation-gaps.md`: proto checks enforced. Then commit.
+- [x] **Step 3: Run it.** `./gradlew verifyProtoContracts`. Expected: PASS, or lint findings on `users.proto`, which get fixed only if no field number or name changes.
+- [x] **Step 4: Negative check (do not commit).** Change `string user_id = 1;` to `= 3;` in `users.proto`. Expected: FAIL from buf breaking. Revert.
+- [x] **Step 5: Docs and commit.** `implementation-gaps.md`: proto checks enforced. Then commit.
 
 **Done when:** Step 4 fails as expected and `./gradlew build` is green.
 
