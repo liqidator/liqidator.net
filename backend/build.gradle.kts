@@ -1,8 +1,20 @@
 import org.gradle.api.plugins.JavaPluginExtension
 
-plugins { alias(libs.plugins.spring.boot) apply false }
+buildscript { configurations.classpath { resolutionStrategy.activateDependencyLocking() } }
+plugins {
+    base
+    alias(libs.plugins.spring.boot) apply false
+}
 allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
 val javaVersion = libs.versions.java.get().toInt()
+allprojects {
+    dependencyLocking { lockAllConfigurations() }
+    tasks.register("resolveAndLockAll") {
+        notCompatibleWithConfigurationCache("resolves configurations at execution time")
+        doFirst { require(gradle.startParameter.isWriteDependencyLocks) { "run with --write-locks" } }
+        doLast { configurations.filter { it.isCanBeResolved }.forEach { it.resolve() } }
+    }
+}
 subprojects {
     if (path != ":platform") {
         apply(plugin = "java-library")
@@ -17,3 +29,27 @@ subprojects {
         tasks.withType<Test>().configureEach { useJUnitPlatform() }
     }
 }
+
+// Lock state is a strict constraint, so a catalog downgrade is silently ignored without this check.
+val catalog = the<VersionCatalogsExtension>().named("libs")
+val verifyLocksMatchCatalog = tasks.register("verifyLocksMatchCatalog") {
+    group = "verification"
+    val pinned = catalog.libraryAliases.map { catalog.findLibrary(it).get().get() }
+        .filter { !it.versionConstraint.requiredVersion.isEmpty() }
+        .associate { it.module.toString() to it.versionConstraint.requiredVersion } +
+        catalog.pluginAliases.map { catalog.findPlugin(it).get().get() }
+            .associate { "${it.pluginId}:${it.pluginId}.gradle.plugin" to it.version.requiredVersion }
+    val lockFiles = fileTree(rootDir) { include("**/*gradle.lockfile") }
+    doLast {
+        val stale = lockFiles.files.flatMap { file ->
+            file.readLines().filter { !it.startsWith("#") && !it.startsWith("empty=") }.mapNotNull { line ->
+                val gav = line.substringBefore('=')
+                val expected = pinned[gav.substringBeforeLast(':')]
+                if (expected == null || gav.substringAfterLast(':') == expected) null
+                else "${file.relativeTo(rootDir)}: $gav, catalog says $expected"
+            }
+        }
+        if (stale.isNotEmpty()) throw GradleException("Lock state does not match the catalog; re-lock:\n" + stale.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(verifyLocksMatchCatalog) }
