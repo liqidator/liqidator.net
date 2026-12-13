@@ -7,4 +7,5 @@
 - CycloneDX SBOMs are generated on every build; storing them as a CI artifact and comparing changes: Phase 0 plan, Task 8.
 - Build-plugin dependencies with advisories are raised by constraints in `backend/build.gradle.kts` (guava 33.7.2-jre, commons-lang3 3.18.0; versions in the catalog). Remove each override once the plugin ships a fixed version itself. Build-classpath advisories are not checked automatically.
 - Gradle project edges (ARCHITECTURE-006/007/008, IDENTITY-005) and Java package roots (ARCHITECTURE-004) are enforced in `check` by `verifyProjectGraph` and `verifyPackageLayout`. A new kind of project (e.g. `:contracts:*` stubs) needs a rule there first.
+- BFF exposes no endpoints until Phase 4 authentication (ARCHITECTURE-012). Health probes are to be decided in Phase 7.
 - CI enforcement: Phase 0 plan, Task 8. Until then `./gradlew build` is run by hand.
