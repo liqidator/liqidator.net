@@ -112,10 +112,18 @@ val verifyPackageLayout = tasks.register("verifyPackageLayout") {
         val bcs = rootProject.allprojects.map { it.path }.filter { it.startsWith(":bc:") }.map { it.removePrefix(":bc:") }
         val misplaced = rootProject.allprojects.flatMap { p ->
             val src = p.file("src")
-            p.fileTree(src) { include("*/java/**/*.java") }.files
-                .map { it.relativeTo(src).invariantSeparatorsPath }
-                .filterNot { packageAllowed(p.path, it.split('/').drop(2).joinToString("/"), bcs) }
-                .map { "${p.path}: src/$it" }
+            p.fileTree(src) { include("*/java/**/*.java") }.files.mapNotNull { f ->
+                val rel = f.relativeTo(src).invariantSeparatorsPath
+                val dir = rel.split('/').drop(2).dropLast(1).joinToString("/") + "/"
+                // shortcut: first package line by regex, no comment or string parsing; upgrade if a source embeds one before it
+                val declared = Regex("""(?m)^\s*package\s+([\w.]+)\s*;""").find(f.readText())?.groupValues?.get(1)?.replace('.', '/')?.plus("/")
+                when {
+                    !packageAllowed(p.path, dir, bcs) -> "${p.path}: src/$rel"
+                    declared == null -> "${p.path}: src/$rel (no package declaration)"
+                    declared != dir -> "${p.path}: src/$rel (declares package ${declared.removeSuffix("/").replace('/', '.')}, folder is ${dir.removeSuffix("/").replace('/', '.')})"
+                    else -> null
+                }
+            }
         }
         if (misplaced.isNotEmpty()) throw GradleException("Java sources outside their package root (ARCHITECTURE-004):\n" + misplaced.joinToString("\n"))
     }
