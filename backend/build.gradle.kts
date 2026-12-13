@@ -1,14 +1,18 @@
+import org.cyclonedx.gradle.CyclonedxDirectTask
 import org.gradle.api.plugins.JavaPluginExtension
 
 buildscript { configurations.classpath { resolutionStrategy.activateDependencyLocking() } }
 plugins {
     base
     alias(libs.plugins.spring.boot) apply false
+    alias(libs.plugins.cyclonedx) // TECHNOLOGY-010: direct SBOM per project, aggregate at root
 }
 allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
 val javaVersion = libs.versions.java.get().toInt()
 allprojects {
     dependencyLocking { lockAllConfigurations() }
+    // A lenient SBOM silently drops what did not resolve, e.g. a dependency missing from the lock state.
+    tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") { failOnUnresolvedDependencies = true }
     tasks.register("resolveAndLockAll") {
         notCompatibleWithConfigurationCache("resolves configurations at execution time")
         doFirst { require(gradle.startParameter.isWriteDependencyLocks) { "run with --write-locks" } }
@@ -53,3 +57,4 @@ val verifyLocksMatchCatalog = tasks.register("verifyLocksMatchCatalog") {
     }
 }
 tasks.named("check") { dependsOn(verifyLocksMatchCatalog) }
+tasks.named("build") { dependsOn(tasks.named("cyclonedxBom")) }

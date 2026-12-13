@@ -2,6 +2,7 @@
 java = "25"
 spring-boot = "4.2.0" # OSS support until 2027-12-31; advisories checked 2026-12-13
 spring-modulith = "2.2.0" # built on Boot 4.2.0; no support end date published; advisories checked 2026-12-13
+cyclonedx = "3.6.1" # Apache-2.0; latest release 2026-11-13
 # Gradle 9.9.4 (wrapper): advisories checked 2026-12-13.
 
 [libraries]
@@ -16,3 +17,4 @@ junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
