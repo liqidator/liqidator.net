@@ -144,6 +144,7 @@
 ---
 
 ### Task 3: CycloneDX SBOMs (per-project and combined)
+**Status: DONE**, approved by human 2026-12-13 ("go on with task 3") after independent review (APPROVED WITH NON-BLOCKING FINDINGS; M1, L1, L2 fixed in 0f16763, L3/L4 deferred, see ledger). Commits ca0b57f, 0f16763; re-verified: clean build green, ArchitectureTest 2/2.
 **ADRs:** TECHNOLOGY-010, ARCHITECTURE-010
 
 **Files:**
@@ -154,16 +155,16 @@
 **Interfaces:**
 - Produces: per-project SBOMs plus a combined one. Record the actual output path in `docs/README.md` (referred to below as `<aggregate>`). Root `build` depends on the task that generates them.
 
-- [ ] **Step 1: Add the plugin.** `org.cyclonedx.bom`, latest release, pinned in the catalog. Apply it at the root and configure per-project ("direct") and combined ("aggregate") output, including transitive dependencies of every resolvable configuration. Hook it into `build`.
-- [ ] **Step 2: Re-lock and re-checksum** (Task 2 procedure).
-- [ ] **Step 3: Verify the content.** Run `./gradlew build`, then:
+- [x] **Step 1: Add the plugin.** `org.cyclonedx.bom`, latest release, pinned in the catalog. Apply it at the root and configure per-project ("direct") and combined ("aggregate") output, including transitive dependencies of every resolvable configuration. Hook it into `build`.
+- [x] **Step 2: Re-lock and re-checksum** (Task 2 procedure).
+- [x] **Step 3: Verify the content.** Run `./gradlew build`, then:
   - `grep -o 'pkg:maven/org.springframework/spring-core@[^"]*' <aggregate>` shows the locked version.
   - `grep -o 'pkg:maven/ch.qos.logback/logback-core@[^"]*' <aggregate>` finds it, which proves transitive dependencies are included.
   - `grep -o 'pkg:maven/net.liqidator.app/[a-z-]*' <aggregate> | sort -u` lists all 8 projects.
-- [ ] **Step 4: Docs.**
+- [x] **Step 4: Docs.**
   - `docs/README.md`: the SBOM path.
   - `implementation-gaps.md`: SBOM generation done; "store as CI artifact / compare changes: Task 8".
-- [ ] **Step 5: Commit.** `git add backend docs && git commit -m "Generate per-project and aggregate CycloneDX SBOMs on build"`
+- [x] **Step 5: Commit.** `git add backend docs && git commit -m "Generate per-project and aggregate CycloneDX SBOMs on build"`
 
 **Done when:** all three greps in Step 3 succeed.
 
