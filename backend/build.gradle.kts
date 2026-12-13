@@ -1,3 +1,8 @@
+import com.github.jk1.license.LicenseReportExtension
+import com.github.jk1.license.filter.DependencyFilter
+import com.github.jk1.license.filter.LicenseBundleNormalizer
+import com.github.jk1.license.render.CsvReportRenderer
+import com.github.jk1.license.render.ReportRenderer
 import org.cyclonedx.gradle.CyclonedxDirectTask
 import org.cyclonedx.model.Component
 import org.gradle.api.plugins.JavaPluginExtension
@@ -11,6 +16,7 @@ plugins {
     base
     alias(libs.plugins.spring.boot) apply false
     alias(libs.plugins.cyclonedx) // TECHNOLOGY-010: direct SBOM per project, aggregate at root
+    alias(libs.plugins.license.report) // ARCHITECTURE-010, TECHNOLOGY-015: license gate
 }
 allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
 val javaVersion = libs.versions.java.get().toInt()
@@ -130,3 +136,46 @@ val verifyPackageLayout = tasks.register("verifyPackageLayout") {
 }
 tasks.named("check") { dependsOn(verifyPackageLayout) }
 tasks.named("build") { dependsOn(tasks.named("cyclonedxBom")) }
+
+// ARCHITECTURE-010, TECHNOLOGY-015: every configuration of every project, plus the plugin classpath, must carry
+// an allowlisted license or a human approval. Only our bundle normalizes names: an unknown name fails closed.
+licenseReport {
+    projects = allprojects.toTypedArray()
+    buildScriptProjects = arrayOf(project)
+    configurations = LicenseReportExtension.ALL
+    filters = arrayOf<DependencyFilter>(LicenseBundleNormalizer(file("config/licenses/license-normalizer-bundle.json").path, false))
+    renderers = arrayOf<ReportRenderer>(CsvReportRenderer()) // typed: checkLicense appends its JSON renderer
+    allowedLicensesFile = file("config/licenses/allowed-licenses.json")
+}
+// Every module on the locked plugin classpath must appear in the license report (ARCHITECTURE-010: plugins too).
+val verifyPluginLicenseCoverage = tasks.register("verifyPluginLicenseCoverage") {
+    group = "verification"
+    dependsOn("generateLicenseReport")
+    val lock = file("buildscript-gradle.lockfile")
+    val report = file("${licenseReport.absoluteOutputDir}/licenses.csv")
+    doLast {
+        val reported = report.readLines().drop(1).map { it.substringBefore(',').trim('"') }.toSet()
+        val missing = lock.readLines().filter { !it.startsWith("#") && !it.startsWith("empty=") }
+            .map { it.substringBefore('=') }.filter { it !in reported }
+        if (missing.isNotEmpty()) throw GradleException("Plugin classpath modules missing from the license report:\n" + missing.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(tasks.named("checkLicense"), verifyPluginLicenseCoverage) }
+
+// ARCHITECTURE-010 "Record license evidence": the report is kept in docs and must match the resolved graph.
+val licenseCsv = file("${licenseReport.absoluteOutputDir}/licenses.csv")
+val licenseInventory = file("../docs/licenses/inventory.csv")
+tasks.register("updateLicenseInventory") {
+    dependsOn("generateLicenseReport")
+    doLast { licenseCsv.copyTo(licenseInventory, overwrite = true) }
+}
+val verifyLicenseInventory = tasks.register("verifyLicenseInventory") {
+    group = "verification"
+    dependsOn("generateLicenseReport")
+    mustRunAfter("updateLicenseInventory")
+    doLast {
+        if (!licenseInventory.exists() || licenseInventory.readText() != licenseCsv.readText())
+            throw GradleException("docs/licenses/inventory.csv does not match the license report; run ./gradlew updateLicenseInventory")
+    }
+}
+tasks.named("check") { dependsOn(verifyLicenseInventory) }

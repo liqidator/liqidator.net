@@ -1,0 +1,48 @@
+{
+  "allowedLicenses": [
+    {
+      "moduleLicense": "Apache-2.0"
+    },
+    {
+      "moduleLicense": "MIT"
+    },
+    {
+      "moduleLicense": "BSD-2-Clause"
+    },
+    {
+      "moduleLicense": "BSD-3-Clause"
+    },
+    {
+      "moduleLicense": "EPL-2.0"
+    },
+    {
+      "moduleLicense": "ISC"
+    },
+    {
+      "moduleLicense": "CC0-1.0"
+    },
+    {
+      "moduleLicense": "MPL-2.0"
+    },
+    {
+      "moduleName": "aopalliance:aopalliance",
+      "moduleVersion": "1.0"
+    },
+    {
+      "moduleName": "org.antlr:antlr4-runtime",
+      "moduleVersion": "4.7.2"
+    },
+    {
+      "moduleName": "org.springframework.boot:org.springframework.boot.gradle.plugin",
+      "moduleVersion": "4.2.0"
+    },
+    {
+      "moduleName": "org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin",
+      "moduleVersion": "3.6.1"
+    },
+    {
+      "moduleName": "com.github.jk1.dependency-license-report:com.github.jk1.dependency-license-report.gradle.plugin",
+      "moduleVersion": "3.1.6"
+    }
+  ]
+}

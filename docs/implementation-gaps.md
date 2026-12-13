@@ -1,5 +1,6 @@
 # Explicit implementation gaps
-- CycloneDX and automated license gate are mandatory ADR/CI requirements but not yet wired; do not merge dependency changes until implemented.
+- CycloneDX SBOM and the license gate run in every local `./gradlew build`, but CI does not enforce them yet (Phase 0 plan, Task 8); do not merge dependency changes until then.
+- License gate (ARCHITECTURE-010, TECHNOLOGY-015) is enforced locally over every configuration of every project and over the build-plugin classpath; license evidence is kept in `docs/licenses/inventory.csv`. Parallel Gradle builds are off because the license report resolves all projects from the root.
 - Flyway is selected, but migrations and runtime integration are not implemented.
 - gRPC .proto sample exists, but protobuf Gradle code generation, gRPC server/client and compatibility checks are not yet wired.
 - HTTP/2 property is set; TLS/ingress negotiation and actual runtime behavior not verified.
