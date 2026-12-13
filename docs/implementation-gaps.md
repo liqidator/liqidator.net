@@ -5,5 +5,5 @@
 - HTTP/2 property is set; TLS/ingress negotiation and actual runtime behavior not verified.
 - Verification checksums were recorded from the first download (trust on first use); they detect later changes, not an already compromised artifact.
 - CycloneDX SBOMs are generated on every build; storing them as a CI artifact and comparing changes: Phase 0 plan, Task 8.
-- Known advisories on the build-plugin classpath only (not in the applications): guava 33.7.1-jre GHSA-xxph-c9ww-hj94 (HIGH, via CycloneDX plugin), commons-lang3 3.16.0 GHSA-j288-q9x7-2f5v (MODERATE, via Spring Boot plugin). Not yet decided whether to override plugin dependencies.
+- Build-plugin dependencies with advisories are raised by constraints in `backend/build.gradle.kts` (guava 33.7.2-jre, commons-lang3 3.18.0; versions in the catalog). Remove each override once the plugin ships a fixed version itself. Build-classpath advisories are not checked automatically.
 - CI enforcement: Phase 0 plan, Task 8. Until then `./gradlew build` is run by hand.

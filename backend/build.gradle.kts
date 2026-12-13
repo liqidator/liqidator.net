@@ -1,7 +1,12 @@
 import org.cyclonedx.gradle.CyclonedxDirectTask
+import org.cyclonedx.model.Component
 import org.gradle.api.plugins.JavaPluginExtension
 
-buildscript { configurations.classpath { resolutionStrategy.activateDependencyLocking() } }
+buildscript {
+    configurations.classpath { resolutionStrategy.activateDependencyLocking() }
+    // Raise plugin-internal dependencies that have known advisories (versions in the catalog).
+    dependencies { constraints { classpath(libs.guava); classpath(libs.commons.lang3) } }
+}
 plugins {
     base
     alias(libs.plugins.spring.boot) apply false
@@ -12,7 +17,10 @@ val javaVersion = libs.versions.java.get().toInt()
 allprojects {
     dependencyLocking { lockAllConfigurations() }
     // A lenient SBOM silently drops what did not resolve, e.g. a dependency missing from the lock state.
-    tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") { failOnUnresolvedDependencies = true }
+    tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+        failOnUnresolvedDependencies = true
+        if (project.path.startsWith(":apps:")) projectType = Component.Type.APPLICATION // deployables (TECHNOLOGY-013)
+    }
     tasks.register("resolveAndLockAll") {
         notCompatibleWithConfigurationCache("resolves configurations at execution time")
         doFirst { require(gradle.startParameter.isWriteDependencyLocks) { "run with --write-locks" } }
@@ -38,6 +46,8 @@ subprojects {
 val catalog = the<VersionCatalogsExtension>().named("libs")
 val verifyLocksMatchCatalog = tasks.register("verifyLocksMatchCatalog") {
     group = "verification"
+    // Lock files are rewritten only after the build, so checking them during --write-locks always sees the old state.
+    onlyIf { !gradle.startParameter.isWriteDependencyLocks }
     val pinned = catalog.libraryAliases.map { catalog.findLibrary(it).get().get() }
         .filter { !it.versionConstraint.requiredVersion.isEmpty() }
         .associate { it.module.toString() to it.versionConstraint.requiredVersion } +
