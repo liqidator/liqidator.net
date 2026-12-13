@@ -49,19 +49,21 @@
 ---
 
 ### Task 0: Repository and toolchain (human steps)
+**Status: DONE** (human, 2026-12-13; verified: Temurin 25.0.5.1, Gradle 9.9.4, Docker 29.10.1, `main` = 60c3e00).
 **ADRs:** TECHNOLOGY-001
 
-- [ ] **Step 1:** In WSL: `cd ~/projects/liqidator.net && git init -b main`.
-- [ ] **Step 2:** In the parent repo, add `liqidator.net/` to `~/projects/.gitignore`. That's your repo, so you decide how to commit it.
-- [ ] **Step 3:** Install SDKMAN, then `sdk install java <latest 25.x>-tem` and `sdk install gradle` (latest 9.x; used once, to create the wrapper).
-- [ ] **Step 4: Verify.** `java -version && gradle --version && docker info --format '{{.ServerVersion}}'`. Expected: Temurin 25, Gradle 9.x, a Docker server version.
-- [ ] **Step 5:** `git add -A && git commit -m "Import architecture scaffold and ADRs"`, then `git switch -c phase-0`.
+- [x] **Step 1:** In WSL: `cd ~/projects/liqidator.net && git init -b main`.
+- [x] **Step 2:** In the parent repo, add `liqidator.net/` to `~/projects/.gitignore`. That's your repo, so you decide how to commit it.
+- [x] **Step 3:** Install SDKMAN, then `sdk install java <latest 25.x>-tem` and `sdk install gradle` (latest 9.x; used once, to create the wrapper).
+- [x] **Step 4: Verify.** `java -version && gradle --version && docker info --format '{{.ServerVersion}}'`. Expected: Temurin 25, Gradle 9.x, a Docker server version.
+- [x] **Step 5:** `git add -A && git commit -m "Import architecture scaffold and ADRs"`, then `git switch -c phase-0`.
 
 **Done when:** `main` holds the imported scaffold, you are on `phase-0`, and Step 4 prints the three versions.
 
 ---
 
 ### Task 1: Wrapper, catalog-only versions, toolchain, green build
+**Status: DONE**, approved by human 2026-12-13. Commit 2dd106e; clean build green, ArchitectureTest 2/2.
 **ADRs:** TECHNOLOGY-001, -002, -003, -004; ARCHITECTURE-004, -007, -010
 
 **Files:**
@@ -73,21 +75,21 @@
 **Interfaces:**
 - Produces: `./gradlew build` works; catalog plugin alias `libs.plugins.spring.boot`; catalog version `java`; root `check` exists for later tasks to hook into; `docs/licenses/approvals.md` with a "Build toolchain" table.
 
-- [ ] **Step 1: Check versions (TECHNOLOGY-003, root `README.md`).**
+- [x] **Step 1: Check versions (TECHNOLOGY-003, root `README.md`).**
   - Confirm on Maven Central that `spring-boot-dependencies:4.2.0` and `spring-modulith-bom:2.2.0` exist, and that Modulith's compatibility table pairs them.
   - Confirm on spring.io/projects that both lines are still in OSS support today.
   - Search GitHub Security Advisories and NVD for open advisories on both versions and on the chosen Gradle version.
   - If anything fails, pick the latest supported patch and report the change to the human before going on.
   - Record the result as a comment in `libs.versions.toml`, next to each version: `# supported until <date>; advisories checked 2026-MM-DD`.
-- [ ] **Step 2: Create the wrapper.**
+- [x] **Step 2: Create the wrapper.**
   - Run `gradle wrapper --gradle-version <latest 9.x> --distribution-type bin --gradle-distribution-sha256-sum <sha from gradle.org/release-checksums>`.
   - Then check that the `sha256sum` of `gradle-wrapper.jar` equals the published `gradle-<v>-wrapper.jar.sha256`.
   - Expected: the checksums match, and `distributionSha256Sum` is present.
-- [ ] **Step 3: All versions from the catalog (TECHNOLOGY-002).**
+- [x] **Step 3: All versions from the catalog (TECHNOLOGY-002).**
   - Add `[plugins] spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }` and, at the root, use `alias(libs.plugins.spring.boot) apply false`.
   - Set the toolchain to `JavaLanguageVersion.of(libs.versions.java.get().toInt())` and `vendor = JvmVendorSpec.ADOPTIUM` (TECHNOLOGY-001).
   - Expected: `grep -rnE '(version\s*[("]|:[0-9]+\.[0-9]+|JavaLanguageVersion\.of\([0-9])' backend --include=*.kts` finds nothing.
-- [ ] **Step 4: Write the failing module-detection test** (ARCHITECTURE-004, -007; TECHNOLOGY-004). The exact set of four also forces a test change, and therefore the ARCHITECTURE-003 question, whenever a BC is added:
+- [x] **Step 4: Write the failing module-detection test** (ARCHITECTURE-004, -007; TECHNOLOGY-004). The exact set of four also forces a test change, and therefore the ARCHITECTURE-003 question, whenever a BC is added:
 
 ```java
 @Test void detectsAllBoundedContexts() {
@@ -98,22 +100,23 @@
 }
 ```
 
-- [ ] **Step 5: Run it.** `./gradlew :apps:core-app:test`. Expected: `detectsAllBoundedContexts` and `verify` both pass. If detection fails, fix the scanning, not the assertion.
-- [ ] **Step 6: Record the toolchain (ARCHITECTURE-010, TECHNOLOGY-001).**
+- [x] **Step 5: Run it.** `./gradlew :apps:core-app:test`. Expected: `detectsAllBoundedContexts` and `verify` both pass. If detection fails, fix the scanning, not the assertion.
+- [x] **Step 6: Record the toolchain (ARCHITECTURE-010, TECHNOLOGY-001).**
   - Create `docs/licenses/approvals.md` with a "Build toolchain" table: `| component | version | license | source | approved by | date |`.
   - Rows: Temurin JDK (GPL-2.0-with-Classpath-exception) and Gradle (Apache-2.0).
   - **Stop:** the JDK license isn't on the allowlist, so a human fills in "approved by" before the commit.
-- [ ] **Step 7: Full build.** `./gradlew build`. Expected: `BUILD SUCCESSFUL` and both boot jars in `apps/*/build/libs`.
-- [ ] **Step 8: Docs.**
+- [x] **Step 7: Full build.** `./gradlew build`. Expected: `BUILD SUCCESSFUL` and both boot jars in `apps/*/build/libs`.
+- [x] **Step 8: Docs.**
   - `README.md`: remove "Gradle wrapper … remain to be added".
   - `implementation-gaps.md`: wrapper done; "CI enforcement: Task 8".
-- [ ] **Step 9: Commit.** `git add backend docs README.md && git commit -m "Add wrapper, catalog-only versions, Temurin 25 toolchain, BC detection test"`
+- [x] **Step 9: Commit.** `git add backend docs README.md && git commit -m "Add wrapper, catalog-only versions, Temurin 25 toolchain, BC detection test"`
 
 **Done when:** Steps 2, 3, 5 and 7 meet their expected results, and the JDK row is human-approved.
 
 ---
 
 ### Task 2: Dependency locking and verification metadata
+**Status: DONE**, approved after independent review 2026-12-13 (APPROVED WITH NON-BLOCKING FINDINGS L1–L4, see ledger). Commit 37498be; re-verified: clean build green, ArchitectureTest 2/2.
 **ADRs:** TECHNOLOGY-002, ARCHITECTURE-010
 
 **Files:**
@@ -125,16 +128,16 @@
 - Consumes: the build from Task 1.
 - Produces: task `resolveAndLockAll` (run with `--write-locks`). The documented procedure for changing dependencies, which every later task follows: change the catalog → `resolveAndLockAll --write-locks` → `--write-verification-metadata sha256 build` → (from Task 6 on) `updateLicenseInventory`.
 
-- [ ] **Step 1: Turn on locking.**
+- [x] **Step 1: Turn on locking.**
   - `allprojects { dependencyLocking { lockAllConfigurations() } }`, plus `resolveAndLockAll` as in the Gradle user guide ("Locking all configurations at once").
   - Root `buildscript { configurations.classpath { resolutionStrategy.activateDependencyLocking() } }`.
-- [ ] **Step 2: Write the locks.** `./gradlew resolveAndLockAll --write-locks`. Expected: a `gradle.lockfile` in every subproject, and `buildscript-gradle.lockfile` at the root.
-- [ ] **Step 3: Write the checksums.** `./gradlew --write-verification-metadata sha256 build`, then a plain `./gradlew build`. Expected: both pass, and `verification-metadata.xml` exists.
-- [ ] **Step 4: Negative check (do not commit).** Bump `spring-modulith` in the catalog to another existing version, then run `./gradlew build`. Expected: FAIL with a lock-state (or verification) error naming spring-modulith. Revert with `git checkout backend/gradle/libs.versions.toml`.
-- [ ] **Step 5: Docs.**
+- [x] **Step 2: Write the locks.** `./gradlew resolveAndLockAll --write-locks`. Expected: a `gradle.lockfile` in every subproject, and `buildscript-gradle.lockfile` at the root.
+- [x] **Step 3: Write the checksums.** `./gradlew --write-verification-metadata sha256 build`, then a plain `./gradlew build`. Expected: both pass, and `verification-metadata.xml` exists.
+- [x] **Step 4: Negative check (do not commit).** Bump `spring-modulith` in the catalog to another existing version, then run `./gradlew build`. Expected: FAIL with a lock-state (or verification) error naming spring-modulith. Revert with `git checkout backend/gradle/libs.versions.toml`.
+- [x] **Step 5: Docs.**
   - `implementation-gaps.md`: locking and verification done.
   - `docs/README.md`: add a "Changing dependencies" line with the procedure from the Interfaces block.
-- [ ] **Step 6: Commit.** `git add backend docs && git commit -m "Lock all configurations including buildscript; record checksums"`
+- [x] **Step 6: Commit.** `git add backend docs && git commit -m "Lock all configurations including buildscript; record checksums"`
 
 **Done when:** Steps 2–4 meet their expected results.
 
