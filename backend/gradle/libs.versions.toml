@@ -1,8 +1,8 @@
 [versions]
 java = "25"
-spring-boot = "4.2.0"
-spring-modulith = "2.2.0"
-# Reconfirm patch levels and plugin compatibility before first build.
+spring-boot = "4.2.0" # OSS support until 2027-12-31; advisories checked 2026-12-13
+spring-modulith = "2.2.0" # built on Boot 4.2.0; no support end date published; advisories checked 2026-12-13
+# Gradle 9.9.4 (wrapper): advisories checked 2026-12-13.
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -13,3 +13,6 @@ spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-we
 spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
