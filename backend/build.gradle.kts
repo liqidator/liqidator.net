@@ -67,4 +67,58 @@ val verifyLocksMatchCatalog = tasks.register("verifyLocksMatchCatalog") {
     }
 }
 tasks.named("check") { dependsOn(verifyLocksMatchCatalog) }
+
+// Allowed Gradle project edges, encoding only what the ADRs state.
+val forbiddenBcEdges = setOf(":bc:users" to ":bc:identity")              // IDENTITY-005
+fun edgeAllowed(from: String, to: String) = when {
+    to == ":platform" || to.startsWith(":contracts:") -> true            // TECHNOLOGY-002, -008
+    to.startsWith(":apps:") -> false                                     // deployables are never libraries
+    from.startsWith(":bc:") -> to.startsWith(":bc:") && (from to to) !in forbiddenBcEdges // ARCHITECTURE-006
+    from.startsWith(":bff:") || from == ":apps:bff-app" -> to.startsWith(":bff:")         // ARCHITECTURE-006
+    from == ":apps:core-app" -> to.startsWith(":bc:")                    // ARCHITECTURE-007
+    else -> false                                                        // new project kinds need a rule first
+}
+fun edgeAdr(from: String, to: String) = when {
+    (from to to) in forbiddenBcEdges -> "IDENTITY-005"
+    from == ":apps:core-app" || to.startsWith(":apps:") -> "ARCHITECTURE-007"
+    else -> "ARCHITECTURE-006"
+}
+val verifyProjectGraph = tasks.register("verifyProjectGraph") {
+    group = "verification"
+    notCompatibleWithConfigurationCache("reads every project's declared dependencies")
+    doLast {
+        // Root is excluded: it holds no code, and the CycloneDX aggregate depends on every project from there.
+        val edges = rootProject.subprojects.flatMap { p ->
+            p.configurations.flatMap { it.dependencies.withType<ProjectDependency>() }.map { p.path to it.path }
+        }.toSet()
+        val problems = edges.filterNot { (from, to) -> edgeAllowed(from, to) }.map { (from, to) -> "$from -> $to (${edgeAdr(from, to)})" } +
+            rootProject.allprojects.filterNot { it.projectDir.startsWith(rootDir) }.map { "${it.path} lies outside ${rootDir} (ARCHITECTURE-008)" }
+        if (problems.isNotEmpty()) throw GradleException("Forbidden project structure:\n" + problems.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(verifyProjectGraph) }
+
+// ARCHITECTURE-004: each project's Java sources stay in its own package root.
+fun packageAllowed(project: String, file: String, bcs: List<String>) = when {
+    project.startsWith(":bc:") -> file.startsWith("net/liqidator/app/core/${project.removePrefix(":bc:")}/")
+    project.startsWith(":bff:") || project == ":apps:bff-app" -> file.startsWith("net/liqidator/app/bff/")
+    project == ":apps:core-app" -> file.startsWith("net/liqidator/app/core/") && bcs.none { file.startsWith("net/liqidator/app/core/$it/") }
+    else -> false                                                        // no Java sources expected elsewhere
+}
+val verifyPackageLayout = tasks.register("verifyPackageLayout") {
+    group = "verification"
+    notCompatibleWithConfigurationCache("reads every project's source tree")
+    doLast {
+        val bcs = rootProject.allprojects.map { it.path }.filter { it.startsWith(":bc:") }.map { it.removePrefix(":bc:") }
+        val misplaced = rootProject.allprojects.flatMap { p ->
+            val src = p.file("src")
+            p.fileTree(src) { include("*/java/**/*.java") }.files
+                .map { it.relativeTo(src).invariantSeparatorsPath }
+                .filterNot { packageAllowed(p.path, it.split('/').drop(2).joinToString("/"), bcs) }
+                .map { "${p.path}: src/$it" }
+        }
+        if (misplaced.isNotEmpty()) throw GradleException("Java sources outside their package root (ARCHITECTURE-004):\n" + misplaced.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(verifyPackageLayout) }
 tasks.named("build") { dependsOn(tasks.named("cyclonedxBom")) }
