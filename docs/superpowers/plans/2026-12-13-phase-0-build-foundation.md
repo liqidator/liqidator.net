@@ -222,17 +222,18 @@ fun edgeAllowed(from: String, to: String) = when {
 ---
 
 ### Task 5: Remove the unauthenticated BFF endpoint
+**Status: DONE**, approved by human 2026-12-13 ("approved") after review-fix loop run-01 (APPROVED WITH NON-BLOCKING FINDINGS, 0 fix rounds; F1 to Task 6, F2/F3 to Phase 4/7). Commit edb424c; re-verified: clean build green, ArchitectureTest 2/2, BFF /api/status 404.
 **ADRs:** ARCHITECTURE-005 ("Authenticate and authorize both public and private endpoints"), ARCHITECTURE-012
 
 **Files:**
 - Delete: `backend/apps/bff-app/src/main/java/net/liqidator/app/bff/StatusController.java`
 - Docs: `docs/implementation-gaps.md`
 
-- [ ] **Step 1: Check it exists.** `grep -rn '@GetMapping\|@RequestMapping\|@RestController' backend/apps/bff-app/src backend/bff` lists `StatusController`.
-- [ ] **Step 2: Delete it.** Delete `StatusController.java`. `ChannelGateway` stays; it's still a bean.
-- [ ] **Step 3: Verify.** Run the grep from Step 1 again (expected: no output), then `./gradlew build` (expected: green).
-- [ ] **Step 4: Docs.** `implementation-gaps.md`: "BFF exposes no endpoints until Phase 4 authentication (ARCHITECTURE-012). Health probes are to be decided in Phase 7."
-- [ ] **Step 5: Commit.** `git commit -am "Remove unauthenticated /api/status (ARCHITECTURE-005)"`
+- [x] **Step 1: Check it exists.** `grep -rn '@GetMapping\|@RequestMapping\|@RestController' backend/apps/bff-app/src backend/bff` lists `StatusController`.
+- [x] **Step 2: Delete it.** Delete `StatusController.java`. `ChannelGateway` stays; it's still a bean.
+- [x] **Step 3: Verify.** Run the grep from Step 1 again (expected: no output), then `./gradlew build` (expected: green).
+- [x] **Step 4: Docs.** `implementation-gaps.md`: "BFF exposes no endpoints until Phase 4 authentication (ARCHITECTURE-012). Health probes are to be decided in Phase 7."
+- [x] **Step 5: Commit.** `git commit -am "Remove unauthenticated /api/status (ARCHITECTURE-005)"`
 
 **Done when:** the Step 3 grep returns nothing and the build is green.
 
