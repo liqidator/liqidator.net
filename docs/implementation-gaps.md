@@ -2,7 +2,7 @@
 - CycloneDX SBOMs are generated in every `./gradlew build` (TECHNOLOGY-010); CI does not store or compare them yet (Phase 0 plan, Task 8).
 - License gate (ARCHITECTURE-010, TECHNOLOGY-015) runs on demand via `./gradlew licenseGate`, not in `build`; it covers every configuration of every project and the build-plugin classpath. CI reporting: Phase 0 plan, Task 8. Release enforcement is not implemented (no release pipeline, Phase 7); license evidence is kept in `docs/licenses/inventory.csv`. Parallel Gradle builds are off because the license report resolves all projects from the root.
 - Flyway is selected, but migrations and runtime integration are not implemented.
-- gRPC .proto sample exists, but protobuf Gradle code generation, gRPC server/client and compatibility checks are not yet wired.
+- gRPC .proto sample exists; buf lint and breaking checks against `main` run in `./gradlew build` (`verifyProtoContracts`, needs Docker). Protobuf Gradle code generation and gRPC server/client are not yet wired. `users.proto` keeps package `liqidator.users.v1` outside `liqidator/users/v1/`: lint rule PACKAGE_DIRECTORY_MATCH is ignored for that file, because moving it would break compatibility against `main`.
 - HTTP/2 property is set; TLS/ingress negotiation and actual runtime behavior not verified.
 - Verification checksums were recorded from the first download (trust on first use); they detect later changes, not an already compromised artifact.
 - CycloneDX SBOMs are generated on every build; storing them as a CI artifact and comparing changes: Phase 0 plan, Task 8.

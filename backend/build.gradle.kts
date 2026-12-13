@@ -226,3 +226,19 @@ tasks.register("licenseGate") {
     description = "Verifies licenses, plugin license coverage and the license inventory (not part of build)"
     dependsOn("checkLicense", verifyPluginLicenseCoverage, verifyLicenseInventory)
 }
+
+// TECHNOLOGY-008, ARCHITECTURE-011: buf lint and breaking-change check of the proto contracts against main.
+// buf 1.76.0 (Apache-2.0), pinned by digest (TECHNOLOGY-010); needs Docker. Repo mounted read-only.
+val bufImage = "bufbuild/buf@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed"
+fun bufCommand(vararg args: String) = listOf("docker", "run", "--rm", "-e", "BUF_CACHE_DIR=/tmp/buf",
+    "-v", "${rootDir.parentFile.absolutePath}:/w:ro", "-w", "/w/contracts/integration/proto", bufImage) + args
+val verifyProtoLint = tasks.register<Exec>("verifyProtoLint") { commandLine(bufCommand("lint")) }
+val verifyProtoBreaking = tasks.register<Exec>("verifyProtoBreaking") {
+    commandLine(bufCommand("breaking", "--against", "/w/.git#branch=main,subdir=contracts/integration/proto"))
+}
+val verifyProtoContracts = tasks.register("verifyProtoContracts") {
+    group = "verification"
+    description = "buf lint and buf breaking against main for contracts/integration/proto"
+    dependsOn(verifyProtoLint, verifyProtoBreaking)
+}
+tasks.named("check") { dependsOn(verifyProtoContracts) }
