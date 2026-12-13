@@ -1,0 +1,4 @@
+server:
+  http2:
+    enabled: true
+# HTTPS/TLS and ingress ALPN configuration must be provided by deployment.

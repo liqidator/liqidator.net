@@ -1,0 +1,15 @@
+[versions]
+java = "25"
+spring-boot = "4.2.0"
+spring-modulith = "2.2.0"
+# Reconfirm patch levels and plugin compatibility before first build.
+
+[libraries]
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
+spring-context = { module = "org.springframework:spring-context" }
+spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
+spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

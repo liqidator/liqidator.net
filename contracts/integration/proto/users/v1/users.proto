@@ -1,0 +1,7 @@
+syntax = "proto3";
+package liqidator.users.v1;
+option java_package = "net.liqidator.app.contracts.users.v1";
+option java_multiple_files = true;
+service UsersService { rpc GetUser(GetUserRequest) returns (GetUserResponse); }
+message GetUserRequest { string user_id = 1; }
+message GetUserResponse { string user_id = 1; string email = 2; }
