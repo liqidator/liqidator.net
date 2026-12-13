@@ -171,6 +171,7 @@
 ---
 
 ### Task 4: Structural rules (project graph and package layout)
+**Status: DONE**, approved by human 2026-12-13 ("commit F1, mark 4 done") after review-fix loop run-01 (review 1 APPROVED WITH NON-BLOCKING FINDINGS; F1 made blocking by human and fixed in 0a050a5; review 2 APPROVED WITH NON-BLOCKING FINDINGS, F2-F7 deferred). Commits eb629fd, 0a050a5; re-verified: clean build green, ArchitectureTest 2/2.
 **ADRs:** ARCHITECTURE-004, -006, -007, -008, -011; IDENTITY-005
 
 **Files:**
@@ -180,8 +181,8 @@
 **Interfaces:**
 - Produces: tasks `verifyProjectGraph` and `verifyPackageLayout` (group `verification`); root `check` depends on both.
 
-- [ ] **Step 1: Show the gap first.** Temporarily add `implementation(project(":bc:users"))` to `bff/gateway/build.gradle.kts`. Run `./gradlew build`. Expected right now: PASS, which shows nothing catches it yet. Keep the change for Step 3.
-- [ ] **Step 2: Implement `verifyProjectGraph`.**
+- [x] **Step 1: Show the gap first.** Temporarily add `implementation(project(":bc:users"))` to `bff/gateway/build.gradle.kts`. Run `./gradlew build`. Expected right now: PASS, which shows nothing catches it yet. Keep the change for Step 3.
+- [x] **Step 2: Implement `verifyProjectGraph`.**
   - Collect `(project.path, ProjectDependency.path)` over every configuration of every subproject.
   - Fail with a `GradleException` that lists each forbidden edge and the ADR it breaks.
   - Also fail if any project's `projectDir` lies outside `rootDir` (ARCHITECTURE-008: frontends stay outside the build).
@@ -199,22 +200,22 @@ fun edgeAllowed(from: String, to: String) = when {
 }
 ```
 
-- [ ] **Step 3: Run with the forbidden edge in place.** `./gradlew verifyProjectGraph`. Expected: FAIL naming `:bff:gateway -> :bc:users`. Revert the change.
-- [ ] **Step 4: BC direction checks.**
+- [x] **Step 3: Run with the forbidden edge in place.** `./gradlew verifyProjectGraph`. Expected: FAIL naming `:bff:gateway -> :bc:users`. Revert the change.
+- [x] **Step 4: BC direction checks.**
   - Temporarily add `:bc:identity → :bc:users`: expected PASS.
   - Add `:bc:authorization → :bc:users`: expected PASS (ARCHITECTURE-006 allows BC → BC).
   - Add `:bc:users → :bc:identity`: expected FAIL citing IDENTITY-005.
   - Revert all three.
-- [ ] **Step 5: Implement `verifyPackageLayout` (ARCHITECTURE-004).** For every `.java` file under `src/*/java` of each project:
+- [x] **Step 5: Implement `verifyPackageLayout` (ARCHITECTURE-004).** For every `.java` file under `src/*/java` of each project:
   - `:bc:<x>` → the path starts with `net/liqidator/app/core/<x>/`.
   - `:bff:*` and `:apps:bff-app` → `net/liqidator/app/bff/`.
   - `:apps:core-app` → `net/liqidator/app/core/`, and not inside any `core/<bc>/` directory of an existing BC.
 
   Fail with a list of offending files.
-- [ ] **Step 6: Negative check.** Temporarily create `bc/users/src/main/java/net/liqidator/app/core/identity/Stray.java`. Expected: `verifyPackageLayout` fails naming that file. Delete it.
-- [ ] **Step 7: Full build.** `./gradlew build`. Expected: `BUILD SUCCESSFUL`.
-- [ ] **Step 8: Docs.** `implementation-gaps.md`: the graph and package rules are enforced in the build.
-- [ ] **Step 9: Commit.** `git add backend docs && git commit -m "Fail build on forbidden project edges and misplaced packages"`
+- [x] **Step 6: Negative check.** Temporarily create `bc/users/src/main/java/net/liqidator/app/core/identity/Stray.java`. Expected: `verifyPackageLayout` fails naming that file. Delete it.
+- [x] **Step 7: Full build.** `./gradlew build`. Expected: `BUILD SUCCESSFUL`.
+- [x] **Step 8: Docs.** `implementation-gaps.md`: the graph and package rules are enforced in the build.
+- [x] **Step 9: Commit.** `git add backend docs && git commit -m "Fail build on forbidden project edges and misplaced packages"`
 
 **Done when:** Steps 3, 4 and 6 fail and pass exactly as expected, and Step 7 is green.
 
