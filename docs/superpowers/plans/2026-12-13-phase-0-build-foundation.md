@@ -241,6 +241,7 @@ fun edgeAllowed(from: String, to: String) = when {
 ---
 
 ### Task 6: License gate
+**Status: DONE**, approved by human 2026-12-13 ("approved") after review-fix loop run-01 (3 fix rounds; final review APPROVED WITH NON-BLOCKING FINDINGS; F2-F5, F12 index done, F13 to Task 8, F14 to Task 8/Phase 7 decision). Commits 7a12cc6 and the follow-up remediation commit; verified: strict empty-cache `clean build licenseGate` green, ArchitectureTest 2/2.
 **ADRs:** ARCHITECTURE-010, TECHNOLOGY-015, TECHNOLOGY-010 ("couple with separate license verification")
 
 **Files:**
@@ -253,36 +254,36 @@ fun edgeAllowed(from: String, to: String) = when {
 - Consumes: the locked graph (Task 2) and the root buildscript classpath.
 - Produces: tasks `checkLicense`, `updateLicenseInventory` and `verifyLicenseInventory`; aggregate task `licenseGate` (group verification) depends on `checkLicense`, `verifyPluginLicenseCoverage` and `verifyLicenseInventory`; root `check` depends on no license task (ARCHITECTURE-010 §1). Root configuration `pluginLicenseAudit`.
 
-- [ ] **Step 1: Add the plugin.**
+- [x] **Step 1: Add the plugin.**
   - Pin the license-report plugin in the catalog and apply it at the root over the root and all subprojects.
   - Set `configurations` to **all resolvable configurations**, including `compileOnly`, `annotationProcessor` and the test configurations (ARCHITECTURE-010: everything that "enters builds").
-- [ ] **Step 2: Write the allowlist.**
+- [x] **Step 2: Write the allowlist.**
   - `allowed-licenses.json`: exactly the eight SPDX ids from Global Constraints, and nothing else.
   - Normalizer bundle: map the common long names to those ids, for example "The Apache Software License, Version 2.0", "Apache License, Version 2.0", "The MIT License", "BSD License 3", "Eclipse Public License v2.0", "Mozilla Public License 2.0".
-- [ ] **Step 3: Cover the plugins.**
+- [x] **Step 3: Cover the plugins.**
   - Create a root configuration `pluginLicenseAudit`.
   - Fill it with every module in the resolved root `buildscript.configurations["classpath"]`, as non-transitive dependencies (the classpath already holds the full transitive closure).
   - Include it in the license report. Locking and checksums cover it through Task 2.
-- [ ] **Step 4: Verify plugin coverage.** Run `./gradlew generateLicenseReport`. Expected: the report lists `spring-boot-gradle-plugin`, `cyclonedx-gradle-plugin`, the license-report plugin itself and at least one of their transitive dependencies. Then add a check that fails if any module in `buildscript-gradle.lockfile` is missing from `pluginLicenseAudit`.
-- [ ] **Step 5: First gate run, expected to fail.**
+- [x] **Step 4: Verify plugin coverage.** Run `./gradlew generateLicenseReport`. Expected: the report lists `spring-boot-gradle-plugin`, `cyclonedx-gradle-plugin`, the license-report plugin itself and at least one of their transitive dependencies. Then add a check that fails if any module in `buildscript-gradle.lockfile` is missing from `pluginLicenseAudit`.
+- [x] **Step 5: First gate run, expected to fail.**
   - Run `./gradlew checkLicense`. Expected: FAIL, with Logback and others reported.
   - **Stop. Give the human the list of failing dependencies and their licenses. Don't add approvals, exclude configurations or swap dependencies to get around it.**
   - Each human approval becomes a `moduleName`/`moduleVersion` entry, plus a row in the "Dependency approvals" table: `| dependency | version | license | reason | approved by | date |` (TECHNOLOGY-015).
-- [ ] **Step 6: Dual-licensed modules.** Confirm in the report that `spring-core` and `junit-jupiter-api` resolve to allowed ids. If a module whose license list includes an allowed id is still rejected, fix the normalizer, not the allowlist.
-- [ ] **Step 7: Negative checks (do not commit).** Run each with `--write-locks --dependency-verification lenient`:
+- [x] **Step 6: Dual-licensed modules.** Confirm in the report that `spring-core` and `junit-jupiter-api` resolve to allowed ids. If a module whose license list includes an allowed id is still rejected, fix the normalizer, not the allowlist.
+- [x] **Step 7: Negative checks (do not commit).** Run each with `--write-locks --dependency-verification lenient`:
   - (a) `testImplementation("org.mariadb.jdbc:mariadb-java-client:3.5.1")` in `bc/users`. Expected: `licenseGate` FAILs naming mariadb-java-client, and `./gradlew build` with the same change is green.
   - (b) The same artifact as `compileOnly`. Expected: the same.
 
   Revert by restoring file backups (not `git checkout backend`, which would discard uncommitted work).
-- [ ] **Step 8: Save license evidence (ARCHITECTURE-010 "Record license evidence").**
+- [x] **Step 8: Save license evidence (ARCHITECTURE-010 "Record license evidence").**
   - `updateLicenseInventory` copies the CSV report to `docs/licenses/inventory.csv`.
   - `verifyLicenseInventory` fails if they differ.
   - Run `updateLicenseInventory`, then `./gradlew build licenseGate`. Expected: green.
   - Then add an unrelated allowed test dependency without updating the inventory. Expected: `licenseGate` FAILs on `verifyLicenseInventory`; `./gradlew build` stays green. Revert.
-- [ ] **Step 9: Docs.**
+- [x] **Step 9: Docs.**
   - README "License gate" section: run `./gradlew licenseGate` when changing dependencies and before a release; it is not part of `build`.
   - `implementation-gaps.md`: license gate on demand, plugins covered; CI reporting in Task 8; release enforcement not implemented yet (no release pipeline, Phase 7). Remove the "do not merge dependency changes" line (ARCHITECTURE-010 §1 lets dependencies in without prior approval).
-- [ ] **Step 10: Commit.** `git add backend docs && git commit -m "Enforce license policy on all configurations and plugin classpath; record inventory"`
+- [x] **Step 10: Commit.** `git add backend docs && git commit -m "Enforce license policy on all configurations and plugin classpath; record inventory"`
 
 **Done when:**
 - Steps 4, 6 and 7 meet their expected results.
