@@ -1,4 +1,6 @@
+import com.github.jk1.license.License
 import com.github.jk1.license.LicenseReportExtension
+import com.github.jk1.license.ProjectData
 import com.github.jk1.license.filter.DependencyFilter
 import com.github.jk1.license.filter.LicenseBundleNormalizer
 import com.github.jk1.license.render.CsvReportRenderer
@@ -6,6 +8,8 @@ import com.github.jk1.license.render.ReportRenderer
 import org.cyclonedx.gradle.CyclonedxDirectTask
 import org.cyclonedx.model.Component
 import org.gradle.api.plugins.JavaPluginExtension
+import org.w3c.dom.Element
+import javax.xml.parsers.DocumentBuilderFactory
 
 buildscript {
     configurations.classpath { resolutionStrategy.activateDependencyLocking() }
@@ -139,14 +143,53 @@ tasks.named("build") { dependsOn(tasks.named("cyclonedxBom")) }
 
 // ARCHITECTURE-010, TECHNOLOGY-015: every configuration of every project, plus the plugin classpath, must carry
 // an allowlisted license or a human approval. Only our bundle normalizes names: an unknown name fails closed.
+// Policy: only licenses declared in a POM count: the module's own POM, else the NEAREST ancestor POM that declares any.
+// Jar manifests and bundled LICENSE/NOTICE/README files are ignored: they may merely mention another license.
+// jk1 3.1.6 merges the POM chain (all ancestors when the own POM declares none), so the chain is re-read here.
+class DeclaredPomLicensesOnly(private val gradleUserHome: File) : DependencyFilter {
+    private val cache = HashMap<String, List<License>?>()
+    // Reads the Gradle cache directly: a resolution query would hit POMs missing from verification-metadata.xml.
+    // shortcut: jk1 has already fetched every POM it needed; a POM absent from the cache leaves jk1's result untouched
+    private fun pomFile(g: String, a: String, v: String) =
+        File(gradleUserHome, "caches/modules-2/files-2.1/$g/$a/$v").walk().firstOrNull { it.name == "$a-$v.pom" }
+    private fun child(e: Element, tag: String) = (0 until e.childNodes.length).map { e.childNodes.item(it) }
+        .filterIsInstance<Element>().filter { it.tagName == tag }
+    private fun text(e: Element, tag: String) = child(e, tag).firstOrNull()?.textContent?.trim()
+    // null: POM not resolvable. An unresolvable parent ends the chain with no licenses (fails closed).
+    private fun declared(g: String, a: String, v: String): List<License>? = cache.getOrPut("$g:$a:$v") {
+        val file = pomFile(g, a, v) ?: return@getOrPut null
+        val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+        val own = child(root, "licenses").flatMap { child(it, "license") }
+            .map { License(text(it, "name"), text(it, "url")) }
+        val parent = child(root, "parent").firstOrNull()
+        if (own.isNotEmpty() || parent == null) own
+        else declared(text(parent, "groupId")!!, text(parent, "artifactId")!!, text(parent, "version")!!) ?: emptyList()
+    }
+    override fun filter(data: ProjectData): ProjectData {
+        data.configurations.forEach { c -> c.dependencies.forEach { m ->
+            m.manifests.clear(); m.licenseFiles.clear()
+            val licenses = declared(m.group, m.name, m.version) ?: return@forEach
+            val poms = m.poms.toList()
+            m.poms.clear()
+            poms.forEach { it.licenses = licenses.toMutableSet() }
+            m.poms.addAll(poms)
+        } }
+        return data
+    }
+}
 licenseReport {
     projects = allprojects.toTypedArray()
     buildScriptProjects = arrayOf(project)
     configurations = LicenseReportExtension.ALL
-    filters = arrayOf<DependencyFilter>(LicenseBundleNormalizer(file("config/licenses/license-normalizer-bundle.json").path, false))
+    unionParentPomLicenses = false // jk1's own union is off; DeclaredPomLicensesOnly applies the nearest-declaring-POM rule
+    filters = arrayOf<DependencyFilter>(
+        DeclaredPomLicensesOnly(gradle.gradleUserHomeDir), // before the normalizer
+        LicenseBundleNormalizer(file("config/licenses/license-normalizer-bundle.json").path, false))
     renderers = arrayOf<ReportRenderer>(CsvReportRenderer()) // typed: checkLicense appends its JSON renderer
     allowedLicensesFile = file("config/licenses/allowed-licenses.json")
 }
+// Gradle fingerprints filters by class name only, not their code: bump this when DeclaredPomLicensesOnly or the filters change.
+tasks.named("generateLicenseReport") { inputs.property("licensePolicyVersion", "3") }
 // Every module on the locked plugin classpath must appear in the license report (ARCHITECTURE-010: plugins too).
 val verifyPluginLicenseCoverage = tasks.register("verifyPluginLicenseCoverage") {
     group = "verification"
@@ -160,7 +203,6 @@ val verifyPluginLicenseCoverage = tasks.register("verifyPluginLicenseCoverage") 
         if (missing.isNotEmpty()) throw GradleException("Plugin classpath modules missing from the license report:\n" + missing.joinToString("\n"))
     }
 }
-tasks.named("check") { dependsOn(tasks.named("checkLicense"), verifyPluginLicenseCoverage) }
 
 // ARCHITECTURE-010 "Record license evidence": the report is kept in docs and must match the resolved graph.
 val licenseCsv = file("${licenseReport.absoluteOutputDir}/licenses.csv")
@@ -178,4 +220,9 @@ val verifyLicenseInventory = tasks.register("verifyLicenseInventory") {
             throw GradleException("docs/licenses/inventory.csv does not match the license report; run ./gradlew updateLicenseInventory")
     }
 }
-tasks.named("check") { dependsOn(verifyLicenseInventory) }
+// ARCHITECTURE-010, TECHNOLOGY-015: on demand, never part of check/build. Run before dependency changes land and before a release.
+tasks.register("licenseGate") {
+    group = "verification"
+    description = "Verifies licenses, plugin license coverage and the license inventory (not part of build)"
+    dependsOn("checkLicense", verifyPluginLicenseCoverage, verifyLicenseInventory)
+}

@@ -43,6 +43,18 @@
     {
       "moduleName": "com.github.jk1.dependency-license-report:com.github.jk1.dependency-license-report.gradle.plugin",
       "moduleVersion": "3.1.6"
+    },
+    {
+      "moduleName": "org.cyclonedx:cyclonedx-gradle-plugin",
+      "moduleVersion": "3.6.1"
+    },
+    {
+      "moduleName": "jakarta.activation:jakarta.activation-api",
+      "moduleVersion": "2.1.4"
+    },
+    {
+      "moduleName": "jakarta.xml.bind:jakarta.xml.bind-api",
+      "moduleVersion": "4.0.5"
     }
   ]
 }

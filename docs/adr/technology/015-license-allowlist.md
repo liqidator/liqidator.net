@@ -1,19 +1,65 @@
-# TECHNOLOGY-015: Dependency license allowlist
+# TECHNOLOGY-015: Dependency License Policy
 
 **Status:** Accepted  
 **Date:** 2026-12-13
 
 ## Context
-ARCHITECTURE-010 requires a license gate but did not define which licenses pass.
+
+ARCHITECTURE-010 requires dependency license compliance.
+
+Strict license enforcement during early development introduces unnecessary friction, particularly when dependencies have incomplete or inconsistent license metadata.
+
+The project requires a balance between development productivity and license compliance.
 
 ## Decision
-Automatically allowed: Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, EPL-2.0, ISC, CC0-1.0, MPL-2.0. Any other or unknown license, including LGPL and GPL with Classpath Exception, fails the build until a human approves that dependency.
+
+Dependency licenses are classified into three categories:
+
+1. **Automatically allowed:** Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, EPL-2.0, ISC, CC0-1.0, MPL-2.0.
+2. **Requires review:** Unknown licenses and licenses not included in the allowlist.
+3. **Approved exceptions:** Dependencies explicitly approved and recorded in the repository.
+
+License compliance is enforced according to the development lifecycle.
+
+### Local development
+
+- License reports are available on demand.
+- License findings do not block compilation or testing.
+- Developers and AI agents may continue implementation.
+
+### Pull requests
+
+- License reports are generated automatically.
+- New dependencies requiring review are identified.
+- Findings are recorded for resolution before release.
+
+### Release
+
+- License compliance is mandatory.
+- Unresolved license findings block release.
+- Approved exceptions must be documented.
 
 ## Rules and responsibilities
-Each human approval records dependency, version, license and reason in the repository. Approval is per dependency and version, not per license. License check tool: jk1 dependency-license-report Gradle plugin (decided 2026-12-13).
+
+- License verification uses the jk1 dependency-license-report Gradle plugin.
+- The project maintains a repository-based exception registry.
+- Human approval is required for exceptions.
+- AI agents may investigate licenses and propose classifications.
+- AI agents must not grant license exceptions autonomously.
+- Existing approvals remain traceable.
+- License verification must not be silently disabled.
 
 ## Consequences
-Some ecosystem libraries will need recorded approvals.
+
+- Normal development is not blocked by incomplete license metadata.
+- License compliance remains a mandatory release requirement.
+- Unresolved licensing risks must be addressed before distribution.
+- Release processes require an explicit license verification step.
 
 ## Verification
-Changes require review against this ADR, corresponding tests and documentation updates. CI demonstrates that a dependency with a non-allowlisted license fails the gate.
+
+- Local compilation and tests work independently of license verification.
+- CI generates license reports.
+- Release verification fails when unresolved license findings exist.
+- Approved exceptions are traceable to repository records.
+- Tests verify the license enforcement policy.

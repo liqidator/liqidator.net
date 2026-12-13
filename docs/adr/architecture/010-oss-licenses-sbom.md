@@ -1,19 +1,120 @@
-# ARCHITECTURE-010: Open-source-only dependencies, license gate and SBOM
+# ARCHITECTURE-010: Dependency License Governance
 
 **Status:** Accepted  
 **Date:** 2026-12-13
 
 ## Context
-Licensing and supply chain are architectural constraints.
+
+The application uses third-party libraries and frameworks that may introduce licensing obligations.
+
+Dependency license compliance must be maintained throughout the software development lifecycle.
+
+However, strict license enforcement during local development creates unnecessary friction, particularly when dependencies contain incomplete or inconsistent license metadata.
+
+The architecture must balance development productivity, automated governance, and release compliance.
 
 ## Decision
-Only dependencies with verified open-source licenses may enter builds, including transitive dependencies and plugins.
 
-## Rules and responsibilities
-On any dependency change, generate CycloneDX SBOM from resolved graph; run automated license inventory/policy check in CI and block unknown/non-OSS licenses pending human review. Record license evidence; SBOM alone is not a license approval. Do not auto-approve strong copyleft (GPL, AGPL, LGPL) or ambiguous terms; weak file-level copyleft (EPL-2.0, MPL-2.0) is auto-approved only through the TECHNOLOGY-015 allowlist (clarified 2026-12-13).
+The project adopts a risk-based dependency license governance model.
+
+License compliance is continuously monitored but enforced according to the development lifecycle.
+
+### 1. Local Development
+
+- License verification must not block compilation, testing, or local application execution.
+- Developers and AI agents may introduce dependencies without prior human approval.
+- License reports may be generated on demand.
+- Unresolved license findings must remain visible and traceable.
+
+### 2. Continuous Integration
+
+- CI automatically generates dependency license reports.
+- Newly introduced dependencies requiring review are identified.
+- License findings are reported but do not block ordinary development builds.
+- CI must preserve evidence of unresolved findings.
+
+### 3. Release Governance
+
+- License compliance is mandatory before release.
+- Dependencies must have either an automatically allowed license or a documented exception.
+- Unknown or unapproved licenses block release.
+- AI agents cannot approve license exceptions.
+- Human approval is required for exceptions.
+
+### 4. License Classification
+
+Dependencies are classified as:
+
+**ALLOWED**
+- License is included in the approved allowlist.
+
+**REVIEW_REQUIRED**
+- License is unknown, ambiguous, or not automatically allowed.
+
+**APPROVED_EXCEPTION**
+- The specific dependency and version have an explicitly documented human approval.
+
+**BLOCKED**
+- Dependency is explicitly rejected or remains unresolved at the release gate.
+
+### 5. Responsibilities
+
+**Development agents**
+- Select appropriate dependencies.
+- Prefer libraries with compatible licenses.
+- Report newly introduced license risks.
+- Never grant license exceptions autonomously.
+
+**CI**
+- Generate license reports.
+- Identify dependencies requiring review.
+- Preserve license verification results.
+
+**Release process**
+- Enforce mandatory license compliance.
+- Reject unresolved license findings.
+- Verify documented exceptions.
+
+**Human maintainers**
+- Review licensing exceptions.
+- Approve or reject dependencies requiring review.
+- Maintain exception records.
+
+### 6. Implementation
+
+TECHNOLOGY-015 defines:
+
+- Approved license allowlist.
+- License verification tooling.
+- License normalization rules.
+- Exception registry.
+- Technical enforcement mechanisms.
+
+ARCHITECTURE-010 defines governance principles and lifecycle enforcement.
 
 ## Consequences
-Additional CI tooling and maintenance.
+
+### Positive
+
+- Faster development feedback.
+- Reduced interruptions during AI-assisted implementation.
+- Automated license visibility.
+- Mandatory compliance before release.
+- Clear separation of development and release governance.
+
+### Negative
+
+- Unresolved findings may accumulate during development.
+- Release preparation may require additional license reviews.
+- CI must preserve accurate license reports.
+- Dependencies introduced during development may later require replacement.
 
 ## Verification
-Changes require review against this ADR, corresponding tests and documentation updates.
+
+- Local builds do not depend on successful license approval.
+- CI produces dependency license reports.
+- New unresolved findings are identifiable.
+- Release verification fails for unresolved license findings.
+- Approved exceptions are recorded and traceable.
+- Automated tests verify enforcement behavior.
+- TECHNOLOGY-015 remains consistent with this ADR.

@@ -109,6 +109,10 @@
     {
       "bundleName": "EPL-2.0",
       "licenseNamePattern": "Eclipse Public License v\\. 2\\.0"
+    },
+    {
+      "bundleName": "EPL-2.0",
+      "licenseNamePattern": "EPL 2\\.0"
     }
   ]
 }

@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `./gradlew build` runs green and enforces the architecture rules, dependency locking, CycloneDX SBOMs, the license policy and protobuf compatibility, so that, once CI exists, dependency changes can be merged again.
+**Goal:** `./gradlew build` runs green and enforces the architecture rules, dependency locking, CycloneDX SBOMs and protobuf compatibility, offers an on-demand license gate (`./gradlew licenseGate`) that CI reports on (ARCHITECTURE-010, revised and accepted 2026-12-13), so that, once CI exists, dependency changes can be merged again.
 
-**Architecture:** No new application code. One existing endpoint is removed (Task 5). Everything else is Gradle configuration in `backend/`. The root `check` lifecycle runs every verification, so a CI pipeline (Task 8) needs only to call `./gradlew build`.
+**Architecture:** No new application code. One existing endpoint is removed (Task 5). Everything else is Gradle configuration in `backend/`. The root `check` lifecycle runs every verification except the license gate, which runs on demand as `./gradlew licenseGate` (ARCHITECTURE-010 §1); a CI pipeline (Task 8) calls `./gradlew build` and reports `licenseGate`.
 
 **Tech Stack:** Java 25 (Temurin), Gradle 9.x wrapper, Spring Boot / Spring Modulith (versions from `backend/gradle/libs.versions.toml`), CycloneDX Gradle plugin. `com.github.jk1.dependency-license-report` (license check), `buf` via Docker (protobuf compatibility), GitHub Actions (CI).
 
@@ -41,10 +41,11 @@
 ## Review Focus
 
 1. **Modulith verify with zero modules.** If the BC jars aren't scanned, `verify()` passes while checking nothing. Expected: a test fails unless exactly users, identity, authorization and notifications are detected (Task 1).
-2. **First license run.** Logback (EPL-1.0/LGPL-2.1, pulled in by Spring Boot) and the JDK (GPL-2.0 with Classpath Exception) aren't on any allowlist. Expected: the build fails, and the implementer stops and reports the list to the human (Tasks 1, 6).
+2. **First license run.** Logback (EPL-1.0/LGPL-2.1, pulled in by Spring Boot) and the JDK (GPL-2.0 with Classpath Exception) aren't on any allowlist. Expected: `licenseGate` fails, and the implementer stops and reports the list to the human (Tasks 1, 6).
 3. **License name variants and dual licenses.** These must normalize to SPDX ids instead of failing as "unknown". Expected: spring-core and junit-jupiter-api resolve to an allowed id (Task 6).
-4. **Plugin dependencies escaping the gate.** A plugin's transitive dependency with a non-allowed license must fail the build just like an application dependency (Task 6).
-5. **Stale lock files or a stale license inventory.** A catalog bump without re-locking, or a dependency change without regenerating `docs/licenses/inventory.csv`, must fail the build (Tasks 2, 6).
+4. **Plugin dependencies escaping the gate.** A plugin's transitive dependency with a non-allowed license must fail `licenseGate` just like an application dependency (Task 6).
+5. **Stale lock files or a stale license inventory.** A catalog bump without re-locking must fail the build (Task 2); a dependency change without regenerating `docs/licenses/inventory.csv` must fail `licenseGate` (Task 6).
+6. **Local build independence.** A dependency with a non-allowed license must not break `./gradlew build` (ARCHITECTURE-010 §1); only `licenseGate` fails (Task 6).
 
 ---
 
@@ -250,7 +251,7 @@ fun edgeAllowed(from: String, to: String) = when {
 
 **Interfaces:**
 - Consumes: the locked graph (Task 2) and the root buildscript classpath.
-- Produces: tasks `checkLicense`, `updateLicenseInventory` and `verifyLicenseInventory`; root `check` depends on `checkLicense` and `verifyLicenseInventory`. Root configuration `pluginLicenseAudit`.
+- Produces: tasks `checkLicense`, `updateLicenseInventory` and `verifyLicenseInventory`; aggregate task `licenseGate` (group verification) depends on `checkLicense`, `verifyPluginLicenseCoverage` and `verifyLicenseInventory`; root `check` depends on no license task (ARCHITECTURE-010 §1). Root configuration `pluginLicenseAudit`.
 
 - [ ] **Step 1: Add the plugin.**
   - Pin the license-report plugin in the catalog and apply it at the root over the root and all subprojects.
@@ -269,24 +270,24 @@ fun edgeAllowed(from: String, to: String) = when {
   - Each human approval becomes a `moduleName`/`moduleVersion` entry, plus a row in the "Dependency approvals" table: `| dependency | version | license | reason | approved by | date |` (TECHNOLOGY-015).
 - [ ] **Step 6: Dual-licensed modules.** Confirm in the report that `spring-core` and `junit-jupiter-api` resolve to allowed ids. If a module whose license list includes an allowed id is still rejected, fix the normalizer, not the allowlist.
 - [ ] **Step 7: Negative checks (do not commit).** Run each with `--write-locks --dependency-verification lenient`:
-  - (a) `testImplementation("org.mariadb.jdbc:mariadb-java-client:3.5.1")` in `bc/users`. Expected: FAIL naming mariadb-java-client.
-  - (b) The same artifact as `compileOnly`. Expected: FAIL.
+  - (a) `testImplementation("org.mariadb.jdbc:mariadb-java-client:3.5.1")` in `bc/users`. Expected: `licenseGate` FAILs naming mariadb-java-client, and `./gradlew build` with the same change is green.
+  - (b) The same artifact as `compileOnly`. Expected: the same.
 
-  Revert with `git checkout backend`.
+  Revert by restoring file backups (not `git checkout backend`, which would discard uncommitted work).
 - [ ] **Step 8: Save license evidence (ARCHITECTURE-010 "Record license evidence").**
   - `updateLicenseInventory` copies the CSV report to `docs/licenses/inventory.csv`.
   - `verifyLicenseInventory` fails if they differ.
-  - Run `updateLicenseInventory`, then `./gradlew build`. Expected: green.
-  - Then add an unrelated allowed test dependency without updating the inventory. Expected: `verifyLicenseInventory` FAILs. Revert.
+  - Run `updateLicenseInventory`, then `./gradlew build licenseGate`. Expected: green.
+  - Then add an unrelated allowed test dependency without updating the inventory. Expected: `licenseGate` FAILs on `verifyLicenseInventory`; `./gradlew build` stays green. Revert.
 - [ ] **Step 9: Docs.**
-  - `implementation-gaps.md`: license gate enforced locally, plugins covered.
-  - **Keep** the "do not merge dependency changes" line until Task 8 is done.
+  - README "License gate" section: run `./gradlew licenseGate` when changing dependencies and before a release; it is not part of `build`.
+  - `implementation-gaps.md`: license gate on demand, plugins covered; CI reporting in Task 8; release enforcement not implemented yet (no release pipeline, Phase 7). Remove the "do not merge dependency changes" line (ARCHITECTURE-010 §1 lets dependencies in without prior approval).
 - [ ] **Step 10: Commit.** `git add backend docs && git commit -m "Enforce license policy on all configurations and plugin classpath; record inventory"`
 
 **Done when:**
 - Steps 4, 6 and 7 meet their expected results.
-- Every non-allowed dependency has a human approval row.
-- `./gradlew build` is green.
+- Every non-allowed dependency currently in the graph has a human approval row.
+- `./gradlew build` and `./gradlew licenseGate` are both green.
 
 ---
 
@@ -310,7 +311,7 @@ fun edgeAllowed(from: String, to: String) = when {
 ---
 
 ### Task 8: CI pipeline (GitHub Actions)
-**ADRs:** ARCHITECTURE-010 ("in CI"), ARCHITECTURE-011 ("on pull requests"), TECHNOLOGY-010 ("store SBOM as CI artifact, compare changes")
+**ADRs:** ARCHITECTURE-010 ("CI generates reports, preserves evidence"), ARCHITECTURE-011 ("on pull requests"), TECHNOLOGY-010 ("store SBOM as CI artifact, compare changes")
 
 **Prerequisite (human):** a GitHub repository for `liqidator.net`, added as `origin`, with `main` pushed. Creating and pushing is your call; the agent doesn't do it.
 
@@ -323,6 +324,7 @@ fun edgeAllowed(from: String, to: String) = when {
   - Checkout with `fetch-depth: 0` (buf breaking needs `main`).
   - Temurin 25 setup.
   - `backend/gradlew -p backend build`.
+  - `backend/gradlew -p backend licenseGate` with `continue-on-error: true`; upload `backend/build/reports/dependency-license/` as artifact `license-report`; append the modules from `dependencies-without-allowed-license.json` to `$GITHUB_STEP_SUMMARY` (none -> "no license findings").
   - Upload `<aggregate>` as artifact `sbom`.
 - [ ] **Step 2: Compare SBOMs (pull requests only).**
   - `git worktree add ../base origin/main`.
@@ -330,12 +332,12 @@ fun edgeAllowed(from: String, to: String) = when {
   - `diff <(jq -r '.components[].purl' base.json | sort) <(jq -r '.components[].purl' <aggregate> | sort)` appended to `$GITHUB_STEP_SUMMARY`.
 
   This uses no third-party actions.
-- [ ] **Step 3: Positive run.** Push `phase-0` and open a PR. Expected: the job is green, the `sbom` artifact exists, and the summary shows the SBOM difference against `main`.
-- [ ] **Step 4: Negative run.** In a throwaway PR, add `testImplementation("org.mariadb.jdbc:mariadb-java-client:3.5.1")` (re-locked). Expected: the check fails on `checkLicense`. Close the PR without merging.
-- [ ] **Step 5: Docs.** In `implementation-gaps.md`, remove the "do not merge dependency changes" line and mark CI enforcement done.
-- [ ] **Step 6: Commit.** `git add .github docs && git commit -m "CI: build, license gate, SBOM artifact and diff on PRs"`
+- [ ] **Step 3: Positive run.** Push `phase-0` and open a PR. Expected: the job is green, the `sbom` and `license-report` artifacts exist, and the summary shows the SBOM difference against `main` and "no license findings".
+- [ ] **Step 4: Negative run.** In a throwaway PR, add `testImplementation("org.mariadb.jdbc:mariadb-java-client:3.5.1")` (re-locked). Expected: the job stays green, the summary lists mariadb-java-client as a license finding, and the `license-report` artifact contains it. Close the PR without merging.
+- [ ] **Step 5: Docs.** In `implementation-gaps.md`, mark CI license reporting done.
+- [ ] **Step 6: Commit.** `git add .github docs && git commit -m "CI: build, license report, SBOM artifact and diff on PRs"`
 
-**Done when:** Step 3 is green and Step 4 fails as expected.
+**Done when:** Step 3 is green and Step 4 reports mariadb-java-client as a license finding while the job stays green.
 
 ---
 
@@ -352,7 +354,7 @@ fun edgeAllowed(from: String, to: String) = when {
 | ARCHITECTURE-007 | Task 1 Steps 4–7; Task 4 | — |
 | ARCHITECTURE-008 | Task 4 Step 2 (projects inside `rootDir`) | Phase 8 |
 | ARCHITECTURE-009, TECHNOLOGY-011 | — | Phase 5 |
-| ARCHITECTURE-010 | Tasks 1 (Step 6), 2, 3, 6; Task 8 for the "in CI" part | — |
+| ARCHITECTURE-010 | Tasks 1 (Step 6), 2, 3, 6 (on-demand gate); Task 8 CI reporting | Phase 7: release pipeline runs `licenseGate` and blocks on findings |
 | ARCHITECTURE-011 | Tasks 1, 4, 6, 7; Task 8 for "on pull requests" | Phase 4: HTTP contract checks (no HTTP contract exists yet) |
 | ARCHITECTURE-012 | Task 5 | Phase 4 |
 | TECHNOLOGY-001 | Tasks 0, 1 (Steps 3, 6) | — |
@@ -364,7 +366,7 @@ fun edgeAllowed(from: String, to: String) = when {
 | TECHNOLOGY-008 | Task 7 | Phase 4: stubs, deadlines, mTLS |
 | TECHNOLOGY-009, -013 | — | Phase 7 |
 | TECHNOLOGY-010 | Task 3; Task 8 for the CI artifact and diff | — |
-| TECHNOLOGY-015 | Task 6 | — |
+| TECHNOLOGY-015 | Task 6 | Phase 7: release gate |
 | USERS-001…005, IDENTITY-001…003, -005, -006 | Task 4 (IDENTITY-005 dependency direction) | Phases 2–3 |
 | AUTHORIZATION-001 | — | Phase 6 |
 | NOTIFICATIONS-001 | excluded by human decision | not yet analysed |
