@@ -1,0 +1,11 @@
+version: v2
+lint:
+  use:
+    - STANDARD
+  # Package liqidator.users.v1 predates this check; moving the file would itself be a breaking change against main.
+  ignore_only:
+    PACKAGE_DIRECTORY_MATCH:
+      - users/v1/users.proto
+breaking:
+  use:
+    - FILE

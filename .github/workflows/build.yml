@@ -1,0 +1,22 @@
+# ARCHITECTURE-011: on pull requests and main, run the build with its structural, Modulith and proto checks.
+name: build
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # buf breaking compares against the local branch main; checkout only creates origin/main.
+      - run: git show-ref --verify --quiet refs/heads/main || git branch main origin/main
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: backend/gradlew -p backend build

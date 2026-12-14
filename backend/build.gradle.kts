@@ -1,11 +1,31 @@
 import org.gradle.api.plugins.JavaPluginExtension
 
-plugins { id("org.springframework.boot") version "4.2.0" apply false }
+buildscript {
+    configurations.classpath { resolutionStrategy.activateDependencyLocking() }
+    // Raise plugin-internal dependencies that have known advisories (versions in the catalog).
+    dependencies { constraints { classpath(libs.commons.lang3) } }
+}
+plugins {
+    base
+    alias(libs.plugins.spring.boot) apply false
+}
 allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
+val javaVersion = libs.versions.java.get().toInt()
+allprojects {
+    dependencyLocking { lockAllConfigurations() }
+    tasks.register("resolveAndLockAll") {
+        notCompatibleWithConfigurationCache("resolves configurations at execution time")
+        doFirst { require(gradle.startParameter.isWriteDependencyLocks) { "run with --write-locks" } }
+        doLast { configurations.filter { it.isCanBeResolved }.forEach { it.resolve() } }
+    }
+}
 subprojects {
     if (path != ":platform") {
         apply(plugin = "java-library")
-        extensions.configure<JavaPluginExtension> { toolchain.languageVersion.set(JavaLanguageVersion.of(25)) }
+        extensions.configure<JavaPluginExtension> {
+            toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
+            toolchain.vendor.set(JvmVendorSpec.ADOPTIUM)
+        }
         dependencies {
             add("implementation", platform(project(":platform")))
             add("testImplementation", platform(project(":platform")))
@@ -13,3 +33,107 @@ subprojects {
         tasks.withType<Test>().configureEach { useJUnitPlatform() }
     }
 }
+
+// Lock state is a strict constraint, so a catalog downgrade is silently ignored without this check.
+val catalog = the<VersionCatalogsExtension>().named("libs")
+val verifyLocksMatchCatalog = tasks.register("verifyLocksMatchCatalog") {
+    group = "verification"
+    // Lock files are rewritten only after the build, so checking them during --write-locks always sees the old state.
+    onlyIf { !gradle.startParameter.isWriteDependencyLocks }
+    val pinned = catalog.libraryAliases.map { catalog.findLibrary(it).get().get() }
+        .filter { !it.versionConstraint.requiredVersion.isEmpty() }
+        .associate { it.module.toString() to it.versionConstraint.requiredVersion } +
+        catalog.pluginAliases.map { catalog.findPlugin(it).get().get() }
+            .associate { "${it.pluginId}:${it.pluginId}.gradle.plugin" to it.version.requiredVersion }
+    val lockFiles = fileTree(rootDir) { include("**/*gradle.lockfile") }
+    doLast {
+        val stale = lockFiles.files.flatMap { file ->
+            file.readLines().filter { !it.startsWith("#") && !it.startsWith("empty=") }.mapNotNull { line ->
+                val gav = line.substringBefore('=')
+                val expected = pinned[gav.substringBeforeLast(':')]
+                if (expected == null || gav.substringAfterLast(':') == expected) null
+                else "${file.relativeTo(rootDir)}: $gav, catalog says $expected"
+            }
+        }
+        if (stale.isNotEmpty()) throw GradleException("Lock state does not match the catalog; re-lock:\n" + stale.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(verifyLocksMatchCatalog) }
+
+// Allowed Gradle project edges, encoding only what the ADRs state.
+val forbiddenBcEdges = setOf(":bc:users" to ":bc:identity")              // IDENTITY-005
+fun edgeAllowed(from: String, to: String) = when {
+    to == ":platform" || to.startsWith(":contracts:") -> true            // TECHNOLOGY-002, -008
+    to.startsWith(":apps:") -> false                                     // deployables are never libraries
+    from.startsWith(":bc:") -> to.startsWith(":bc:") && (from to to) !in forbiddenBcEdges // ARCHITECTURE-006
+    from.startsWith(":bff:") || from == ":apps:bff-app" -> to.startsWith(":bff:")         // ARCHITECTURE-006
+    from == ":apps:core-app" -> to.startsWith(":bc:")                    // ARCHITECTURE-007
+    else -> false                                                        // new project kinds need a rule first
+}
+fun edgeAdr(from: String, to: String) = when {
+    (from to to) in forbiddenBcEdges -> "IDENTITY-005"
+    from == ":apps:core-app" || to.startsWith(":apps:") -> "ARCHITECTURE-007"
+    else -> "ARCHITECTURE-006"
+}
+val verifyProjectGraph = tasks.register("verifyProjectGraph") {
+    group = "verification"
+    notCompatibleWithConfigurationCache("reads every project's declared dependencies")
+    doLast {
+        // Root is excluded: it holds no code.
+        val edges = rootProject.subprojects.flatMap { p ->
+            p.configurations.flatMap { it.dependencies.withType<ProjectDependency>() }.map { p.path to it.path }
+        }.toSet()
+        val problems = edges.filterNot { (from, to) -> edgeAllowed(from, to) }.map { (from, to) -> "$from -> $to (${edgeAdr(from, to)})" } +
+            rootProject.allprojects.filterNot { it.projectDir.startsWith(rootDir) }.map { "${it.path} lies outside ${rootDir} (ARCHITECTURE-008)" }
+        if (problems.isNotEmpty()) throw GradleException("Forbidden project structure:\n" + problems.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(verifyProjectGraph) }
+
+// ARCHITECTURE-004: each project's Java sources stay in its own package root.
+fun packageAllowed(project: String, file: String, bcs: List<String>) = when {
+    project.startsWith(":bc:") -> file.startsWith("net/liqidator/app/core/${project.removePrefix(":bc:")}/")
+    project.startsWith(":bff:") || project == ":apps:bff-app" -> file.startsWith("net/liqidator/app/bff/")
+    project == ":apps:core-app" -> file.startsWith("net/liqidator/app/core/") && bcs.none { file.startsWith("net/liqidator/app/core/$it/") }
+    else -> false                                                        // no Java sources expected elsewhere
+}
+val verifyPackageLayout = tasks.register("verifyPackageLayout") {
+    group = "verification"
+    notCompatibleWithConfigurationCache("reads every project's source tree")
+    doLast {
+        val bcs = rootProject.allprojects.map { it.path }.filter { it.startsWith(":bc:") }.map { it.removePrefix(":bc:") }
+        val misplaced = rootProject.allprojects.flatMap { p ->
+            val src = p.file("src")
+            p.fileTree(src) { include("*/java/**/*.java") }.files.mapNotNull { f ->
+                val rel = f.relativeTo(src).invariantSeparatorsPath
+                val dir = rel.split('/').drop(2).dropLast(1).joinToString("/") + "/"
+                // shortcut: first package line by regex, no comment or string parsing; upgrade if a source embeds one before it
+                val declared = Regex("""(?m)^\s*package\s+([\w.]+)\s*;""").find(f.readText())?.groupValues?.get(1)?.replace('.', '/')?.plus("/")
+                when {
+                    !packageAllowed(p.path, dir, bcs) -> "${p.path}: src/$rel"
+                    declared == null -> "${p.path}: src/$rel (no package declaration)"
+                    declared != dir -> "${p.path}: src/$rel (declares package ${declared.removeSuffix("/").replace('/', '.')}, folder is ${dir.removeSuffix("/").replace('/', '.')})"
+                    else -> null
+                }
+            }
+        }
+        if (misplaced.isNotEmpty()) throw GradleException("Java sources outside their package root (ARCHITECTURE-004):\n" + misplaced.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(verifyPackageLayout) }
+
+// TECHNOLOGY-008, ARCHITECTURE-011: buf lint and breaking-change check of the proto contracts against main.
+// buf 1.76.0, pinned by digest; needs Docker. Repo mounted read-only.
+val bufImage = "bufbuild/buf@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed"
+fun bufCommand(vararg args: String) = listOf("docker", "run", "--rm", "-e", "BUF_CACHE_DIR=/tmp/buf",
+    "-v", "${rootDir.parentFile.absolutePath}:/w:ro", "-w", "/w/contracts/integration/proto", bufImage) + args
+val verifyProtoLint = tasks.register<Exec>("verifyProtoLint") { commandLine(bufCommand("lint")) }
+val verifyProtoBreaking = tasks.register<Exec>("verifyProtoBreaking") {
+    commandLine(bufCommand("breaking", "--against", "/w/.git#branch=main,subdir=contracts/integration/proto"))
+}
+val verifyProtoContracts = tasks.register("verifyProtoContracts") {
+    group = "verification"
+    description = "buf lint and buf breaking against main for contracts/integration/proto"
+    dependsOn(verifyProtoLint, verifyProtoBreaking)
+}
+tasks.named("check") { dependsOn(verifyProtoContracts) }
