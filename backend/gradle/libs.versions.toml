@@ -4,7 +4,7 @@ spring-boot = "4.2.0" # OSS support until 2027-12-31; advisories checked 2026-12
 spring-modulith = "2.2.0" # built on Boot 4.2.0; no support end date published; advisories checked 2026-12-13
 # Gradle 9.9.4 (wrapper): advisories checked 2026-12-13.
 # Build-classpath overrides of plugin dependencies with advisories (checked 2026-12-13):
-commons-lang3 = "3.18.0" # GHSA-j288-q9x7-2f5v fixed; pulled in by spring-boot plugin
+commons-lang3 = "3.21.0" # GHSA-j288-q9x7-2f5v fixed since 3.18.0; same version as the Boot BOM; pulled in by spring-boot plugin
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -15,6 +15,12 @@ spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-we
 spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+spring-jdbc = { module = "org.springframework:spring-jdbc" }
+hikari = { module = "com.zaxxer:HikariCP" }
+postgresql = { module = "org.postgresql:postgresql" }
+flyway-core = { module = "org.flywaydb:flyway-core" }
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
 
 [plugins]

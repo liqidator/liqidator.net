@@ -5,7 +5,13 @@ dependencies {
  implementation(project(":bc:authorization"))
  implementation(project(":bc:notifications"))
  implementation(libs.spring.boot.starter)
+ implementation(libs.hikari)
+ implementation(libs.flyway.core)
+ runtimeOnly(libs.flyway.postgresql)
+ runtimeOnly(libs.postgresql)
  testImplementation(libs.spring.boot.test)
  testImplementation(libs.spring.modulith.test)
+ testImplementation(libs.spring.jdbc)
+ testImplementation(libs.testcontainers.postgresql)
  testRuntimeOnly(libs.junit.launcher)
 }
