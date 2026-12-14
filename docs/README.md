@@ -7,6 +7,9 @@
 
 ADRs own architecture responsibilities and rules. There is intentionally no separate responsibilities.md.
 
+## Development workflow
+Features are built with the `develop-feature` skill (`.claude/skills/develop-feature/SKILL.md`): implement, verify, one independent review, pull request. Feature plans, when needed, are short and live in `superpowers/plans/`. Existing plans and review reports there and in `.claude/reviews/` are historical records.
+
 ## Changing dependencies
 Edit `backend/gradle/libs.versions.toml` or a build file, then in `backend/` run:
 
