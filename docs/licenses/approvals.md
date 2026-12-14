@@ -8,7 +8,10 @@ Only a human fills in "approved by" (TECHNOLOGY-015).
 |---|---|---|---|---|---|
 | Eclipse Temurin JDK | 25.0.5.1+2 | GPL-2.0 with Classpath Exception | https://adoptium.net | Pavol Kovac (chat reply "I ran the commands, go on" to the approval question) | 2026-12-13 |
 | Gradle (including the committed wrapper jar) | 9.9.4 | Apache-2.0 | https://gradle.org | allowlisted (TECHNOLOGY-015) | 2026-12-13 |
-| buf (Docker image bufbuild/buf@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed) | 1.76.0 | Apache-2.0 | https://github.com/bufbuild/buf | allowlisted (TECHNOLOGY-015) | 2026-12-13 |
+| buf (Docker image bufbuild/buf@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed) | 1.76.0 | buf binary Apache-2.0; Alpine base image bundles GPL-2.0 tools (git, busybox), used at build time only, not distributed | https://github.com/bufbuild/buf | allowlisted (TECHNOLOGY-015) for buf; base image noted, not distributed | 2026-12-13 |
+| GitHub Action actions/checkout (commit 3d3c42e5aac5ba805825da76410c181273ba90b1) | v7.0.1 | MIT | https://github.com/actions/checkout | allowlisted (TECHNOLOGY-015) | 2026-12-14 |
+| GitHub Action actions/setup-java (commit d1374f8ac74474200d16ef8ecee22c7ae7a51880) | v6.3.0 | MIT | https://github.com/actions/setup-java | allowlisted (TECHNOLOGY-015) | 2026-12-14 |
+| GitHub Action actions/upload-artifact (commit cf430e030ddbb5b0abf93d22962f4752f3646cd9) | v7.0.2 | MIT | https://github.com/actions/upload-artifact | allowlisted (TECHNOLOGY-015) | 2026-12-14 |
 
 ## Dependency approvals
 
