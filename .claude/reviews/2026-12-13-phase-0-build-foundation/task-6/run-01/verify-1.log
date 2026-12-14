@@ -1,0 +1,39 @@
+> Task :clean
+> Task :apps:clean UP-TO-DATE
+> Task :bc:clean UP-TO-DATE
+> Task :bff:clean UP-TO-DATE
+> Task :platform:clean UP-TO-DATE
+> Task :apps:bff-app:clean
+> Task :apps:core-app:clean
+> Task :bc:authorization:clean UP-TO-DATE
+> Task :bc:identity:clean UP-TO-DATE
+> Task :bc:notifications:clean UP-TO-DATE
+> Task :bc:users:clean UP-TO-DATE
+> Task :bff:gateway:clean UP-TO-DATE
+> Task :assemble UP-TO-DATE
+> Task :checkLicensePreparation
+> Task :generateLicenseReport
+> Task :checkLicense FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':checkLicense' (registered by plugin 'com.github.jk1.dependency-license-report').
+> Some libraries do not declare at least one allowed license:
+  
+  jakarta.activation:jakarta.activation-api:2.1.4 - [EDL 1.0]
+  jakarta.annotation:jakarta.annotation-api:3.0.0 - [EPL 2.0, GPL2 w/ CPE]
+  org.cyclonedx:cyclonedx-gradle-plugin:3.6.1 - []
+  
+  You may want to review your normalization/transformation bundles or your allowed license rules:
+  - Detailed dependency information available for matching or normalization: [/home/liqidator/projects/liqidator.net/backend/build/reports/dependency-license/project-licenses-for-check-license-task.json]
+  - Possible additional allowed license rules: [/home/liqidator/projects/liqidator.net/backend/build/reports/dependency-license/dependencies-without-allowed-license.json]
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1s
+15 actionable tasks: 6 executed, 9 up-to-date

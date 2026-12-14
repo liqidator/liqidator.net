@@ -1,0 +1,6 @@
+## Remediation report, Task 8, round 1 (implementation-fixer)
+Status: READY_FOR_REVIEW
+F1 (HIGH): FIXED. Root cause: the SBOM step's `{ … } >> "$GITHUB_STEP_SUMMARY"` group ended with `diff … && echo "no component changes"`; diff exit 1 became the step status under bash -eo pipefail. Fix: `if diff …; then echo "no component changes"; fi`; only that step in .github/workflows/build.yml changed; else branch untouched; F7 not touched. Caveat: `if` also swallows diff exit 2; jq failures inside process substitution don't reach diff's status (F7 territory).
+Proof (throwaway clone /tmp/t8fix, base worktree /tmp/base at faab8d7; head with mariadb re-locked; both BOMs built; step script extracted verbatim, worktree-add line replaced by `true`, run under bash --noprofile --norc -eo pipefail): RED old text exit=1 with summary "50a51 / > pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.11?type=jar"; GREEN new text exit=0 same summary; no-difference case exit=0 "no component changes". Clone, worktree, temp files deleted.
+Real repo: clean build --no-build-cache BUILD SUCCESSFUL (54 tasks). Daemon stopped. git status: M .github/workflows/build.yml, ?? .claude/; branch test/mariadb.
+Not executed: real GitHub Actions run. F2-F8 out of scope. Nothing committed.
