@@ -18,7 +18,7 @@
 | D2 (obsolete, D5) | "Copyleft" in ARCHITECTURE-010 means strong copyleft (GPL, AGPL, LGPL); EPL-2.0/MPL-2.0 pass through the TECHNOLOGY-015 allowlist | `docs/adr/architecture/010-oss-licenses-sbom.md` §Rules |
 | D3 | Proto tool: buf (license tool part superseded by D5) | `docs/adr/technology/015-license-allowlist.md` §Rules, `docs/adr/technology/008-grpc-protobuf.md` §Rules |
 | D4 | Build logic stays in the root `build.gradle.kts` until Phase 2 adds Flyway/Testcontainers conventions | this plan |
-| D5 (2026-12-14, project owner) | Dependency license governance and SBOM generation are no longer project requirements: ARCHITECTURE-010, TECHNOLOGY-010 and TECHNOLOGY-015 deprecated; license gate, allowlist, approvals registry, inventory and CycloneDX SBOMs removed; Tasks 3 and 6 retired; D2 obsolete | the three ADRs' status lines |
+| D5 (2026-12-14, project owner) | Dependency license governance and SBOM generation are no longer project requirements: ARCHITECTURE-010, TECHNOLOGY-010 and TECHNOLOGY-015 deprecated; license gate, allowlist, approvals registry, inventory and CycloneDX SBOMs removed; Tasks 3 and 6 retired; D2 obsolete; ARCHITECTURE-011 amended (licensing removed from the Decision) | the three ADRs' status lines; ARCHITECTURE-011 **Amended:** line |
 
 ## Global Constraints
 
@@ -61,16 +61,16 @@
 
 ### Task 1: Wrapper, catalog-only versions, toolchain, green build
 **Status: DONE**, approved by human 2026-12-13. Commit 2dd106e; clean build green, ArchitectureTest 2/2.
-**ADRs:** TECHNOLOGY-001, -002, -003, -004; ARCHITECTURE-004, -007, -010
+**ADRs:** TECHNOLOGY-001, -002, -003, -004; ARCHITECTURE-004, -007, -010 (ARCHITECTURE-010 deprecated 2026-12-14, D5)
 
 **Files:**
-- Create: `backend/gradlew`, `backend/gradlew.bat`, `backend/gradle/wrapper/gradle-wrapper.jar`, `backend/gradle/wrapper/gradle-wrapper.properties`, `docs/licenses/approvals.md`
+- Create: `backend/gradlew`, `backend/gradlew.bat`, `backend/gradle/wrapper/gradle-wrapper.jar`, `backend/gradle/wrapper/gradle-wrapper.properties`, `docs/licenses/approvals.md` (removed 2026-12-14, D5)
 - Modify: `backend/gradle/libs.versions.toml`, `backend/build.gradle.kts`
 - Test: `backend/apps/core-app/src/test/java/net/liqidator/app/core/ArchitectureTest.java`
 - Docs: `README.md`, `docs/implementation-gaps.md`
 
 **Interfaces:**
-- Produces: `./gradlew build` works; catalog plugin alias `libs.plugins.spring.boot`; catalog version `java`; root `check` exists for later tasks to hook into; `docs/licenses/approvals.md` with a "Build toolchain" table.
+- Produces: `./gradlew build` works; catalog plugin alias `libs.plugins.spring.boot`; catalog version `java`; root `check` exists for later tasks to hook into; `docs/licenses/approvals.md` with a "Build toolchain" table (removed 2026-12-14, D5).
 
 - [x] **Step 1: Check versions (TECHNOLOGY-003, root `README.md`).**
   - Confirm on Maven Central that `spring-boot-dependencies:4.2.0` and `spring-modulith-bom:2.2.0` exist, and that Modulith's compatibility table pairs them.
@@ -102,14 +102,14 @@
   - Retired 2026-12-14 (D5): `docs/licenses/approvals.md` was removed with the license governance.
   - Create `docs/licenses/approvals.md` with a "Build toolchain" table: `| component | version | license | source | approved by | date |`.
   - Rows: Temurin JDK (GPL-2.0-with-Classpath-exception) and Gradle (Apache-2.0).
-  - **Stop:** the JDK license isn't on the allowlist, so a human fills in "approved by" before the commit.
+  - **Stop:** the JDK license isn't on the allowlist, so a human fills in "approved by" before the commit. (retired 2026-12-14, D5)
 - [x] **Step 7: Full build.** `./gradlew build`. Expected: `BUILD SUCCESSFUL` and both boot jars in `apps/*/build/libs`.
 - [x] **Step 8: Docs.**
   - `README.md`: remove "Gradle wrapper … remain to be added".
   - `implementation-gaps.md`: wrapper done; "CI enforcement: Task 8".
 - [x] **Step 9: Commit.** `git add backend docs README.md && git commit -m "Add wrapper, catalog-only versions, Temurin 25 toolchain, BC detection test"`
 
-**Done when:** Steps 2, 3, 5 and 7 meet their expected results, and the JDK row is human-approved.
+**Done when:** Steps 2, 3, 5 and 7 meet their expected results, and the JDK row is human-approved (retired 2026-12-14, D5).
 
 ---
 
