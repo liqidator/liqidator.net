@@ -9,6 +9,6 @@
 - [Modular core with Gradle BC libraries](007-modular-core.md) — Accepted
 - [Separate web and mobile frontend ownership](008-frontend-ownership.md) — Accepted
 - [Domain events and consistency ownership](009-domain-events.md) — Accepted direction
-- [Dependency License Governance](010-oss-licenses-sbom.md) — Accepted
+- [Dependency License Governance](010-oss-licenses-sbom.md) — Deprecated (2026-12-14, not binding)
 - [Architecture verification in CI](011-enforced-boundaries.md) — Accepted
 - [Client authentication and identity propagation](012-client-authentication.md) — Accepted

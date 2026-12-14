@@ -1,6 +1,7 @@
 # TECHNOLOGY-015: Dependency License Policy
 
-**Status:** Accepted  
+**Status:** Deprecated (2026-12-14)  
+**Deprecation reason:** Dependency license governance and SBOM generation are no longer project requirements. Kept for history only; not a binding constraint.  
 **Date:** 2026-12-13
 
 ## Context

@@ -1,4 +1,4 @@
-# ARCHITECTURE-010/-011, TECHNOLOGY-010: build with structural and proto checks, license report (not blocking), SBOM artifact and diff.
+# ARCHITECTURE-011: on pull requests and main, run the build with its structural, Modulith and proto checks.
 name: build
 on:
   pull_request:
@@ -20,39 +20,3 @@ jobs:
           distribution: temurin
           java-version: '25'
       - run: backend/gradlew -p backend build
-      # Findings are reported, never blocking (ARCHITECTURE-010 §2); release enforcement comes in Phase 7.
-      - id: license
-        run: backend/gradlew -p backend licenseGate
-        continue-on-error: true
-      - if: always()
-        run: |
-          f=backend/build/reports/dependency-license/dependencies-without-allowed-license.json
-          {
-            echo "## License findings"
-            if [ ! -f "$f" ]; then echo "license report missing (licenseGate outcome: ${{ steps.license.outcome }})"
-            elif [ "$(jq '.dependenciesWithoutAllowedLicenses | length' "$f")" = 0 ]; then echo "no license findings"
-            else jq -r '.dependenciesWithoutAllowedLicenses[] | "- \(.moduleName):\(.moduleVersion) \(.moduleLicense // "no license declared")"' "$f"
-            fi
-            [ "${{ steps.license.outcome }}" = success ] || echo "licenseGate: ${{ steps.license.outcome }} (inventory drift also shows here)"
-          } >> "$GITHUB_STEP_SUMMARY"
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: license-report
-          path: backend/build/reports/dependency-license/
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sbom
-          path: backend/build/reports/cyclonedx/bom.json
-      - if: github.event_name == 'pull_request'
-        run: |
-          git worktree add ../base origin/main
-          {
-            echo "## SBOM components vs main"
-            if [ -x ../base/backend/gradlew ] && ../base/backend/gradlew -p ../base/backend -q cyclonedxBom; then
-              diff <(jq -r '.components[].purl' ../base/backend/build/reports/cyclonedx/bom.json | sort) \
-                   <(jq -r '.components[].purl' backend/build/reports/cyclonedx/bom.json | sort) && echo "no component changes"
-            else
-              echo "main has no SBOM build yet; no comparison"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"

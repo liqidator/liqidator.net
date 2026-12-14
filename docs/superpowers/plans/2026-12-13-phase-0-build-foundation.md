@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `./gradlew build` runs green and enforces the architecture rules, dependency locking, CycloneDX SBOMs and protobuf compatibility, offers an on-demand license gate (`./gradlew licenseGate`) that CI reports on (ARCHITECTURE-010, revised and accepted 2026-12-13), so that, once CI exists, dependency changes can be merged again.
+**Goal:** `./gradlew build` runs green and enforces the architecture rules, dependency locking and protobuf compatibility, and CI runs it on every pull request.
 
-**Architecture:** No new application code. One existing endpoint is removed (Task 5). Everything else is Gradle configuration in `backend/`. The root `check` lifecycle runs every verification except the license gate, which runs on demand as `./gradlew licenseGate` (ARCHITECTURE-010 §1); a CI pipeline (Task 8) calls `./gradlew build` and reports `licenseGate`.
+**Architecture:** No new application code. One existing endpoint is removed (Task 5). Everything else is Gradle configuration in `backend/`. The root `check` lifecycle runs every verification, so a CI pipeline (Task 8) needs only to call `./gradlew build`.
 
-**Tech Stack:** Java 25 (Temurin), Gradle 9.x wrapper, Spring Boot / Spring Modulith (versions from `backend/gradle/libs.versions.toml`), CycloneDX Gradle plugin. `com.github.jk1.dependency-license-report` (license check), `buf` via Docker (protobuf compatibility), GitHub Actions (CI).
+**Tech Stack:** Java 25 (Temurin), Gradle 9.x wrapper, Spring Boot / Spring Modulith (versions from `backend/gradle/libs.versions.toml`), `buf` via Docker (protobuf compatibility), GitHub Actions (CI).
 
 **Spec:** the accepted ADRs in `docs/adr/` (see §Traceability), `docs/implementation-gaps.md`, `docs/open-questions.md`, and the ADR compliance audit of 2026-12-13. The audit's findings are carried into §Traceability and §Blocked decisions.
 
@@ -14,10 +14,11 @@
 
 | ID | Decision | Recorded in |
 |---|---|---|
-| D1 | CI now, on GitHub Actions (Task 8) | none needed: ARCHITECTURE-010/011 and TECHNOLOGY-010 already require CI |
-| D2 | "Copyleft" in ARCHITECTURE-010 means strong copyleft (GPL, AGPL, LGPL); EPL-2.0/MPL-2.0 pass through the TECHNOLOGY-015 allowlist | `docs/adr/architecture/010-oss-licenses-sbom.md` §Rules |
-| D3 | License tool: jk1 dependency-license-report. Proto tool: buf | `docs/adr/technology/015-license-allowlist.md` §Rules, `docs/adr/technology/008-grpc-protobuf.md` §Rules |
+| D1 | CI now, on GitHub Actions (Task 8) | none needed: ARCHITECTURE-011 already requires CI |
+| D2 (obsolete, D5) | "Copyleft" in ARCHITECTURE-010 means strong copyleft (GPL, AGPL, LGPL); EPL-2.0/MPL-2.0 pass through the TECHNOLOGY-015 allowlist | `docs/adr/architecture/010-oss-licenses-sbom.md` §Rules |
+| D3 | Proto tool: buf (license tool part superseded by D5) | `docs/adr/technology/015-license-allowlist.md` §Rules, `docs/adr/technology/008-grpc-protobuf.md` §Rules |
 | D4 | Build logic stays in the root `build.gradle.kts` until Phase 2 adds Flyway/Testcontainers conventions | this plan |
+| D5 (2026-12-14, project owner) | Dependency license governance and SBOM generation are no longer project requirements: ARCHITECTURE-010, TECHNOLOGY-010 and TECHNOLOGY-015 deprecated; license gate, allowlist, approvals registry, inventory and CycloneDX SBOMs removed; Tasks 3 and 6 retired; D2 obsolete | the three ADRs' status lines |
 
 ## Global Constraints
 
@@ -25,8 +26,7 @@
 - **Packages:** base package `net.liqidator.app`; core `net.liqidator.app.core.<bc>`; BFF `net.liqidator.app.bff` (ARCHITECTURE-004).
 - **Versions:** "Subprojects declare only needed dependencies by aliases; no local versions." Plugin versions and the Java version also come from the catalog (TECHNOLOGY-002).
 - **Java:** toolchain Java 25, vendor Temurin (TECHNOLOGY-001).
-- **License policy:** auto-allowed licenses, exactly: Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, EPL-2.0, ISC, CC0-1.0, MPL-2.0 (TECHNOLOGY-015, ARCHITECTURE-010 as clarified). **Agents never add license approvals.**
-- **Plugins:** pin reviewed plugin versions (TECHNOLOGY-010). Plugins and their transitive dependencies go through the same license gate (ARCHITECTURE-010).
+- **Plugins:** pin reviewed plugin versions in the catalog (TECHNOLOGY-002).
 - **Project edges:** encode only what the ADRs state:
   - BC → BC allowed (ARCHITECTURE-006), except `:bc:users → :bc:identity` (IDENTITY-005: "Users must never depend on Identity").
   - BC → BFF forbidden.
@@ -34,18 +34,14 @@
   - Any project → `:contracts:*` allowed (TECHNOLOGY-008).
 - **No new deployables:** never create a new BC, service or deployable (ARCHITECTURE-003).
 - **Notifications BC:** do not change it.
-- **Branch:** all work happens on branch `phase-0`. Nothing merges to `main` until Tasks 6–8 pass. Plugins added in Tasks 1–3 are license-checked retroactively by Task 6.
+- **Branch:** all work happens on branch `phase-0`. Nothing merges to `main` until Tasks 7–8 pass.
 - **Commands:** all Gradle commands run inside WSL: `wsl.exe -d Ubuntu-24.04 -- bash -lc 'cd ~/projects/liqidator.net/backend && ./gradlew <args>'`.
 - **Commits:** end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
 1. **Modulith verify with zero modules.** If the BC jars aren't scanned, `verify()` passes while checking nothing. Expected: a test fails unless exactly users, identity, authorization and notifications are detected (Task 1).
-2. **First license run.** Logback (EPL-1.0/LGPL-2.1, pulled in by Spring Boot) and the JDK (GPL-2.0 with Classpath Exception) aren't on any allowlist. Expected: `licenseGate` fails, and the implementer stops and reports the list to the human (Tasks 1, 6).
-3. **License name variants and dual licenses.** These must normalize to SPDX ids instead of failing as "unknown". Expected: spring-core and junit-jupiter-api resolve to an allowed id (Task 6).
-4. **Plugin dependencies escaping the gate.** A plugin's transitive dependency with a non-allowed license must fail `licenseGate` just like an application dependency (Task 6).
-5. **Stale lock files or a stale license inventory.** A catalog bump without re-locking must fail the build (Task 2); a dependency change without regenerating `docs/licenses/inventory.csv` must fail `licenseGate` (Task 6).
-6. **Local build independence.** A dependency with a non-allowed license must not break `./gradlew build` (ARCHITECTURE-010 §1); only `licenseGate` fails (Task 6).
+2. **Stale lock files.** A catalog bump without re-locking must fail the build (Task 2).
 
 ---
 
@@ -103,6 +99,7 @@
 
 - [x] **Step 5: Run it.** `./gradlew :apps:core-app:test`. Expected: `detectsAllBoundedContexts` and `verify` both pass. If detection fails, fix the scanning, not the assertion.
 - [x] **Step 6: Record the toolchain (ARCHITECTURE-010, TECHNOLOGY-001).**
+  - Retired 2026-12-14 (D5): `docs/licenses/approvals.md` was removed with the license governance.
   - Create `docs/licenses/approvals.md` with a "Build toolchain" table: `| component | version | license | source | approved by | date |`.
   - Rows: Temurin JDK (GPL-2.0-with-Classpath-exception) and Gradle (Apache-2.0).
   - **Stop:** the JDK license isn't on the allowlist, so a human fills in "approved by" before the commit.
@@ -118,7 +115,7 @@
 
 ### Task 2: Dependency locking and verification metadata
 **Status: DONE**, approved after independent review 2026-12-13 (APPROVED WITH NON-BLOCKING FINDINGS L1–L4, see ledger). Commit 37498be; re-verified: clean build green, ArchitectureTest 2/2.
-**ADRs:** TECHNOLOGY-002, ARCHITECTURE-010
+**ADRs:** TECHNOLOGY-002
 
 **Files:**
 - Modify: `backend/build.gradle.kts`
@@ -127,7 +124,7 @@
 
 **Interfaces:**
 - Consumes: the build from Task 1.
-- Produces: task `resolveAndLockAll` (run with `--write-locks`). The documented procedure for changing dependencies, which every later task follows: change the catalog → `resolveAndLockAll --write-locks` → `--write-verification-metadata sha256 build` → (from Task 6 on) `updateLicenseInventory`.
+- Produces: task `resolveAndLockAll` (run with `--write-locks`). The documented procedure for changing dependencies, which every later task follows: change the catalog → `resolveAndLockAll --write-locks` → `--write-verification-metadata sha256 build`.
 
 - [x] **Step 1: Turn on locking.**
   - `allprojects { dependencyLocking { lockAllConfigurations() } }`, plus `resolveAndLockAll` as in the Gradle user guide ("Locking all configurations at once").
@@ -146,7 +143,8 @@
 
 ### Task 3: CycloneDX SBOMs (per-project and combined)
 **Status: DONE**, approved by human 2026-12-13 ("go on with task 3") after independent review (APPROVED WITH NON-BLOCKING FINDINGS; M1, L1, L2 fixed in 0f16763, L3/L4 deferred, see ledger). Commits ca0b57f, 0f16763; re-verified: clean build green, ArchitectureTest 2/2.
-**ADRs:** TECHNOLOGY-010, ARCHITECTURE-010
+**Status: RETIRED 2026-12-14.** Dependency license governance and SBOM generation are no longer project requirements (ARCHITECTURE-010, TECHNOLOGY-010, TECHNOLOGY-015 deprecated, decision D5); the implementation was removed. Steps below are kept for history only and are not acceptance criteria.
+**ADRs:** TECHNOLOGY-010, ARCHITECTURE-010 (both deprecated)
 
 **Files:**
 - Modify: `backend/gradle/libs.versions.toml` (`[plugins] cyclonedx`), `backend/build.gradle.kts`
@@ -242,7 +240,8 @@ fun edgeAllowed(from: String, to: String) = when {
 
 ### Task 6: License gate
 **Status: DONE**, approved by human 2026-12-13 ("approved") after review-fix loop run-01 (3 fix rounds; final review APPROVED WITH NON-BLOCKING FINDINGS; F2-F5, F12 index done, F13 to Task 8, F14 to Task 8/Phase 7 decision). Commits 7a12cc6 and the follow-up remediation commit; verified: strict empty-cache `clean build licenseGate` green, ArchitectureTest 2/2.
-**ADRs:** ARCHITECTURE-010, TECHNOLOGY-015, TECHNOLOGY-010 ("couple with separate license verification")
+**Status: RETIRED 2026-12-14.** Dependency license governance and SBOM generation are no longer project requirements (ARCHITECTURE-010, TECHNOLOGY-010, TECHNOLOGY-015 deprecated, decision D5); the implementation was removed. Steps below are kept for history only and are not acceptance criteria.
+**ADRs:** ARCHITECTURE-010, TECHNOLOGY-015, TECHNOLOGY-010 (all deprecated)
 
 **Files:**
 - Modify: `backend/gradle/libs.versions.toml`, `backend/build.gradle.kts`, `backend/settings.gradle.kts` (adds `gradlePluginPortal()` to `dependencyResolutionManagement`)
@@ -294,11 +293,11 @@ fun edgeAllowed(from: String, to: String) = when {
 
 ### Task 7: Protobuf contract checks
 **Status: DONE**, approved by human 2026-12-14 ("yes") after review-fix loop run-01 (APPROVED WITH NON-BLOCKING FINDINGS, 0 fix rounds; ARCHITECTURE-011 and TECHNOLOGY-002 PARTIAL accepted; F1/F3 to Task 8, F2 deferred, F4 human decision before Phase 4). Commit 69ed8d5; verified: clean build green incl. verifyProtoContracts, ArchitectureTest 2/2.
-**ADRs:** ARCHITECTURE-011 ("protobuf compatibility"), TECHNOLOGY-008 ("backward-compatible field numbers, reserve removed fields"), ARCHITECTURE-010
+**ADRs:** ARCHITECTURE-011 ("protobuf compatibility"), TECHNOLOGY-008 ("backward-compatible field numbers, reserve removed fields")
 
 **Files:**
 - Create: `contracts/integration/proto/buf.yaml`
-- Modify: `backend/build.gradle.kts` (task `verifyProtoContracts`, an `Exec` running `docker run --rm -v <repo>:/w bufbuild/buf@sha256:<pinned digest> …`), `docs/licenses/approvals.md` ("Build toolchain": buf, Apache-2.0)
+- Modify: `backend/build.gradle.kts` (task `verifyProtoContracts`, an `Exec` running `docker run --rm -v <repo>:/w bufbuild/buf@sha256:<pinned digest> …`); the `docs/licenses/approvals.md` row was removed 2026-12-14 (D5)
 
 - [x] **Step 1:** In `buf.yaml`, configure the module `contracts/integration/proto` with the `STANDARD` lint rules and `FILE` breaking rules.
 - [x] **Step 2: Add `verifyProtoContracts` and make `check` depend on it.** It runs:
@@ -313,33 +312,24 @@ fun edgeAllowed(from: String, to: String) = when {
 ---
 
 ### Task 8: CI pipeline (GitHub Actions)
-**ADRs:** ARCHITECTURE-010 ("CI generates reports, preserves evidence"), ARCHITECTURE-011 ("on pull requests"), TECHNOLOGY-010 ("store SBOM as CI artifact, compare changes")
+**ADRs:** ARCHITECTURE-011 ("on pull requests"), TECHNOLOGY-008 (proto compatibility in CI). Rewritten 2026-12-14 (D5): license report and SBOM steps removed.
 
 **Prerequisite (human):** a GitHub repository for `liqidator.net`, added as `origin`, with `main` pushed. Creating and pushing is your call; the agent doesn't do it.
 
 **Files:**
 - Create: `.github/workflows/build.yml`
-- Modify: `docs/licenses/approvals.md` ("Build toolchain": `actions/checkout`, `actions/setup-java`, `actions/upload-artifact`, each pinned by commit SHA, with its license)
 - Docs: `docs/implementation-gaps.md`
 
-- [ ] **Step 1: Write the workflow.** Triggers: `pull_request` and `push` to `main`. One job on `ubuntu-latest`:
-  - Checkout with `fetch-depth: 0` (buf breaking needs `main`).
+- [x] **Step 1: Write the workflow.** Triggers: `pull_request` and `push` to `main`. One job on `ubuntu-latest`, actions pinned by commit SHA:
+  - Checkout with `fetch-depth: 0`, then create a local `main` from `origin/main` if missing (buf breaking compares against `main`).
   - Temurin 25 setup.
   - `backend/gradlew -p backend build`.
-  - `backend/gradlew -p backend licenseGate` with `continue-on-error: true`; upload `backend/build/reports/dependency-license/` as artifact `license-report`; append the modules from `dependencies-without-allowed-license.json` to `$GITHUB_STEP_SUMMARY` (none -> "no license findings").
-  - Upload `<aggregate>` as artifact `sbom`.
-- [ ] **Step 2: Compare SBOMs (pull requests only).**
-  - `git worktree add ../base origin/main`.
-  - Build the base SBOM there with `gradlew -p ../base/backend cyclonedxBom`.
-  - `diff <(jq -r '.components[].purl' base.json | sort) <(jq -r '.components[].purl' <aggregate> | sort)` appended to `$GITHUB_STEP_SUMMARY`.
+- [ ] **Step 2: Positive run.** Push `phase-0` and open a PR. Expected: the job is green.
+- [ ] **Step 3: Negative run.** In a throwaway PR, change `string user_id = 1;` to `= 3;` in `contracts/integration/proto/users/v1/users.proto`. Expected: the job fails in `verifyProtoBreaking`. Close the PR without merging.
+- [ ] **Step 4: Docs.** In `implementation-gaps.md`, mark CI done.
+- [ ] **Step 5: Commit.** `git add .github docs && git commit -m "CI: build with structural and proto checks on PRs"`
 
-  This uses no third-party actions.
-- [ ] **Step 3: Positive run.** Push `phase-0` and open a PR. Expected: the job is green, the `sbom` and `license-report` artifacts exist, and the summary shows the SBOM difference against `main` and "no license findings".
-- [ ] **Step 4: Negative run.** In a throwaway PR, add `testImplementation("org.mariadb.jdbc:mariadb-java-client:3.5.1")` (re-locked). Expected: the job stays green, the summary lists mariadb-java-client as a license finding, and the `license-report` artifact contains it. Close the PR without merging.
-- [ ] **Step 5: Docs.** In `implementation-gaps.md`, mark CI license reporting done.
-- [ ] **Step 6: Commit.** `git add .github docs && git commit -m "CI: build, license report, SBOM artifact and diff on PRs"`
-
-**Done when:** Step 3 is green and Step 4 reports mariadb-java-client as a license finding while the job stays green.
+**Done when:** Step 2 is green and Step 3 fails as expected.
 
 ---
 
@@ -356,19 +346,19 @@ fun edgeAllowed(from: String, to: String) = when {
 | ARCHITECTURE-007 | Task 1 Steps 4–7; Task 4 | — |
 | ARCHITECTURE-008 | Task 4 Step 2 (projects inside `rootDir`) | Phase 8 |
 | ARCHITECTURE-009, TECHNOLOGY-011 | — | Phase 5 |
-| ARCHITECTURE-010 | Tasks 1 (Step 6), 2, 3, 6 (on-demand gate); Task 8 CI reporting | Phase 7: release pipeline runs `licenseGate` and blocks on findings |
-| ARCHITECTURE-011 | Tasks 1, 4, 6, 7; Task 8 for "on pull requests" | Phase 4: HTTP contract checks (no HTTP contract exists yet) |
+| ARCHITECTURE-010 | deprecated 2026-12-14 (D5), not enforced | — |
+| ARCHITECTURE-011 | Tasks 1, 4, 7; Task 8 for "on pull requests" | Phase 4: HTTP contract checks (no HTTP contract exists yet) |
 | ARCHITECTURE-012 | Task 5 | Phase 4 |
-| TECHNOLOGY-001 | Tasks 0, 1 (Steps 3, 6) | — |
+| TECHNOLOGY-001 | Tasks 0, 1 (Step 3) | — |
 | TECHNOLOGY-002 | Tasks 1 (Step 3), 2 | Phase 2: move build logic to convention plugins (D4) |
 | TECHNOLOGY-003 | Task 1 Step 1 | each upgrade |
 | TECHNOLOGY-004 | Task 1 Steps 4–5 | — |
-| TECHNOLOGY-005, -006, -014 | — | Phase 2 (Flyway's license goes through the Task 6 gate) |
+| TECHNOLOGY-005, -006, -014 | — | Phase 2 |
 | TECHNOLOGY-007 | — | Phase 3 |
 | TECHNOLOGY-008 | Task 7 | Phase 4: stubs, deadlines, mTLS |
 | TECHNOLOGY-009, -013 | — | Phase 7 |
-| TECHNOLOGY-010 | Task 3; Task 8 for the CI artifact and diff | — |
-| TECHNOLOGY-015 | Task 6 | Phase 7: release gate |
+| TECHNOLOGY-010 | deprecated 2026-12-14 (D5), not enforced | — |
+| TECHNOLOGY-015 | deprecated 2026-12-14 (D5), not enforced | — |
 | USERS-001…005, IDENTITY-001…003, -005, -006 | Task 4 (IDENTITY-005 dependency direction) | Phases 2–3 |
 | AUTHORIZATION-001 | — | Phase 6 |
 | NOTIFICATIONS-001 | excluded by human decision | not yet analysed |

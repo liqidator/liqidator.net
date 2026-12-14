@@ -2,11 +2,8 @@
 java = "25"
 spring-boot = "4.2.0" # OSS support until 2027-12-31; advisories checked 2026-12-13
 spring-modulith = "2.2.0" # built on Boot 4.2.0; no support end date published; advisories checked 2026-12-13
-cyclonedx = "3.6.1" # Apache-2.0; latest release 2026-11-13
-license-report = "3.1.6" # Apache-2.0; latest release 2026-12-01
 # Gradle 9.9.4 (wrapper): advisories checked 2026-12-13.
 # Build-classpath overrides of plugin dependencies with advisories (checked 2026-12-13):
-guava = "33.7.2-jre" # GHSA-xxph-c9ww-hj94 fixed; pulled in by cyclonedx
 commons-lang3 = "3.18.0" # GHSA-j288-q9x7-2f5v fixed; pulled in by spring-boot plugin
 
 [libraries]
@@ -18,10 +15,7 @@ spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-we
 spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
-guava = { module = "com.google.guava:guava", version.ref = "guava" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
-cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
-license-report = { id = "com.github.jk1.dependency-license-report", version.ref = "license-report" }
