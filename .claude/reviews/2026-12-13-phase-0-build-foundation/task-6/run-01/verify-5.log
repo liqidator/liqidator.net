@@ -1,0 +1,173 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%............90%.............100%
+
+Welcome to Gradle 9.9.4!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.4/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :clean
+> Task :apps:clean
+> Task :bc:clean
+> Task :bff:clean
+> Task :platform:clean
+> Task :apps:bff-app:clean
+> Task :apps:core-app:clean
+> Task :bc:authorization:clean
+> Task :bc:identity:clean
+> Task :bc:notifications:clean
+> Task :bc:users:clean
+> Task :bff:gateway:clean
+> Task :assemble UP-TO-DATE
+> Task :verifyLocksMatchCatalog
+> Task :verifyPackageLayout
+> Task :verifyProjectGraph
+> Task :check
+> Task :cyclonedxDirectBom
+> Task :apps:cyclonedxDirectBom
+> Task :bc:cyclonedxDirectBom
+> Task :bff:cyclonedxDirectBom
+> Task :platform:cyclonedxDirectBom
+> Task :apps:bff-app:cyclonedxDirectBom
+> Task :apps:core-app:cyclonedxDirectBom
+> Task :bc:authorization:cyclonedxDirectBom
+> Task :bc:identity:cyclonedxDirectBom
+> Task :bc:notifications:cyclonedxDirectBom
+> Task :bc:users:cyclonedxDirectBom
+> Task :bff:gateway:cyclonedxDirectBom
+> Task :cyclonedxBom
+> Task :build
+> Task :apps:compileJava NO-SOURCE
+> Task :apps:processResources NO-SOURCE
+> Task :apps:classes UP-TO-DATE
+> Task :apps:jar
+> Task :apps:assemble
+> Task :apps:compileTestJava NO-SOURCE
+> Task :apps:processTestResources NO-SOURCE
+> Task :apps:testClasses UP-TO-DATE
+> Task :apps:test NO-SOURCE
+> Task :apps:check UP-TO-DATE
+> Task :apps:build
+> Task :bc:compileJava NO-SOURCE
+> Task :bc:processResources NO-SOURCE
+> Task :bc:classes UP-TO-DATE
+> Task :bc:jar
+> Task :bc:assemble
+> Task :bc:compileTestJava NO-SOURCE
+> Task :bc:processTestResources NO-SOURCE
+> Task :bc:testClasses UP-TO-DATE
+> Task :bc:test NO-SOURCE
+> Task :bc:check UP-TO-DATE
+> Task :bc:build
+> Task :bff:compileJava NO-SOURCE
+> Task :bff:processResources NO-SOURCE
+> Task :bff:classes UP-TO-DATE
+> Task :bff:jar
+> Task :bff:assemble
+> Task :bff:compileTestJava NO-SOURCE
+> Task :bff:processTestResources NO-SOURCE
+> Task :bff:testClasses UP-TO-DATE
+> Task :bff:test NO-SOURCE
+> Task :bff:check UP-TO-DATE
+> Task :bff:build
+> Task :platform:assemble UP-TO-DATE
+> Task :platform:check UP-TO-DATE
+> Task :platform:build UP-TO-DATE
+> Task :bff:gateway:compileJava
+> Task :apps:bff-app:compileJava
+> Task :apps:bff-app:processResources
+> Task :apps:bff-app:classes
+> Task :apps:bff-app:resolveMainClassName
+> Task :bff:gateway:processResources NO-SOURCE
+> Task :bff:gateway:classes
+> Task :bff:gateway:jar
+> Task :apps:bff-app:bootJar
+> Task :apps:bff-app:jar
+> Task :apps:bff-app:assemble
+> Task :apps:bff-app:compileTestJava NO-SOURCE
+> Task :apps:bff-app:processTestResources NO-SOURCE
+> Task :apps:bff-app:testClasses UP-TO-DATE
+> Task :apps:bff-app:test NO-SOURCE
+> Task :apps:bff-app:check UP-TO-DATE
+> Task :apps:bff-app:build
+> Task :bc:authorization:compileJava
+> Task :bc:identity:compileJava
+> Task :bc:notifications:compileJava
+> Task :bc:users:compileJava
+> Task :apps:core-app:compileJava
+> Task :apps:core-app:processResources NO-SOURCE
+> Task :apps:core-app:classes
+> Task :apps:core-app:resolveMainClassName
+> Task :bc:authorization:processResources NO-SOURCE
+> Task :bc:authorization:classes
+> Task :bc:authorization:jar
+> Task :bc:identity:processResources NO-SOURCE
+> Task :bc:identity:classes
+> Task :bc:identity:jar
+> Task :bc:notifications:processResources NO-SOURCE
+> Task :bc:notifications:classes
+> Task :bc:notifications:jar
+> Task :bc:users:processResources NO-SOURCE
+> Task :bc:users:classes
+> Task :bc:users:jar
+> Task :apps:core-app:bootJar
+> Task :apps:core-app:jar
+> Task :apps:core-app:assemble
+> Task :apps:core-app:compileTestJava
+> Task :apps:core-app:processTestResources NO-SOURCE
+> Task :apps:core-app:testClasses
+> Task :apps:core-app:test
+> Task :apps:core-app:check
+> Task :apps:core-app:build
+> Task :bc:authorization:assemble
+> Task :bc:authorization:compileTestJava NO-SOURCE
+> Task :bc:authorization:processTestResources NO-SOURCE
+> Task :bc:authorization:testClasses UP-TO-DATE
+> Task :bc:authorization:test NO-SOURCE
+> Task :bc:authorization:check UP-TO-DATE
+> Task :bc:authorization:build
+> Task :bc:identity:assemble
+> Task :bc:identity:compileTestJava NO-SOURCE
+> Task :bc:identity:processTestResources NO-SOURCE
+> Task :bc:identity:testClasses UP-TO-DATE
+> Task :bc:identity:test NO-SOURCE
+> Task :bc:identity:check UP-TO-DATE
+> Task :bc:identity:build
+> Task :bc:notifications:assemble
+> Task :bc:notifications:compileTestJava NO-SOURCE
+> Task :bc:notifications:processTestResources NO-SOURCE
+> Task :bc:notifications:testClasses UP-TO-DATE
+> Task :bc:notifications:test NO-SOURCE
+> Task :bc:notifications:check UP-TO-DATE
+> Task :bc:notifications:build
+> Task :bc:users:assemble
+> Task :bc:users:compileTestJava NO-SOURCE
+> Task :bc:users:processTestResources NO-SOURCE
+> Task :bc:users:testClasses UP-TO-DATE
+> Task :bc:users:test NO-SOURCE
+> Task :bc:users:check UP-TO-DATE
+> Task :bc:users:build
+> Task :bff:gateway:assemble
+> Task :bff:gateway:compileTestJava NO-SOURCE
+> Task :bff:gateway:processTestResources NO-SOURCE
+> Task :bff:gateway:testClasses UP-TO-DATE
+> Task :bff:gateway:test NO-SOURCE
+> Task :bff:gateway:check UP-TO-DATE
+> Task :bff:gateway:build
+> Task :checkLicensePreparation
+> Task :generateLicenseReport
+> Task :checkLicense
+> Task :verifyLicenseInventory
+> Task :verifyPluginLicenseCoverage
+> Task :licenseGate
+
+BUILD SUCCESSFUL in 46s
+57 actionable tasks: 57 executed

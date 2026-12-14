@@ -1,0 +1,53 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%............90%.............100%
+
+Welcome to Gradle 9.9.4!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.4/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :clean
+> Task :apps:clean UP-TO-DATE
+> Task :bc:clean UP-TO-DATE
+> Task :bff:clean UP-TO-DATE
+> Task :platform:clean UP-TO-DATE
+> Task :apps:bff-app:clean
+> Task :apps:core-app:clean
+> Task :bc:authorization:clean UP-TO-DATE
+> Task :bc:identity:clean UP-TO-DATE
+> Task :bc:notifications:clean UP-TO-DATE
+> Task :bc:users:clean UP-TO-DATE
+> Task :bff:gateway:clean UP-TO-DATE
+> Task :assemble UP-TO-DATE
+> Task :checkLicensePreparation
+> Task :generateLicenseReport
+> Task :checkLicense FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':checkLicense' (registered by plugin 'com.github.jk1.dependency-license-report').
+> Some libraries do not declare at least one allowed license:
+  
+  jakarta.xml.bind:jakarta.xml.bind-api:4.0.5 - [Eclipse Distribution License - v 1.0]
+  
+  You may want to review your normalization/transformation bundles or your allowed license rules:
+  - Detailed dependency information available for matching or normalization: [/home/liqidator/projects/liqidator.net/backend/build/reports/dependency-license/project-licenses-for-check-license-task.json]
+  - Possible additional allowed license rules: [/home/liqidator/projects/liqidator.net/backend/build/reports/dependency-license/dependencies-without-allowed-license.json]
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 35s
+15 actionable tasks: 6 executed, 9 up-to-date
