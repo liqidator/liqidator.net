@@ -115,6 +115,13 @@ class UsersApiTest extends BffTestSupport {
     }
 
     @Test
+    void postWithoutSessionIs401EvenWithoutCsrf() throws Exception {
+        mvc.perform(post("/api/v1/users").cookie(SESSION_COOKIE).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(UUID.randomUUID(), "ada@example.com")))
+                .andExpect(status().isUnauthorized()); // the request itself is outside the contract: a first call has no XSRF cookie to copy
+    }
+
+    @Test
     void postWithoutCsrfIs403() throws Exception {
         mvc.perform(as(post("/api/v1/users"), false).contentType(MediaType.APPLICATION_JSON)
                         .content(body(UUID.randomUUID(), "ada@example.com")))

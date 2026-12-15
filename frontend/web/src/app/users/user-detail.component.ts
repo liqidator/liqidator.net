@@ -10,10 +10,10 @@ import { User, UsersApi } from './users.api';
     @if (user(); as u) {
       <h1>User</h1>
       <dl>
-        <dt>Id</dt><dd data-test="id">{{ u.userId }}</dd>
-        <dt>Email</dt><dd data-test="email">{{ u.email }}</dd>
-        <dt>First name</dt><dd data-test="firstName">{{ u.firstName }}</dd>
-        <dt>Last name</dt><dd data-test="lastName">{{ u.lastName }}</dd>
+        <dt>Id</dt><dd data-testid="id">{{ u.userId }}</dd>
+        <dt>Email</dt><dd data-testid="email">{{ u.email }}</dd>
+        <dt>First name</dt><dd data-testid="firstName">{{ u.firstName }}</dd>
+        <dt>Last name</dt><dd data-testid="lastName">{{ u.lastName }}</dd>
       </dl>
       <button type="button" (click)="remove(u)" [disabled]="busy()">Delete</button>
     } @else if (notFound()) {

@@ -8,7 +8,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
@@ -47,8 +49,15 @@ class WebSecurityConfiguration {
                         .defaultAuthenticationEntryPointFor(
                                 (req, res, ex) -> problem(res, HttpStatus.UNAUTHORIZED, "No valid session"),
                                 PathPatternRequestMatcher.withDefaults().matcher("/api/**"))
-                        .accessDeniedHandler((req, res, ex) -> problem(res, HttpStatus.FORBIDDEN,
-                                "The CSRF header is missing or wrong")));
+                        // Without a session the CSRF check fails first; the caller must log in, not fix a header.
+                        .accessDeniedHandler((req, res, ex) -> {
+                            var who = SecurityContextHolder.getContext().getAuthentication();
+                            if (who == null || who instanceof AnonymousAuthenticationToken) {
+                                problem(res, HttpStatus.UNAUTHORIZED, "No valid session");
+                            } else {
+                                problem(res, HttpStatus.FORBIDDEN, "The CSRF header is missing or wrong");
+                            }
+                        }));
         return http.build();
     }
 
