@@ -133,8 +133,17 @@ paths:
         A form POST by the browser. Ends the BFF session and the identity provider's session, then returns to the app.
       security:
         - session: []
-      parameters:
-        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf]
+              properties:
+                _csrf:
+                  type: string
+                  description: The value of the `XSRF-TOKEN` cookie (a form cannot set a header).
       responses:
         '302':
           description: Redirect to the identity provider's end-session endpoint, which returns to the app.
