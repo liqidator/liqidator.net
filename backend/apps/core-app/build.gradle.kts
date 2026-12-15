@@ -6,6 +6,8 @@ dependencies {
  implementation(project(":bc:notifications"))
  implementation(libs.spring.boot.starter)
  implementation(libs.hikari)
+ implementation(libs.spring.data.jpa)
+ implementation(libs.hibernate.core)
  implementation(libs.flyway.core)
  runtimeOnly(libs.flyway.postgresql)
  runtimeOnly(libs.postgresql)

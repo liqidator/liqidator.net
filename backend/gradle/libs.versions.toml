@@ -17,6 +17,8 @@ spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
 hikari = { module = "com.zaxxer:HikariCP" }
+spring-data-jpa = { module = "org.springframework.data:spring-data-jpa" }
+hibernate-core = { module = "org.hibernate.orm:hibernate-core" }
 postgresql = { module = "org.postgresql:postgresql" }
 flyway-core = { module = "org.flywaydb:flyway-core" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }

@@ -11,11 +11,15 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import net.liqidator.app.core.users.UsersFacade;
+import net.liqidator.app.core.users.internal.application.UserRepository;
+import net.liqidator.app.core.users.internal.domain.User;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -42,6 +46,39 @@ class UserRegistrationTest {
     @AfterAll static void stop() { POSTGRES.stop(); }
 
     @Autowired UsersFacade users;
+    @Autowired UserRepository repository;
+
+    @Test void theAdapterMapsEveryField() {
+        var registrationId = UUID.randomUUID();
+        var user = User.register("map@example.com", null, "Lovelace");
+
+        assertThat(repository.insertOrFind(registrationId, user)).isEqualTo(user.id());
+        var row = admin().sql("SELECT * FROM users.app_user WHERE id = ?").param(user.id()).query().singleRow();
+        assertThat(row).containsEntry("registration_id", registrationId).containsEntry("email", "map@example.com")
+                .containsEntry("first_name", null).containsEntry("last_name", "Lovelace");
+    }
+
+    @Test void anIntegrityErrorThatIsNotARetryIsRethrown() {
+        var user = User.register("twice@example.com", null, null);
+        repository.insertOrFind(UUID.randomUUID(), user);
+
+        assertThatThrownBy(() -> repository.insertOrFind(UUID.randomUUID(), user)) // same userId, new registration
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(countByEmail("twice@example.com")).isOne();
+    }
+
+    @Test void startupFailsWhenTheSchemaDoesNotMatchTheEntity() {
+        admin().sql("ALTER TABLE users.app_user RENAME COLUMN last_name TO surname").update();
+        try {
+            assertThatThrownBy(() -> new SpringApplicationBuilder(CoreApplication.class).run(
+                    "--liqidator.users.datasource.jdbc-url=" + POSTGRES.getJdbcUrl(),
+                    "--liqidator.users.datasource.username=users",
+                    "--liqidator.users.datasource.password=users-test"))
+                    .rootCause().hasMessageContaining("missing column [last_name]");
+        } finally {
+            admin().sql("ALTER TABLE users.app_user RENAME COLUMN surname TO last_name").update();
+        }
+    }
 
     @Test void storesTheProfileUnderAGeneratedUserId() {
         var userId = users.register(UUID.randomUUID(), " ada@example.com ", "Ada", null);

@@ -1,8 +1,9 @@
-package net.liqidator.app.core.users.internal;
+package net.liqidator.app.core.users.internal.application;
 
 import java.util.Objects;
 import java.util.UUID;
 import net.liqidator.app.core.users.UsersFacade;
+import net.liqidator.app.core.users.internal.domain.User;
 import org.springframework.stereotype.Service;
 
 @Service
