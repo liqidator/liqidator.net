@@ -1,1 +1,7 @@
-dependencies { implementation(libs.spring.context) }
+dependencies {
+ implementation(project(":contracts:users-v1"))
+ implementation(libs.spring.context)
+ implementation(libs.spring.boot.webmvc)
+ implementation(libs.spring.boot.oauth2.client)
+ implementation(libs.spring.boot.grpc.client)
+}

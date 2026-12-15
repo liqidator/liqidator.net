@@ -1,0 +1,21 @@
+# Local development only (docker compose, see the README): plain gRPC and a cookie the browser accepts over http.
+server:
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        secure: false
+spring:
+  security:
+    oauth2:
+      client:
+        provider:
+          keycloak:
+            issuer-uri: http://localhost:8180/realms/liqidator
+  grpc:
+    client:
+      channel:
+        core:
+          target: static://localhost:9090
+          ssl:
+            enabled: false
