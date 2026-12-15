@@ -2,3 +2,13 @@
 One shared BFF for web and mobile; core application with independently compiled bounded-context libraries. BFF -> BC and BC -> BC are permitted; BFF -> BFF is forbidden. Inter-deployment calls use gRPC/protobuf, while public BFF HTTP endpoints support HTTP/2, negotiated at the ingress with HTTP/1.1 fallback. Internal BC-to-BC calls in one runtime use Java module APIs/events, not network RPC.
 
 Start at docs/README.md. This is a design scaffold, not a verified runnable release. Versions must be confirmed against current support/security advisories before deployment. Build with `./gradlew build` in `backend/`. Running integration tests remain to be added.
+
+## Run locally (user management slice)
+Needs Docker, JDK 25 and Node. Local development only: plaintext gRPC, non-Secure cookies, test credentials.
+
+1. `cp .env.example .env` and change the values (`.env` is git-ignored).
+2. `docker compose up -d --wait`: PostgreSQL (5432, database `liqidator`) and Keycloak (8180, realm `liqidator`, user `tester`, password from `.env`).
+3. Core and BFF, each with `set -a; . ./.env; set +a` first and `--args=--spring.profiles.active=local`:
+   - `./backend/gradlew -p backend :apps:core-app:bootRun` (HTTP 8081, gRPC 9090)
+   - `./backend/gradlew -p backend :apps:bff-app:bootRun` (8080)
+4. Angular: see `frontend/web/README.md` (dev server on http://localhost:4200, proxying `/api`, `/oauth2`, `/login`, `/logout` to the BFF). Open http://localhost:4200 only; the Keycloak client allows no other redirect.

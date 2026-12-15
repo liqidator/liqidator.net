@@ -1,0 +1,36 @@
+# Local development only. Secrets come from .env (git-ignored; copy .env.example).
+# Start: docker compose up -d --wait
+services:
+  postgres:
+    image: postgres@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58 # 18-alpine
+    environment:
+      POSTGRES_DB: liqidator
+      POSTGRES_PASSWORD: ${LIQIDATOR_POSTGRES_ADMIN_PASSWORD:?copy .env.example to .env}
+      LIQIDATOR_USERS_DB_PASSWORD: ${LIQIDATOR_USERS_DB_PASSWORD:?copy .env.example to .env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      # TECHNOLOGY-014: roles and schemas are provisioned by an administrator, not by the application.
+      - ./backend/apps/core-app/src/main/resources/db/provision.sql:/docker-entrypoint-initdb.d/01-provision.sql:ro
+      - ./infra/postgres/02-users-password.sh:/docker-entrypoint-initdb.d/02-users-password.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d liqidator"]
+      interval: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222 # 26.8.3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${LIQIDATOR_KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env}
+      KC_HEALTH_ENABLED: "true"
+      # Substituted into the realm file at import (infra/keycloak/realm-liqidator.json).
+      LIQIDATOR_BFF_CLIENT_SECRET: ${LIQIDATOR_BFF_CLIENT_SECRET:?copy .env.example to .env}
+      LIQIDATOR_TEST_USER_PASSWORD: ${LIQIDATOR_TEST_USER_PASSWORD:?copy .env.example to .env}
+    ports: ["127.0.0.1:8180:8080"]
+    volumes:
+      - ./infra/keycloak/realm-liqidator.json:/opt/keycloak/data/import/realm-liqidator.json:ro
+    healthcheck: # the image has no curl: speak HTTP to the management port with bash
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000; printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; read -r line <&3; [[ $$line == *200* ]]"]
+      interval: 5s
+      retries: 40

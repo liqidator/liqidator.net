@@ -1,4 +1,6 @@
 # Local development only (compose.yaml): plaintext gRPC, Keycloak on localhost.
+server:
+  port: 8081 # the BFF uses 8080
 spring:
   grpc:
     server:
