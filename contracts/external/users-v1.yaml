@@ -1,0 +1,270 @@
+openapi: 3.1.0
+info:
+  title: 'Liqidator public API: users'
+  version: 1.0.0
+  description: |
+    Public HTTP contract of the shared BFF for the user management slice. The browser holds only a session cookie
+    (ARCHITECTURE-012); every `/api` call needs a session, and every call that changes state needs the CSRF header.
+    Errors are RFC 9457 problem details. Deleting a user is a soft delete (BUSINESS/USERS-004).
+servers:
+  - url: /
+tags:
+  - name: users
+    description: Create, show and delete users.
+  - name: session
+    description: Login and logout of the browser session.
+paths:
+  /api/v1/users:
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Create a user
+      description: |
+        Idempotent per `registrationId`: repeating a request returns the first user and changes nothing. If that user
+        has since been deleted the answer is `409`; start a new form with a new `registrationId`.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: The user was created, or already existed for this `registrationId`.
+          headers:
+            Location:
+              description: URL of the new user.
+              schema:
+                type: string
+                examples: ['/api/v1/users/6f1c2b1e-8a42-4d2e-9d5e-0c7f3a1b2c3d']
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateUserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/RegistrationDeleted'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Show a user
+      security:
+        - session: []
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+    delete:
+      tags: [users]
+      operationId: deleteUser
+      summary: Delete a user
+      description: Soft delete. Idempotent, so deleting a deleted user is also `204`.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: The user is deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /oauth2/authorization/keycloak:
+    get:
+      tags: [session]
+      operationId: login
+      summary: Start the login
+      description: The browser navigates here (the SPA does so after a `401`). The BFF redirects to the identity provider.
+      security: []
+      responses:
+        '302':
+          description: Redirect to the identity provider's login page.
+          headers:
+            Location:
+              description: The authorization URL.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /logout:
+    post:
+      tags: [session]
+      operationId: logout
+      summary: Log out
+      description: |
+        A form POST by the browser. Ends the BFF session and the identity provider's session, then returns to the app.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '302':
+          description: Redirect to the identity provider's end-session endpoint, which returns to the app.
+          headers:
+            Location:
+              description: The end-session URL.
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: HttpOnly, SameSite=Lax session cookie set by the BFF after login.
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: Id of the user.
+      schema:
+        type: string
+        format: uuid
+    CsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: The value of the `XSRF-TOKEN` cookie (Angular's HttpClient sends it).
+      schema:
+        type: string
+  schemas:
+    CreateUserRequest:
+      type: object
+      required: [registrationId, email]
+      additionalProperties: false
+      properties:
+        registrationId:
+          type: string
+          format: uuid
+          description: Generated by the client once per form; makes a retry safe.
+        email:
+          type: string
+          maxLength: 254
+          description: Required, not unique.
+          examples: ['ada@example.com']
+        firstName:
+          type: string
+          maxLength: 100
+        lastName:
+          type: string
+          maxLength: 100
+    CreateUserResponse:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+    User:
+      type: object
+      required: [userId, email]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        firstName:
+          type: string
+          description: Absent when not set.
+        lastName:
+          type: string
+          description: Absent when not set.
+    Problem:
+      type: object
+      description: RFC 9457 problem details. `detail` never repeats personal data.
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+  responses:
+    BadRequest:
+      description: The request is malformed, for example a bad email or a `userId` that is not a UUID.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthenticated:
+      description: No valid session. The SPA navigates to `/oauth2/authorization/keycloak`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The CSRF header is missing or wrong.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UserNotFound:
+      description: No such user, or the user has been deleted.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RegistrationDeleted:
+      description: The user created by this `registrationId` has been deleted.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadGateway:
+      description: The core failed or refused the BFF's call.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    GatewayTimeout:
+      description: The core did not answer in time.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

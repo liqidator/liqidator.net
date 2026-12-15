@@ -138,3 +138,56 @@ val verifyProtoContracts = tasks.register("verifyProtoContracts") {
     dependsOn(verifyProtoLint, verifyProtoBreaking)
 }
 tasks.named("check") { dependsOn(verifyProtoContracts) }
+
+// ARCHITECTURE-011: lint and breaking-change check of the public HTTP contracts in contracts/external against main.
+// Redocly CLI 2.93.0 (MIT) and oasdiff v1.45.0 (Apache-2.0), pinned by digest; need Docker and git (like buf above).
+val redoclyImage = "redocly/cli@sha256:2c27fb71165caf9d6d5ccbe85e04b25369da51adc44f41759f9e11259e8f6667"
+val oasdiffImage = "tufin/oasdiff@sha256:735f2507ec8d680b28d4d156b1d6597165b7100bbad077c01e3c2bc8f39c4831"
+val verifyHttpContracts = tasks.register("verifyHttpContracts") {
+    group = "verification"
+    description = "Redocly lint and oasdiff breaking-change check against main for contracts/external"
+    notCompatibleWithConfigurationCache("runs docker and git")
+    val repo = rootDir.parentFile
+    val external = repo.resolve("contracts/external")
+    doLast {
+        fun run(vararg command: String): Pair<Int, String> {
+            val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            return process.waitFor() to output
+        }
+        fun runOrFail(what: String, vararg command: String) {
+            val (code, output) = run(*command)
+            logger.lifecycle(output.trimEnd())
+            if (code != 0) throw GradleException("$what failed (exit $code)")
+        }
+        val specs = external.listFiles { f -> f.extension == "yaml" && !f.name.startsWith(".") && f.name != "redocly.yaml" }!!
+            .sortedBy { it.name }
+        specs.forEach { spec ->
+            runOrFail("Redocly lint of ${spec.name}", "docker", "run", "--rm", "-v", "${external.absolutePath}:/spec:ro",
+                "-w", "/spec", redoclyImage, "lint", "--config", "redocly.yaml", spec.name)
+        }
+        if (run("git", "-C", repo.path, "rev-parse", "--verify", "--quiet", "main").first != 0) {
+            throw GradleException("Branch main not found: create it from origin/main (the CI workflow does)")
+        }
+        specs.forEach { spec ->
+            val path = "contracts/external/${spec.name}"
+            if (run("git", "-C", repo.path, "cat-file", "-e", "main:$path").first != 0) {
+                logger.lifecycle("$path is not on main, breaking-change check skipped")
+                return@forEach
+            }
+            val base = java.nio.file.Files.createTempDirectory("oasdiff-base").toFile()
+            try {
+                base.setReadable(true, false); base.setExecutable(true, false) // the container user is not ours
+                val (code, content) = run("git", "-C", repo.path, "show", "main:$path")
+                if (code != 0) throw GradleException("git show main:$path failed:\n$content")
+                base.resolve(spec.name).apply { writeText(content); setReadable(true, false) }
+                runOrFail("oasdiff breaking changes in ${spec.name}", "docker", "run", "--rm",
+                    "-v", "${base.absolutePath}:/base:ro", "-v", "${external.absolutePath}:/spec:ro", oasdiffImage,
+                    "breaking", "--fail-on", "ERR", "/base/${spec.name}", "/spec/${spec.name}")
+            } finally {
+                base.deleteRecursively()
+            }
+        }
+    }
+}
+tasks.named("check") { dependsOn(verifyHttpContracts) }
