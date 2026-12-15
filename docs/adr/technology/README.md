@@ -15,6 +15,6 @@
 - [Docker and Kubernetes packaging](013-containers.md) — Accepted as tooling direction
 - [PostgreSQL schema, role and Flyway run per BC](014-schema-per-bc.md) — Accepted
 - [Dependency License Policy](015-license-allowlist.md) — Deprecated (2026-12-14, not binding)
-- [Persistence strategy for bounded contexts](016-persistence-strategy.md) — Proposed
+- [Persistence strategy for bounded contexts](016-persistence-strategy.md) — Accepted
 - [Angular for the web frontend](017-angular-web.md) — Proposed
 - [Spring gRPC and Spring Security for internal calls and login](018-spring-grpc-security.md) — Proposed

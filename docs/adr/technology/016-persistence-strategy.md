@@ -1,6 +1,6 @@
 # TECHNOLOGY-016: Persistence strategy for bounded contexts
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-15  
 **Scope:** Java bounded contexts in the modular monolith  
 **Supersedes:** none  
