@@ -1,6 +1,6 @@
 # TECHNOLOGY-017: Angular for the web frontend
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-15  
 
 ## Context

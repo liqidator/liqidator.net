@@ -1,6 +1,6 @@
 # TECHNOLOGY-018: Spring gRPC and Spring Security for internal calls and login
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-15  
 
 ## Context
