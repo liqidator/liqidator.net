@@ -1,5 +1,6 @@
 package net.liqidator.app.core.users;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface UsersFacade {
@@ -13,4 +14,15 @@ public interface UsersFacade {
      * @throws IllegalArgumentException if the email or a name is invalid
      */
     UUID register(UUID registrationId, String email, String firstName, String lastName);
+
+    /** The user's profile, or empty when the id is unknown or the user has been deleted (BUSINESS/USERS-004). */
+    Optional<UserProfile> find(UUID userId);
+
+    /**
+     * Soft-deletes a user (BUSINESS/USERS-004). Idempotent: deleting an already-deleted user succeeds and changes
+     * nothing, so a caller can safely retry.
+     *
+     * @throws UserNotFoundException if no user has this id
+     */
+    void delete(UUID userId);
 }

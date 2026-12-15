@@ -2,6 +2,24 @@ syntax = "proto3";
 package liqidator.users.v1;
 option java_package = "net.liqidator.app.contracts.users.v1";
 option java_multiple_files = true;
-service UsersService { rpc GetUser(GetUserRequest) returns (GetUserResponse); }
+
+// Every call needs a valid user access token (ARCHITECTURE-012). Ids travel as UUID strings.
+service UsersService {
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  // INVALID_ARGUMENT for a bad email or name; FAILED_PRECONDITION when the registration_id already created a user
+  // that has since been deleted (BUSINESS/USERS-004).
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  // Idempotent: deleting a deleted user is OK. NOT_FOUND only for an id that never existed.
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
+}
+
 message GetUserRequest { string user_id = 1; }
-message GetUserResponse { string user_id = 1; string email = 2; }
+// NOT_FOUND when the user is unknown or deleted.
+message GetUserResponse { string user_id = 1; string email = 2; string first_name = 3; string last_name = 4; }
+
+// Idempotent per registration_id: a repeated call returns the first user_id and changes nothing.
+message CreateUserRequest { string registration_id = 1; string email = 2; string first_name = 3; string last_name = 4; }
+message CreateUserResponse { string user_id = 1; }
+
+message DeleteUserRequest { string user_id = 1; }
+message DeleteUserResponse {}

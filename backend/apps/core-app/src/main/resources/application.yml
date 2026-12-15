@@ -1,0 +1,18 @@
+# Unresolved ${...} placeholders stop the startup on purpose: the issuer and the TLS bundle must be configured
+# (TECHNOLOGY-018). Plaintext gRPC is only for the `local` profile.
+spring:
+  grpc:
+    server:
+      ssl:
+        bundle: ${LIQIDATOR_GRPC_SSL_BUNDLE}
+      # ARCHITECTURE-012: no unauthenticated gRPC service. Health probes are decided in Phase 7.
+      reflection:
+        enabled: false
+      health:
+        enabled: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${LIQIDATOR_OIDC_ISSUER_URI}
+          audiences: liqidator-core

@@ -1,4 +1,32 @@
 server:
   http2:
     enabled: true
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: true
+        same-site: lax
 # HTTPS/TLS and ingress ALPN configuration must be provided by deployment.
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            provider: keycloak
+            client-id: liqidator-bff
+            client-secret: ${LIQIDATOR_BFF_CLIENT_SECRET}
+            scope: openid
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+        provider:
+          keycloak:
+            issuer-uri: ${LIQIDATOR_OIDC_ISSUER_URI}
+  grpc:
+    client:
+      channel:
+        core:
+          target: ${LIQIDATOR_CORE_GRPC_TARGET}
+          ssl:
+            enabled: true

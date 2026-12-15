@@ -1,5 +1,7 @@
 package net.liqidator.app.core.users.internal.persistence;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import net.liqidator.app.core.users.internal.application.UserRepository;
 import net.liqidator.app.core.users.internal.domain.User;
@@ -22,5 +24,15 @@ class JpaUserRepository implements UserRepository {
         } catch (DataIntegrityViolationException e) {
             return users.findByRegistrationId(registrationId).map(UserEntity::getId).orElseThrow(() -> e);
         }
+    }
+
+    @Override
+    public Optional<User> findActive(UUID id) {
+        return users.findByIdAndDeletedAtIsNull(id).map(UserEntity::toUser);
+    }
+
+    @Override
+    public boolean markDeleted(UUID id, Instant at) {
+        return users.markDeleted(id, at) > 0;
     }
 }

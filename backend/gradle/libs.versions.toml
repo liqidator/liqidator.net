@@ -5,6 +5,12 @@ spring-modulith = "2.2.0" # built on Boot 4.2.0; no support end date published; 
 # Gradle 9.9.4 (wrapper): advisories checked 2026-12-13.
 # Build-classpath overrides of plugin dependencies with advisories (checked 2026-12-13):
 commons-lang3 = "3.21.0" # GHSA-j288-q9x7-2f5v fixed since 3.18.0; same version as the Boot BOM; pulled in by spring-boot plugin
+# protoc and the gRPC code generator are not managed by the Boot BOM as build tools; keep these two equal to
+# protobuf-java and grpc-java in the Spring Boot BOM (4.36.2, 1.84.1 for Boot 4.2.0) so generated code matches the runtime.
+protobuf = "4.36.2"
+grpc = "1.84.1"
+protobuf-gradle-plugin = "0.10.1" # latest on the plugin portal 2026-12-15; advisories not yet checked
+openapi-validator = "3.0.0" # test only, validates BFF responses against contracts/external; latest 2026-12-15, advisories not yet checked
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -24,6 +30,20 @@ flyway-core = { module = "org.flywaydb:flyway-core" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
+spring-boot-grpc-server = { module = "org.springframework.boot:spring-boot-starter-grpc-server" }
+spring-boot-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
+spring-boot-grpc-client = { module = "org.springframework.boot:spring-boot-starter-grpc-client" }
+spring-boot-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
+spring-boot-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+spring-boot-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
+openapi-validator-mockmvc = { module = "com.atlassian.oai:openapi-request-validator-mockmvc", version.ref = "openapi-validator" }
+grpc-inprocess = { module = "io.grpc:grpc-inprocess" }
+protobuf-java = { module = "com.google.protobuf:protobuf-java" }
+grpc-stub = { module = "io.grpc:grpc-stub" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
+protobuf-compiler = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
+protoc-gen-grpc-java = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobuf-gradle-plugin" }

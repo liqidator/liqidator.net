@@ -1,0 +1,44 @@
+{
+  "realm": "liqidator",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "liqidator-bff",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${LIQIDATOR_BFF_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:4200/login/oauth2/code/keycloak"],
+      "webOrigins": [],
+      "attributes": { "post.logout.redirect.uris": "http://localhost:4200/" },
+      "protocolMappers": [
+        {
+          "name": "audience-liqidator-core",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "liqidator-core",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "tester",
+      "enabled": true,
+      "email": "tester@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "${LIQIDATOR_TEST_USER_PASSWORD}", "temporary": false }]
+    }
+  ]
+}
