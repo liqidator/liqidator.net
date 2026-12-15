@@ -1,5 +1,6 @@
 package net.liqidator.app.bff.gateway.users;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,7 @@ class UsersController {
 
     record CreatedUser(String userId) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL) // the contract says absent, not null
     record UserView(String userId, String email, String firstName, String lastName) {}
 
     @PostMapping

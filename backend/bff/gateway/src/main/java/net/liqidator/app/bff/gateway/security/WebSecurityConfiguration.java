@@ -55,7 +55,7 @@ class WebSecurityConfiguration {
                             if (who == null || who instanceof AnonymousAuthenticationToken) {
                                 problem(res, HttpStatus.UNAUTHORIZED, "No valid session");
                             } else {
-                                problem(res, HttpStatus.FORBIDDEN, "The CSRF header is missing or wrong");
+                                problem(res, HttpStatus.FORBIDDEN, "Forbidden");
                             }
                         }));
         return http.build();

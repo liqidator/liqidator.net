@@ -145,6 +145,18 @@ class UsersApiTest extends BffTestSupport {
     }
 
     @Test
+    void userWithoutNamesOmitsThemInTheResponse() throws Exception {
+        var created = mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"bare@example.com\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(as(get("/api/v1/users/{id}", userId(created)), false))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstName").doesNotExist())
+                .andExpect(jsonPath("$.lastName").doesNotExist())
+                .andExpect(openApi().isValid(SPEC));
+    }
+
+    @Test
     void doubleSubmitWithSameRegistrationIdReturnsSameUserId() throws Exception {
         var registration = UUID.randomUUID();
         assertThat(userId(create(registration).andExpect(status().isCreated())))
