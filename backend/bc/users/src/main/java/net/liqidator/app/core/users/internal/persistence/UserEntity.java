@@ -7,6 +7,7 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import java.time.Instant;
 import java.util.UUID;
 import net.liqidator.app.core.users.internal.domain.User;
 import org.springframework.data.domain.Persistable;
@@ -29,6 +30,10 @@ class UserEntity implements Persistable<UUID> {
     @Column(name = "last_name", length = 100)
     private String lastName;
 
+    // Soft delete (BUSINESS/USERS-004): set only by UserJpaRepository.markDeleted.
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     // The id is assigned by the domain, so Spring Data cannot infer newness from it and would merge.
     @Transient
     private boolean isNew = true;
@@ -41,6 +46,10 @@ class UserEntity implements Persistable<UUID> {
         this.email = user.email();
         this.firstName = user.firstName();
         this.lastName = user.lastName();
+    }
+
+    User toUser() {
+        return new User(id, email, firstName, lastName);
     }
 
     @Override

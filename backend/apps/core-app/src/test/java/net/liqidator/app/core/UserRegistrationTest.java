@@ -3,8 +3,6 @@ package net.liqidator.app.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -13,38 +11,16 @@ import java.util.concurrent.Executors;
 import net.liqidator.app.core.users.UsersFacade;
 import net.liqidator.app.core.users.internal.application.UserRepository;
 import net.liqidator.app.core.users.internal.domain.User;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
-class UserRegistrationTest {
-    // postgres:18-alpine
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
-            "postgres@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58");
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) throws IOException {
-        POSTGRES.start();
-        var admin = admin();
-        admin.sql(new ClassPathResource("db/provision.sql").getContentAsString(StandardCharsets.UTF_8)).update();
-        admin.sql("ALTER ROLE users PASSWORD 'users-test'").update();
-        registry.add("liqidator.users.datasource.jdbc-url", POSTGRES::getJdbcUrl);
-        registry.add("liqidator.users.datasource.username", () -> "users");
-        registry.add("liqidator.users.datasource.password", () -> "users-test");
-    }
-
-    @AfterAll static void stop() { POSTGRES.stop(); }
-
+class UserRegistrationTest extends UsersDatabaseTest {
     @Autowired UsersFacade users;
     @Autowired UserRepository repository;
 
@@ -55,7 +31,8 @@ class UserRegistrationTest {
         assertThat(repository.insertOrFind(registrationId, user)).isEqualTo(user.id());
         var row = admin().sql("SELECT * FROM users.app_user WHERE id = ?").param(user.id()).query().singleRow();
         assertThat(row).containsEntry("registration_id", registrationId).containsEntry("email", "map@example.com")
-                .containsEntry("first_name", null).containsEntry("last_name", "Lovelace");
+                .containsEntry("first_name", null).containsEntry("last_name", "Lovelace")
+                .containsEntry("deleted_at", null);
     }
 
     @Test void anIntegrityErrorThatIsNotARetryIsRethrown() {
@@ -137,11 +114,6 @@ class UserRegistrationTest {
         assertThatThrownBy(() -> asUsers.sql("SELECT * FROM identity.secret").query().listOfRows())
                 .rootCause().isInstanceOfSatisfying(SQLException.class,
                         e -> assertThat(e.getSQLState()).isEqualTo("42501")); // insufficient_privilege
-    }
-
-    private static JdbcClient admin() {
-        return JdbcClient.create(new DriverManagerDataSource(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
     }
 
     private static long count() {
