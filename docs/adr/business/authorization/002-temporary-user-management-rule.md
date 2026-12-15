@@ -1,6 +1,6 @@
 # BUSINESS/AUTHORIZATION-002: Authorization: temporary rule for user management
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-15  
 
 ## Context

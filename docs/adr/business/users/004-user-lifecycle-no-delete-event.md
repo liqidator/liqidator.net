@@ -2,7 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-13  
-**Amended:** 2026-12-15 (Proposed): deletion is a soft delete; hard delete and retention stay undecided.  
+**Amended:** 2026-12-15: deletion is a soft delete; hard delete and retention stay undecided.  
 
 ## Context
 User deletion was not decided. The user management slice needs users to be deletable without deciding retention or notifying other BCs.
