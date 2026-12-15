@@ -29,6 +29,9 @@ flyway-core = { module = "org.flywaydb:flyway-core" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
+spring-boot-grpc-server = { module = "org.springframework.boot:spring-boot-starter-grpc-server" }
+spring-boot-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
+grpc-inprocess = { module = "io.grpc:grpc-inprocess" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java" }
 grpc-stub = { module = "io.grpc:grpc-stub" }
 grpc-protobuf = { module = "io.grpc:grpc-protobuf" }

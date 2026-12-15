@@ -1,0 +1,18 @@
+# Local development only (compose.yaml): plaintext gRPC, Keycloak on localhost.
+spring:
+  grpc:
+    server:
+      ssl:
+        enabled: false
+        bundle: ""
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/liqidator
+liqidator:
+  users:
+    datasource:
+      jdbc-url: jdbc:postgresql://localhost:5432/liqidator
+      username: users
+      password: ${LIQIDATOR_USERS_DB_PASSWORD}

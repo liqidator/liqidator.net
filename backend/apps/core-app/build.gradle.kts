@@ -5,6 +5,8 @@ dependencies {
  implementation(project(":bc:authorization"))
  implementation(project(":bc:notifications"))
  implementation(libs.spring.boot.starter)
+ implementation(libs.spring.boot.grpc.server)
+ implementation(libs.spring.boot.oauth2.resource.server)
  implementation(libs.hikari)
  implementation(libs.spring.data.jpa)
  implementation(libs.hibernate.core)
@@ -15,5 +17,7 @@ dependencies {
  testImplementation(libs.spring.modulith.test)
  testImplementation(libs.spring.jdbc)
  testImplementation(libs.testcontainers.postgresql)
+ testImplementation(libs.grpc.inprocess)
+ testImplementation(project(":contracts:users-v1"))
  testRuntimeOnly(libs.junit.launcher)
 }

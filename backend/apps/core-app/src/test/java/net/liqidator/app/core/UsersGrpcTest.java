@@ -1,0 +1,237 @@
+package net.liqidator.app.core;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpServer;
+import io.grpc.BindableService;
+import io.grpc.CallOptions;
+import io.grpc.ManagedChannel;
+import io.grpc.Metadata;
+import io.grpc.MethodDescriptor;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import io.grpc.inprocess.InProcessChannelBuilder;
+import io.grpc.stub.ClientCalls;
+import io.grpc.stub.MetadataUtils;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
+import net.liqidator.app.contracts.users.v1.CreateUserRequest;
+import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
+import net.liqidator.app.contracts.users.v1.GetUserRequest;
+import net.liqidator.app.contracts.users.v1.UsersServiceGrpc;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/** The core's gRPC API through the production security configuration; only the key set behind it is a test's. */
+// In-process server names are global to the JVM and test contexts stay cached, so only this context gets one.
+@SpringBootTest(properties = "spring.grpc.server.inprocess.name=core-test")
+class UsersGrpcTest extends UsersDatabaseTest {
+    static final String ISSUER = "https://issuer.test/realms/liqidator"; // as in src/test/resources/application.properties
+    static final String AUDIENCE = "liqidator-core";
+    static final RSAKey KEY = newKey("trusted");
+    static final RSAKey UNTRUSTED_KEY = newKey("untrusted"); // signs well, but is not in the served key set
+    static final HttpServer JWKS = serveKeySet();
+
+    @DynamicPropertySource
+    static void jwks(DynamicPropertyRegistry registry) {
+        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
+                () -> "http://localhost:" + JWKS.getAddress().getPort() + "/jwks");
+    }
+
+    @AfterAll static void stopKeySet() { JWKS.stop(0); }
+
+    @Value("${spring.grpc.server.inprocess.name}") String serverName;
+    @Autowired List<BindableService> services;
+
+    @Test void createGetDeleteRoundTrip() throws Exception {
+        var users = asUser();
+        var registrationId = UUID.randomUUID().toString();
+
+        var created = users.createUser(create(registrationId, " ada@example.com ", "Ada", "")).getUserId();
+
+        var found = users.getUser(GetUserRequest.newBuilder().setUserId(created).build());
+        assertThat(found.getEmail()).isEqualTo("ada@example.com");
+        assertThat(found.getFirstName()).isEqualTo("Ada");
+        assertThat(found.getLastName()).isEmpty();
+        assertThat(users.createUser(create(registrationId, "other@example.com", "", "")).getUserId())
+                .as("a retry returns the first user").isEqualTo(created);
+
+        users.deleteUser(DeleteUserRequest.newBuilder().setUserId(created).build());
+        assertThat(code(() -> users.getUser(GetUserRequest.newBuilder().setUserId(created).build())))
+                .isEqualTo(Status.Code.NOT_FOUND);
+    }
+
+    @Test void deletingTwiceIsOkAndAnUnknownUserIsNotFound() throws Exception {
+        var users = asUser();
+        var id = users.createUser(create(UUID.randomUUID().toString(), "twice@example.com", "", "")).getUserId();
+
+        users.deleteUser(DeleteUserRequest.newBuilder().setUserId(id).build());
+        users.deleteUser(DeleteUserRequest.newBuilder().setUserId(id).build());
+
+        assertThat(code(() -> users.deleteUser(DeleteUserRequest.newBuilder()
+                .setUserId(UUID.randomUUID().toString()).build()))).isEqualTo(Status.Code.NOT_FOUND);
+    }
+
+    @Test void recreatingARegistrationOfADeletedUserIsAFailedPrecondition() throws Exception {
+        var users = asUser();
+        var registrationId = UUID.randomUUID().toString();
+        var id = users.createUser(create(registrationId, "gone@example.com", "", "")).getUserId();
+        users.deleteUser(DeleteUserRequest.newBuilder().setUserId(id).build());
+
+        assertThat(code(() -> users.createUser(create(registrationId, "gone@example.com", "", ""))))
+                .isEqualTo(Status.Code.FAILED_PRECONDITION);
+    }
+
+    @Test void invalidInputIsAnInvalidArgumentThatDoesNotEchoTheInput() throws Exception {
+        var users = asUser();
+
+        assertThatThrownBy(() -> users.createUser(create(UUID.randomUUID().toString(), "secret-not-an-address", "", "")))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+                    assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT);
+                    assertThat(String.valueOf(e.getStatus().getDescription())).doesNotContain("secret");
+                });
+        assertThat(code(() -> users.createUser(create("not-a-uuid", "a@example.com", "", ""))))
+                .isEqualTo(Status.Code.INVALID_ARGUMENT);
+        assertThat(code(() -> users.getUser(GetUserRequest.newBuilder().setUserId("x").build())))
+                .isEqualTo(Status.Code.INVALID_ARGUMENT);
+        assertThat(code(() -> users.deleteUser(DeleteUserRequest.newBuilder().setUserId("x").build())))
+                .isEqualTo(Status.Code.INVALID_ARGUMENT);
+    }
+
+    @Test void aMissingOrInvalidTokenIsUnauthenticated() throws Exception {
+        var soon = Instant.now().plusSeconds(300);
+        var tokens = new String[] {
+                null,
+                "not-a-jwt",
+                token(KEY, ISSUER, AUDIENCE, Instant.now().minusSeconds(300)),
+                token(KEY, "https://evil.test/realms/liqidator", AUDIENCE, soon),
+                token(KEY, ISSUER, "another-api", soon),
+                token(UNTRUSTED_KEY, ISSUER, AUDIENCE, soon)};
+        for (var token : tokens) {
+            var users = stub(token);
+            assertThat(code(() -> users.getUser(GetUserRequest.newBuilder().setUserId(UUID.randomUUID().toString()).build())))
+                    .as("token %s", token == null ? "missing" : token.substring(0, Math.min(12, token.length())))
+                    .isEqualTo(Status.Code.UNAUTHENTICATED);
+        }
+    }
+
+    @Test void onlyTheUsersServiceIsRegisteredAndEveryMethodNeedsAToken() {
+        var names = services.stream().map(s -> s.bindService().getServiceDescriptor().getName()).toList();
+        assertThat(names).as("reflection and health are off").containsExactly("liqidator.users.v1.UsersService");
+
+        var channel = channel();
+        try {
+            services.forEach(service -> service.bindService().getMethods().forEach(method -> {
+                var raw = MethodDescriptor.<byte[], byte[]>newBuilder().setType(MethodDescriptor.MethodType.UNARY)
+                        .setFullMethodName(method.getMethodDescriptor().getFullMethodName())
+                        .setRequestMarshaller(RAW).setResponseMarshaller(RAW).build();
+                assertThat(code(() -> ClientCalls.blockingUnaryCall(channel, raw, CallOptions.DEFAULT, new byte[0])))
+                        .as(raw.getFullMethodName()).isEqualTo(Status.Code.UNAUTHENTICATED);
+            }));
+        } finally {
+            channel.shutdownNow();
+        }
+    }
+
+    // --- helpers
+
+    private UsersServiceGrpc.UsersServiceBlockingStub asUser() throws JOSEException {
+        return stub(token(KEY, ISSUER, AUDIENCE, Instant.now().plusSeconds(300)));
+    }
+
+    private UsersServiceGrpc.UsersServiceBlockingStub stub(String token) {
+        var stub = UsersServiceGrpc.newBlockingStub(channel());
+        if (token == null) {
+            return stub;
+        }
+        var metadata = new Metadata();
+        metadata.put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER), "Bearer " + token);
+        return stub.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(metadata));
+    }
+
+    private ManagedChannel channel() {
+        return InProcessChannelBuilder.forName(serverName).build(); // short test JVM: closed at exit
+    }
+
+    private static CreateUserRequest create(String registrationId, String email, String first, String last) {
+        return CreateUserRequest.newBuilder().setRegistrationId(registrationId).setEmail(email)
+                .setFirstName(first).setLastName(last).build();
+    }
+
+    private static Status.Code code(Runnable call) {
+        try {
+            call.run();
+        } catch (StatusRuntimeException e) {
+            return e.getStatus().getCode();
+        }
+        return Status.Code.OK;
+    }
+
+    private static String token(RSAKey key, String issuer, String audience, Instant expires) throws JOSEException {
+        var claims = new JWTClaimsSet.Builder().issuer(issuer).subject("tester").audience(audience)
+                .issueTime(Date.from(Instant.now().minusSeconds(600))).expirationTime(Date.from(expires)).build();
+        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+        jwt.sign(new RSASSASigner(key));
+        return jwt.serialize();
+    }
+
+    private static RSAKey newKey(String id) {
+        try {
+            return new RSAKeyGenerator(2048).keyID(id).generate();
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static HttpServer serveKeySet() {
+        try {
+            var server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            var body = new JWKSet(KEY.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
+            server.createContext("/jwks", exchange -> {
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            server.start();
+            return server;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static final MethodDescriptor.Marshaller<byte[]> RAW = new MethodDescriptor.Marshaller<>() {
+        @Override public InputStream stream(byte[] value) { return new ByteArrayInputStream(value); }
+
+        @Override public byte[] parse(InputStream stream) {
+            try {
+                return stream.readAllBytes();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    };
+}
