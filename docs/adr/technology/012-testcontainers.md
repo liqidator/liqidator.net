@@ -1,6 +1,6 @@
 # TECHNOLOGY-012: JUnit and Testcontainers
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-13
 
 ## Context
