@@ -1,6 +1,6 @@
 # TECHNOLOGY-019: Lombok for selected boilerplate
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-16  
 **Scope:** Java bounded contexts (domain, application, infrastructure)  
 **Supersedes:** none  

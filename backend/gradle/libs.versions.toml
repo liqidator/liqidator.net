@@ -10,6 +10,7 @@ commons-lang3 = "3.21.0" # GHSA-j288-q9x7-2f5v fixed since 3.18.0; same version 
 protobuf = "4.36.2"
 grpc = "1.84.1"
 protobuf-gradle-plugin = "0.10.1" # latest on the plugin portal 2026-12-15; advisories not yet checked
+spring-javaformat = "0.0.48" # latest on Maven Central 2026-12-16; advisories not yet checked
 openapi-validator = "3.0.0" # test only, validates BFF responses against contracts/external; latest 2026-12-15, advisories not yet checked
 
 [libraries]
@@ -22,6 +23,7 @@ spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test
 spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
+lombok = { module = "org.projectlombok:lombok" } # version from the Boot BOM; compile-time only (TECHNOLOGY-019)
 hikari = { module = "com.zaxxer:HikariCP" }
 spring-data-jpa = { module = "org.springframework.data:spring-data-jpa" }
 hibernate-core = { module = "org.hibernate.orm:hibernate-core" }
@@ -47,3 +49,4 @@ protoc-gen-grpc-java = { module = "io.grpc:protoc-gen-grpc-java", version.ref = 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
 protobuf = { id = "com.google.protobuf", version.ref = "protobuf-gradle-plugin" }
+spring-javaformat = { id = "io.spring.javaformat", version.ref = "spring-javaformat" }

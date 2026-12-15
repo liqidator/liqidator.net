@@ -17,3 +17,9 @@ Edit `backend/gradle/libs.versions.toml` or a build file, then in `backend/` run
 
 The empty Gradle home matters: with a warm cache some checksums are missed and a clean machine fails. Review the diff of the lock files and `gradle/verification-metadata.xml` before committing.
 
+
+## Formatting Java
+Spring Java Format (TECHNOLOGY-020). `format` rewrites sources and never runs as part of `build`; `checkFormat` is read-only, part of `check`, and enforced by CI through `build`.
+
+    ./backend/gradlew -p backend format
+    ./backend/gradlew -p backend checkFormat
