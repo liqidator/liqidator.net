@@ -21,106 +21,131 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @SpringBootTest
 class UserRegistrationTest extends UsersDatabaseTest {
-    @Autowired UsersFacade users;
-    @Autowired UserRepository repository;
 
-    @Test void theAdapterMapsEveryField() {
-        var registrationId = UUID.randomUUID();
-        var user = User.register("map@example.com", null, "Lovelace");
+	@Autowired
+	UsersFacade users;
 
-        assertThat(repository.insertOrFind(registrationId, user)).isEqualTo(user.id());
-        var row = admin().sql("SELECT * FROM users.app_user WHERE id = ?").param(user.id()).query().singleRow();
-        assertThat(row).containsEntry("registration_id", registrationId).containsEntry("email", "map@example.com")
-                .containsEntry("first_name", null).containsEntry("last_name", "Lovelace")
-                .containsEntry("deleted_at", null);
-    }
+	@Autowired
+	UserRepository repository;
 
-    @Test void anIntegrityErrorThatIsNotARetryIsRethrown() {
-        var user = User.register("twice@example.com", null, null);
-        repository.insertOrFind(UUID.randomUUID(), user);
+	@Test
+	void theAdapterMapsEveryField() {
+		var registrationId = UUID.randomUUID();
+		var user = User.register("map@example.com", null, "Lovelace");
 
-        assertThatThrownBy(() -> repository.insertOrFind(UUID.randomUUID(), user)) // same userId, new registration
-                .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(countByEmail("twice@example.com")).isOne();
-    }
+		assertThat(repository.insertOrFind(registrationId, user)).isEqualTo(user.id());
+		var row = admin().sql("SELECT * FROM users.app_user WHERE id = ?").param(user.id()).query().singleRow();
+		assertThat(row).containsEntry("registration_id", registrationId)
+			.containsEntry("email", "map@example.com")
+			.containsEntry("first_name", null)
+			.containsEntry("last_name", "Lovelace")
+			.containsEntry("deleted_at", null);
+	}
 
-    @Test void startupFailsWhenTheSchemaDoesNotMatchTheEntity() {
-        admin().sql("ALTER TABLE users.app_user RENAME COLUMN last_name TO surname").update();
-        try {
-            assertThatThrownBy(() -> new SpringApplicationBuilder(CoreApplication.class).run(
-                    "--liqidator.users.datasource.jdbc-url=" + POSTGRES.getJdbcUrl(),
-                    "--liqidator.users.datasource.username=users",
-                    "--liqidator.users.datasource.password=users-test"))
-                    .rootCause().hasMessageContaining("missing column [last_name]");
-        } finally {
-            admin().sql("ALTER TABLE users.app_user RENAME COLUMN surname TO last_name").update();
-        }
-    }
+	@Test
+	void anIntegrityErrorThatIsNotARetryIsRethrown() {
+		var user = User.register("twice@example.com", null, null);
+		repository.insertOrFind(UUID.randomUUID(), user);
 
-    @Test void storesTheProfileUnderAGeneratedUserId() {
-        var userId = users.register(UUID.randomUUID(), " ada@example.com ", "Ada", null);
+		assertThatThrownBy(() -> repository.insertOrFind(UUID.randomUUID(), user)) // same
+																					// userId,
+																					// new
+																					// registration
+			.isInstanceOf(DataIntegrityViolationException.class);
+		assertThat(countByEmail("twice@example.com")).isOne();
+	}
 
-        var row = admin().sql("SELECT email, first_name, last_name FROM users.app_user WHERE id = ?")
-                .param(userId).query().singleRow();
-        assertThat(row).containsEntry("email", "ada@example.com").containsEntry("first_name", "Ada")
-                .containsEntry("last_name", null);
-    }
+	@Test
+	void startupFailsWhenTheSchemaDoesNotMatchTheEntity() {
+		admin().sql("ALTER TABLE users.app_user RENAME COLUMN last_name TO surname").update();
+		try {
+			assertThatThrownBy(() -> new SpringApplicationBuilder(CoreApplication.class).run(
+					"--liqidator.users.datasource.jdbc-url=" + POSTGRES.getJdbcUrl(),
+					"--liqidator.users.datasource.username=users", "--liqidator.users.datasource.password=users-test"))
+				.rootCause()
+				.hasMessageContaining("missing column [last_name]");
+		}
+		finally {
+			admin().sql("ALTER TABLE users.app_user RENAME COLUMN surname TO last_name").update();
+		}
+	}
 
-    @Test void usersMayShareAnEmail() {
-        var first = users.register(UUID.randomUUID(), "shared@example.com", null, null);
-        var second = users.register(UUID.randomUUID(), "shared@example.com", null, null);
+	@Test
+	void storesTheProfileUnderAGeneratedUserId() {
+		var userId = users.register(UUID.randomUUID(), " ada@example.com ", "Ada", null);
 
-        assertThat(second).isNotEqualTo(first);
-        assertThat(countByEmail("shared@example.com")).isEqualTo(2);
-    }
+		var row = admin().sql("SELECT email, first_name, last_name FROM users.app_user WHERE id = ?")
+			.param(userId)
+			.query()
+			.singleRow();
+		assertThat(row).containsEntry("email", "ada@example.com")
+			.containsEntry("first_name", "Ada")
+			.containsEntry("last_name", null);
+	}
 
-    @Test void aRetryReturnsTheFirstUserUnchanged() {
-        var registrationId = UUID.randomUUID();
-        var first = users.register(registrationId, "retry@example.com", "First", null);
+	@Test
+	void usersMayShareAnEmail() {
+		var first = users.register(UUID.randomUUID(), "shared@example.com", null, null);
+		var second = users.register(UUID.randomUUID(), "shared@example.com", null, null);
 
-        assertThat(users.register(registrationId, "changed@example.com", "Second", null)).isEqualTo(first);
-        assertThat(countByEmail("retry@example.com")).isOne();
-        assertThat(countByEmail("changed@example.com")).isZero();
-    }
+		assertThat(second).isNotEqualTo(first);
+		assertThat(countByEmail("shared@example.com")).isEqualTo(2);
+	}
 
-    @Test void concurrentRegistrationsCreateOneUser() throws Exception {
-        var registrationId = UUID.randomUUID();
-        Callable<UUID> register = () -> users.register(registrationId, "race@example.com", null, null);
-        var ids = new ArrayList<UUID>();
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (var result : executor.invokeAll(java.util.Collections.nCopies(20, register))) {
-                ids.add(result.get());
-            }
-        }
+	@Test
+	void aRetryReturnsTheFirstUserUnchanged() {
+		var registrationId = UUID.randomUUID();
+		var first = users.register(registrationId, "retry@example.com", "First", null);
 
-        assertThat(ids).hasSize(20).containsOnly(ids.getFirst());
-        assertThat(countByEmail("race@example.com")).isOne();
-    }
+		assertThat(users.register(registrationId, "changed@example.com", "Second", null)).isEqualTo(first);
+		assertThat(countByEmail("retry@example.com")).isOne();
+		assertThat(countByEmail("changed@example.com")).isZero();
+	}
 
-    @Test void invalidInputStoresNothing() {
-        var before = count();
+	@Test
+	void concurrentRegistrationsCreateOneUser() throws Exception {
+		var registrationId = UUID.randomUUID();
+		Callable<UUID> register = () -> users.register(registrationId, "race@example.com", null, null);
+		var ids = new ArrayList<UUID>();
+		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+			for (var result : executor.invokeAll(java.util.Collections.nCopies(20, register))) {
+				ids.add(result.get());
+			}
+		}
 
-        assertThatThrownBy(() -> users.register(UUID.randomUUID(), "not-an-address", null, null))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> users.register(null, "a@example.com", null, null))
-                .isInstanceOf(NullPointerException.class);
-        assertThat(count()).isEqualTo(before);
-    }
+		assertThat(ids).hasSize(20).containsOnly(ids.getFirst());
+		assertThat(countByEmail("race@example.com")).isOne();
+	}
 
-    @Test void theUsersRoleCannotReadAnotherSchema() {
-        admin().sql("CREATE SCHEMA identity; CREATE TABLE identity.secret (value text)").update();
-        var asUsers = JdbcClient.create(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), "users", "users-test"));
+	@Test
+	void invalidInputStoresNothing() {
+		var before = count();
 
-        assertThatThrownBy(() -> asUsers.sql("SELECT * FROM identity.secret").query().listOfRows())
-                .rootCause().isInstanceOfSatisfying(SQLException.class,
-                        e -> assertThat(e.getSQLState()).isEqualTo("42501")); // insufficient_privilege
-    }
+		assertThatThrownBy(() -> users.register(UUID.randomUUID(), "not-an-address", null, null))
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> users.register(null, "a@example.com", null, null))
+			.isInstanceOf(NullPointerException.class);
+		assertThat(count()).isEqualTo(before);
+	}
 
-    private static long count() {
-        return admin().sql("SELECT count(*) FROM users.app_user").query(Long.class).single();
-    }
+	@Test
+	void theUsersRoleCannotReadAnotherSchema() {
+		admin().sql("CREATE SCHEMA identity; CREATE TABLE identity.secret (value text)").update();
+		var asUsers = JdbcClient.create(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), "users", "users-test"));
 
-    private static long countByEmail(String email) {
-        return admin().sql("SELECT count(*) FROM users.app_user WHERE email = ?").param(email).query(Long.class).single();
-    }
+		assertThatThrownBy(() -> asUsers.sql("SELECT * FROM identity.secret").query().listOfRows()).rootCause()
+			.isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("42501")); // insufficient_privilege
+	}
+
+	private static long count() {
+		return admin().sql("SELECT count(*) FROM users.app_user").query(Long.class).single();
+	}
+
+	private static long countByEmail(String email) {
+		return admin().sql("SELECT count(*) FROM users.app_user WHERE email = ?")
+			.param(email)
+			.query(Long.class)
+			.single();
+	}
+
 }

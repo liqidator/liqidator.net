@@ -19,3 +19,4 @@
 - [Angular for the web frontend](017-angular-web.md) — Accepted
 - [Spring gRPC and Spring Security for internal calls and login](018-spring-grpc-security.md) — Accepted
 - [Lombok for selected boilerplate](019-lombok.md) — Proposed
+- [Spring Java Format for Java source formatting](020-spring-java-format.md) — Accepted

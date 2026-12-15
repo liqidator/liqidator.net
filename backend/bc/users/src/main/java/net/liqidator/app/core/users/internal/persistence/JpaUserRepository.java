@@ -10,29 +10,33 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 class JpaUserRepository implements UserRepository {
-    private final UserJpaRepository users;
 
-    JpaUserRepository(UserJpaRepository users) {
-        this.users = users;
-    }
+	private final UserJpaRepository users;
 
-    @Override
-    public UUID insertOrFind(UUID registrationId, User user) {
-        // Insert first: the unique constraint, not a prior lookup, decides a race (TECHNOLOGY-016 point 8).
-        try {
-            return users.saveAndFlush(new UserEntity(registrationId, user)).getId();
-        } catch (DataIntegrityViolationException e) {
-            return users.findByRegistrationId(registrationId).map(UserEntity::getId).orElseThrow(() -> e);
-        }
-    }
+	JpaUserRepository(UserJpaRepository users) {
+		this.users = users;
+	}
 
-    @Override
-    public Optional<User> findActive(UUID id) {
-        return users.findByIdAndDeletedAtIsNull(id).map(UserEntity::toUser);
-    }
+	@Override
+	public UUID insertOrFind(UUID registrationId, User user) {
+		// Insert first: the unique constraint, not a prior lookup, decides a race
+		// (TECHNOLOGY-016 point 8).
+		try {
+			return users.saveAndFlush(new UserEntity(registrationId, user)).getId();
+		}
+		catch (DataIntegrityViolationException e) {
+			return users.findByRegistrationId(registrationId).map(UserEntity::getId).orElseThrow(() -> e);
+		}
+	}
 
-    @Override
-    public boolean markDeleted(UUID id, Instant at) {
-        return users.markDeleted(id, at) > 0;
-    }
+	@Override
+	public Optional<User> findActive(UUID id) {
+		return users.findByIdAndDeletedAtIsNull(id).map(UserEntity::toUser);
+	}
+
+	@Override
+	public boolean markDeleted(UUID id, Instant at) {
+		return users.markDeleted(id, at) > 0;
+	}
+
 }

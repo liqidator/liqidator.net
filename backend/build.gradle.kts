@@ -1,4 +1,5 @@
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.tasks.SourceTask
 
 buildscript {
     configurations.classpath { resolutionStrategy.activateDependencyLocking() }
@@ -9,6 +10,7 @@ plugins {
     base
     alias(libs.plugins.spring.boot) apply false
     alias(libs.plugins.protobuf) apply false // on the locked, verified root classpath; applied by :contracts:*
+    alias(libs.plugins.spring.javaformat) apply false // TECHNOLOGY-020; applied to every Java subproject below
 }
 allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
 val javaVersion = libs.versions.java.get().toInt()
@@ -23,6 +25,11 @@ allprojects {
 subprojects {
     if (path != ":platform") {
         apply(plugin = "java-library")
+        apply(plugin = "io.spring.javaformat")
+        // Generated sources (protobuf) are not ours to format.
+        tasks.withType<SourceTask>().matching { it.name.matches(Regex("(check)?[Ff]ormat(Main|Test)")) }.configureEach {
+            exclude { it.file.invariantSeparatorsPath.contains("/build/generated/") }
+        }
         extensions.configure<JavaPluginExtension> {
             toolchain.languageVersion.set(JavaLanguageVersion.of(javaVersion))
             toolchain.vendor.set(JvmVendorSpec.ADOPTIUM)
@@ -122,6 +129,31 @@ val verifyPackageLayout = tasks.register("verifyPackageLayout") {
     }
 }
 tasks.named("check") { dependsOn(verifyPackageLayout) }
+
+// TECHNOLOGY-019 / .claude/rules/lombok.md: prohibited Lombok usage. Lombok annotations have source retention, so this scans sources, not bytecode.
+// shortcut: regex on source text (no comment/string parsing, fully qualified names not caught outside imports); upgrade if false hits or misses appear
+val verifyLombokUsage = tasks.register("verifyLombokUsage") {
+    group = "verification"
+    notCompatibleWithConfigurationCache("reads every project's source tree")
+    doLast {
+        val everywhere = Regex("""@(lombok\.)?(SneakyThrows|Cleanup|Synchronized|UtilityClass)\b|\bimport\s+lombok\.(val|var|experimental\.var)\s*;""")
+        val domain = Regex("""@(lombok\.)?(Data|Setter|Value|EqualsAndHashCode)\b""")
+        val entity = Regex("""@(lombok\.)?(Data|EqualsAndHashCode)\b""")
+        val violations = rootProject.allprojects.flatMap { p ->
+            p.fileTree(p.file("src")) { include("**/*.java") }.files.flatMap { f ->
+                val text = f.readText()
+                val path = f.relativeTo(rootDir).invariantSeparatorsPath
+                listOfNotNull(
+                    "$path: SneakyThrows, Cleanup, Synchronized, UtilityClass and val/var are prohibited".takeIf { everywhere.containsMatchIn(text) },
+                    "$path: Data, Setter, Value and EqualsAndHashCode are prohibited in ..internal.domain..".takeIf { "/internal/domain/" in path && domain.containsMatchIn(text) },
+                    "$path: Data and EqualsAndHashCode are prohibited on JPA entities".takeIf { Regex("""@(jakarta\.persistence\.)?Entity\b""").containsMatchIn(text) && entity.containsMatchIn(text) },
+                )
+            }
+        }
+        if (violations.isNotEmpty()) throw GradleException("Prohibited Lombok usage (TECHNOLOGY-019):\n" + violations.joinToString("\n"))
+    }
+}
+tasks.named("check") { dependsOn(verifyLombokUsage) }
 
 // TECHNOLOGY-008, ARCHITECTURE-011: buf lint and breaking-change check of the proto contracts against main.
 // buf 1.76.0, pinned by digest; needs Docker. Repo mounted read-only.

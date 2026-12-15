@@ -17,77 +17,91 @@ import net.liqidator.app.core.users.UsersFacade;
 import org.springframework.stereotype.Component;
 
 /**
- * The gRPC contract of the Users BC (TECHNOLOGY-008). It only translates: every rule lives behind the public
- * {@link UsersFacade}. Authentication is the core app's interceptor, in front of every method.
+ * The gRPC contract of the Users BC (TECHNOLOGY-008). It only translates: every rule
+ * lives behind the public {@link UsersFacade}. Authentication is the core app's
+ * interceptor, in front of every method.
  */
 @Component
 class UsersGrpcService extends UsersServiceGrpc.UsersServiceImplBase {
-    private final UsersFacade users;
 
-    UsersGrpcService(UsersFacade users) {
-        this.users = users;
-    }
+	private final UsersFacade users;
 
-    @Override
-    public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
-        reply(out, () -> {
-            var id = users.register(uuid(request.getRegistrationId(), "registration_id"), request.getEmail(),
-                    request.getFirstName(), request.getLastName());
-            if (users.find(id).isEmpty()) { // a retried registration whose user was deleted since (USERS-004)
-                throw Status.FAILED_PRECONDITION.withDescription("the user of this registration was deleted")
-                        .asRuntimeException();
-            }
-            return CreateUserResponse.newBuilder().setUserId(id.toString()).build();
-        });
-    }
+	UsersGrpcService(UsersFacade users) {
+		this.users = users;
+	}
 
-    @Override
-    public void getUser(GetUserRequest request, StreamObserver<GetUserResponse> out) {
-        reply(out, () -> users.find(uuid(request.getUserId(), "user_id"))
-                .map(user -> GetUserResponse.newBuilder().setUserId(user.userId().toString()).setEmail(user.email())
-                        .setFirstName(orEmpty(user.firstName())).setLastName(orEmpty(user.lastName())).build())
-                .orElseThrow(UsersGrpcService::notFound));
-    }
+	@Override
+	public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
+		reply(out, () -> {
+			var id = users.register(uuid(request.getRegistrationId(), "registration_id"), request.getEmail(),
+					request.getFirstName(), request.getLastName());
+			if (users.find(id).isEmpty()) { // a retried registration whose user was
+											// deleted since (USERS-004)
+				throw Status.FAILED_PRECONDITION.withDescription("the user of this registration was deleted")
+					.asRuntimeException();
+			}
+			return CreateUserResponse.newBuilder().setUserId(id.toString()).build();
+		});
+	}
 
-    @Override
-    public void deleteUser(DeleteUserRequest request, StreamObserver<DeleteUserResponse> out) {
-        reply(out, () -> {
-            users.delete(uuid(request.getUserId(), "user_id"));
-            return DeleteUserResponse.getDefaultInstance();
-        });
-    }
+	@Override
+	public void getUser(GetUserRequest request, StreamObserver<GetUserResponse> out) {
+		reply(out,
+				() -> users.find(uuid(request.getUserId(), "user_id"))
+					.map(user -> GetUserResponse.newBuilder()
+						.setUserId(user.userId().toString())
+						.setEmail(user.email())
+						.setFirstName(orEmpty(user.firstName()))
+						.setLastName(orEmpty(user.lastName()))
+						.build())
+					.orElseThrow(UsersGrpcService::notFound));
+	}
 
-    private static <T> void reply(StreamObserver<T> out, Supplier<T> call) {
-        T response;
-        try {
-            response = call.get();
-        } catch (StatusRuntimeException e) {
-            out.onError(e);
-            return;
-        } catch (UserNotFoundException e) {
-            out.onError(notFound());
-            return;
-        } catch (IllegalArgumentException e) { // the domain's messages never repeat personal data
-            out.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
-            return;
-        }
-        out.onNext(response);
-        out.onCompleted();
-    }
+	@Override
+	public void deleteUser(DeleteUserRequest request, StreamObserver<DeleteUserResponse> out) {
+		reply(out, () -> {
+			users.delete(uuid(request.getUserId(), "user_id"));
+			return DeleteUserResponse.getDefaultInstance();
+		});
+	}
 
-    private static StatusRuntimeException notFound() {
-        return Status.NOT_FOUND.withDescription("no such user").asRuntimeException();
-    }
+	private static <T> void reply(StreamObserver<T> out, Supplier<T> call) {
+		T response;
+		try {
+			response = call.get();
+		}
+		catch (StatusRuntimeException e) {
+			out.onError(e);
+			return;
+		}
+		catch (UserNotFoundException e) {
+			out.onError(notFound());
+			return;
+		}
+		catch (IllegalArgumentException e) { // the domain's messages never repeat
+												// personal data
+			out.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
+			return;
+		}
+		out.onNext(response);
+		out.onCompleted();
+	}
 
-    private static UUID uuid(String value, String field) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(field + " is not a UUID");
-        }
-    }
+	private static StatusRuntimeException notFound() {
+		return Status.NOT_FOUND.withDescription("no such user").asRuntimeException();
+	}
 
-    private static String orEmpty(String value) {
-        return value == null ? "" : value;
-    }
+	private static UUID uuid(String value, String field) {
+		try {
+			return UUID.fromString(value);
+		}
+		catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException(field + " is not a UUID");
+		}
+	}
+
+	private static String orEmpty(String value) {
+		return value == null ? "" : value;
+	}
+
 }

@@ -14,65 +14,77 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
 class UserDeletionTest extends UsersDatabaseTest {
-    @Autowired UsersFacade users;
 
-    @Test void findReturnsTheStoredProfile() {
-        var id = users.register(UUID.randomUUID(), " ada@example.com ", " Ada ", null);
+	@Autowired
+	UsersFacade users;
 
-        assertThat(users.find(id)).contains(new UserProfile(id, "ada@example.com", "Ada", null));
-    }
+	@Test
+	void findReturnsTheStoredProfile() {
+		var id = users.register(UUID.randomUUID(), " ada@example.com ", " Ada ", null);
 
-    @Test void findOfAnUnknownIdIsEmpty() {
-        assertThat(users.find(UUID.randomUUID())).isEmpty();
-    }
+		assertThat(users.find(id)).contains(new UserProfile(id, "ada@example.com", "Ada", null));
+	}
 
-    @Test void deleteHidesTheUserButKeepsTheRow() {
-        var id = users.register(UUID.randomUUID(), "gone@example.com", null, null);
+	@Test
+	void findOfAnUnknownIdIsEmpty() {
+		assertThat(users.find(UUID.randomUUID())).isEmpty();
+	}
 
-        users.delete(id);
+	@Test
+	void deleteHidesTheUserButKeepsTheRow() {
+		var id = users.register(UUID.randomUUID(), "gone@example.com", null, null);
 
-        assertThat(users.find(id)).isEmpty();
-        assertThat(deletedAt(id)).isNotNull();
-        assertThat(admin().sql("SELECT count(*) FROM users.app_user WHERE id = ?").param(id)
-                .query(Long.class).single()).isOne();
-    }
+		users.delete(id);
 
-    @Test void deletingTwiceSucceedsAndKeepsTheFirstTimestamp() {
-        var id = users.register(UUID.randomUUID(), "delete-twice@example.com", null, null);
-        users.delete(id);
-        var first = deletedAt(id);
+		assertThat(users.find(id)).isEmpty();
+		assertThat(deletedAt(id)).isNotNull();
+		assertThat(admin().sql("SELECT count(*) FROM users.app_user WHERE id = ?").param(id).query(Long.class).single())
+			.isOne();
+	}
 
-        users.delete(id);
+	@Test
+	void deletingTwiceSucceedsAndKeepsTheFirstTimestamp() {
+		var id = users.register(UUID.randomUUID(), "delete-twice@example.com", null, null);
+		users.delete(id);
+		var first = deletedAt(id);
 
-        assertThat(deletedAt(id)).isEqualTo(first);
-    }
+		users.delete(id);
 
-    @Test void deletingAnUnknownUserThrowsUserNotFound() {
-        assertThatThrownBy(() -> users.delete(UUID.randomUUID())).isInstanceOf(UserNotFoundException.class);
-    }
+		assertThat(deletedAt(id)).isEqualTo(first);
+	}
 
-    @Test void recreatingWithTheSameAttributesGivesANewId() {
-        var first = users.register(UUID.randomUUID(), "again@example.com", "Ada", "Lovelace");
-        users.delete(first);
+	@Test
+	void deletingAnUnknownUserThrowsUserNotFound() {
+		assertThatThrownBy(() -> users.delete(UUID.randomUUID())).isInstanceOf(UserNotFoundException.class);
+	}
 
-        var second = users.register(UUID.randomUUID(), "again@example.com", "Ada", "Lovelace");
+	@Test
+	void recreatingWithTheSameAttributesGivesANewId() {
+		var first = users.register(UUID.randomUUID(), "again@example.com", "Ada", "Lovelace");
+		users.delete(first);
 
-        assertThat(second).isNotEqualTo(first);
-        assertThat(users.find(second)).contains(new UserProfile(second, "again@example.com", "Ada", "Lovelace"));
-        assertThat(users.find(first)).isEmpty();
-    }
+		var second = users.register(UUID.randomUUID(), "again@example.com", "Ada", "Lovelace");
 
-    @Test void aRetryOfADeletedRegistrationStillReturnsTheDeletedId() {
-        var registrationId = UUID.randomUUID();
-        var id = users.register(registrationId, "retry-deleted@example.com", null, null);
-        users.delete(id);
+		assertThat(second).isNotEqualTo(first);
+		assertThat(users.find(second)).contains(new UserProfile(second, "again@example.com", "Ada", "Lovelace"));
+		assertThat(users.find(first)).isEmpty();
+	}
 
-        assertThat(users.register(registrationId, "retry-deleted@example.com", null, null)).isEqualTo(id);
-        assertThat(users.find(id)).isEmpty();
-    }
+	@Test
+	void aRetryOfADeletedRegistrationStillReturnsTheDeletedId() {
+		var registrationId = UUID.randomUUID();
+		var id = users.register(registrationId, "retry-deleted@example.com", null, null);
+		users.delete(id);
 
-    private static Timestamp deletedAt(UUID id) {
-        return admin().sql("SELECT deleted_at FROM users.app_user WHERE id = ?").param(id)
-                .query(Timestamp.class).single();
-    }
+		assertThat(users.register(registrationId, "retry-deleted@example.com", null, null)).isEqualTo(id);
+		assertThat(users.find(id)).isEmpty();
+	}
+
+	private static Timestamp deletedAt(UUID id) {
+		return admin().sql("SELECT deleted_at FROM users.app_user WHERE id = ?")
+			.param(id)
+			.query(Timestamp.class)
+			.single();
+	}
+
 }

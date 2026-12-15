@@ -12,36 +12,39 @@ import org.springframework.stereotype.Service;
 
 @Service
 class DefaultUsersFacade implements UsersFacade {
-    private final UserRepository users;
-    private final Clock clock;
 
-    DefaultUsersFacade(UserRepository users, Clock clock) {
-        this.users = users;
-        this.clock = clock;
-    }
+	private final UserRepository users;
 
-    @Override
-    public String name() {
-        return "users";
-    }
+	private final Clock clock;
 
-    @Override
-    public UUID register(UUID registrationId, String email, String firstName, String lastName) {
-        Objects.requireNonNull(registrationId, "registrationId");
-        return users.insertOrFind(registrationId, User.register(email, firstName, lastName));
-    }
+	DefaultUsersFacade(UserRepository users, Clock clock) {
+		this.users = users;
+		this.clock = clock;
+	}
 
-    @Override
-    public Optional<UserProfile> find(UUID userId) {
-        Objects.requireNonNull(userId, "userId");
-        return users.findActive(userId).map(u -> new UserProfile(u.id(), u.email(), u.firstName(), u.lastName()));
-    }
+	@Override
+	public String name() {
+		return "users";
+	}
 
-    @Override
-    public void delete(UUID userId) {
-        Objects.requireNonNull(userId, "userId");
-        if (!users.markDeleted(userId, clock.instant())) {
-            throw new UserNotFoundException(userId);
-        }
-    }
+	@Override
+	public UUID register(UUID registrationId, String email, String firstName, String lastName) {
+		Objects.requireNonNull(registrationId, "registrationId");
+		return users.insertOrFind(registrationId, User.register(email, firstName, lastName));
+	}
+
+	@Override
+	public Optional<UserProfile> find(UUID userId) {
+		Objects.requireNonNull(userId, "userId");
+		return users.findActive(userId).map(u -> new UserProfile(u.id(), u.email(), u.firstName(), u.lastName()));
+	}
+
+	@Override
+	public void delete(UUID userId) {
+		Objects.requireNonNull(userId, "userId");
+		if (!users.markDeleted(userId, clock.instant())) {
+			throw new UserNotFoundException(userId);
+		}
+	}
+
 }
