@@ -11,18 +11,23 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
-    // Own transaction: a unique violation must not poison a caller's transaction.
-    @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    <S extends UserEntity> S saveAndFlush(S entity);
 
-    Optional<UserEntity> findByRegistrationId(UUID registrationId);
+	// Own transaction: a unique violation must not poison a caller's transaction.
+	@Override
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	<S extends UserEntity> S saveAndFlush(S entity);
 
-    Optional<UserEntity> findByIdAndDeletedAtIsNull(UUID id);
+	Optional<UserEntity> findByRegistrationId(UUID registrationId);
 
-    /** One atomic statement: keeps the first deletion time. Returns 1 when the user exists, else 0. */
-    @Modifying(clearAutomatically = true)
-    @Transactional(transactionManager = "usersTransactionManager")
-    @Query("update UserEntity u set u.deletedAt = coalesce(u.deletedAt, :at) where u.id = :id")
-    int markDeleted(@Param("id") UUID id, @Param("at") Instant at);
+	Optional<UserEntity> findByIdAndDeletedAtIsNull(UUID id);
+
+	/**
+	 * One atomic statement: keeps the first deletion time. Returns 1 when the user
+	 * exists, else 0.
+	 */
+	@Modifying(clearAutomatically = true)
+	@Transactional(transactionManager = "usersTransactionManager")
+	@Query("update UserEntity u set u.deletedAt = coalesce(u.deletedAt, :at) where u.id = :id")
+	int markDeleted(@Param("id") UUID id, @Param("at") Instant at);
+
 }

@@ -14,47 +14,51 @@ import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 
-/** TECHNOLOGY-014: the Users BC has its own database role, pool, Flyway run and JPA unit. */
+/**
+ * TECHNOLOGY-014: the Users BC has its own database role, pool, Flyway run and JPA unit.
+ */
 @Configuration(proxyBeanMethods = false)
-@EnableJpaRepositories(
-        basePackages = UsersPersistenceConfiguration.PERSISTENCE_PACKAGE,
-        entityManagerFactoryRef = "usersEntityManagerFactory",
-        transactionManagerRef = "usersTransactionManager")
+@EnableJpaRepositories(basePackages = UsersPersistenceConfiguration.PERSISTENCE_PACKAGE,
+		entityManagerFactoryRef = "usersEntityManagerFactory", transactionManagerRef = "usersTransactionManager")
 class UsersPersistenceConfiguration {
-    static final String PERSISTENCE_PACKAGE = "net.liqidator.app.core.users.internal.persistence";
 
-    @Bean
-    @ConfigurationProperties("liqidator.users.datasource") // jdbc-url, username, password
-    HikariDataSource usersDataSource() {
-        return new HikariDataSource();
-    }
+	static final String PERSISTENCE_PACKAGE = "net.liqidator.app.core.users.internal.persistence";
 
-    @Bean(initMethod = "migrate")
-    Flyway usersFlyway(HikariDataSource usersDataSource) {
-        return Flyway.configure()
-                .dataSource(usersDataSource)
-                .defaultSchema("users")
-                .createSchemas(false) // provisioned by db/provision.sql; the role cannot create schemas
-                .locations("classpath:db/migration/users")
-                .load();
-    }
+	@Bean
+	@ConfigurationProperties("liqidator.users.datasource") // jdbc-url, username, password
+	HikariDataSource usersDataSource() {
+		return new HikariDataSource();
+	}
 
-    @Bean
-    @DependsOn("usersFlyway") // migrate first, then Hibernate validates against the result
-    LocalContainerEntityManagerFactoryBean usersEntityManagerFactory(HikariDataSource usersDataSource) {
-        var factory = new LocalContainerEntityManagerFactoryBean();
-        factory.setPersistenceUnitName("users");
-        factory.setDataSource(usersDataSource);
-        factory.setPackagesToScan(PERSISTENCE_PACKAGE);
-        factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-        // Flyway owns the schema; Hibernate only checks it.
-        factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", "validate", "hibernate.default_schema", "users"));
-        return factory;
-    }
+	@Bean(initMethod = "migrate")
+	Flyway usersFlyway(HikariDataSource usersDataSource) {
+		return Flyway.configure()
+			.dataSource(usersDataSource)
+			.defaultSchema("users")
+			.createSchemas(false) // provisioned by db/provision.sql; the role cannot
+									// create schemas
+			.locations("classpath:db/migration/users")
+			.load();
+	}
 
-    @Bean
-    JpaTransactionManager usersTransactionManager(
-            @Qualifier("usersEntityManagerFactory") EntityManagerFactory factory) {
-        return new JpaTransactionManager(factory);
-    }
+	@Bean
+	@DependsOn("usersFlyway") // migrate first, then Hibernate validates against the
+								// result
+	LocalContainerEntityManagerFactoryBean usersEntityManagerFactory(HikariDataSource usersDataSource) {
+		var factory = new LocalContainerEntityManagerFactoryBean();
+		factory.setPersistenceUnitName("users");
+		factory.setDataSource(usersDataSource);
+		factory.setPackagesToScan(PERSISTENCE_PACKAGE);
+		factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+		// Flyway owns the schema; Hibernate only checks it.
+		factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", "validate", "hibernate.default_schema", "users"));
+		return factory;
+	}
+
+	@Bean
+	JpaTransactionManager usersTransactionManager(
+			@Qualifier("usersEntityManagerFactory") EntityManagerFactory factory) {
+		return new JpaTransactionManager(factory);
+	}
+
 }

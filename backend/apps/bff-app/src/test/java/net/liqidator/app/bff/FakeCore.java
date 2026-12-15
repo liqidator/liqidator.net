@@ -24,116 +24,140 @@ import net.liqidator.app.contracts.users.v1.GetUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserResponse;
 import net.liqidator.app.contracts.users.v1.UsersServiceGrpc;
 
-/** The core's Users service as the BFF sees it: the gRPC contract, with the rules of docs/ADR 004 in memory. */
+/**
+ * The core's Users service as the BFF sees it: the gRPC contract, with the rules of
+ * docs/ADR 004 in memory.
+ */
 final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
-    private record Stored(String email, String firstName, String lastName, boolean deleted) {}
 
-    private static final Metadata.Key<String> AUTHORIZATION =
-            Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+	private record Stored(String email, String firstName, String lastName, boolean deleted) {
+	}
 
-    private final Server server;
-    private final Map<UUID, Stored> users = new ConcurrentHashMap<>();
-    private final Map<UUID, UUID> registrations = new ConcurrentHashMap<>();
+	private static final Metadata.Key<String> AUTHORIZATION = Metadata.Key.of("authorization",
+			Metadata.ASCII_STRING_MARSHALLER);
 
-    /** The authorization metadata of each call, in order. */
-    final List<String> authorizations = new CopyOnWriteArrayList<>();
-    /** When set, every call fails with this status (a core that rejects the BFF's token, for example). */
-    volatile Status failure;
-    /** Every call takes this long. */
-    volatile long delayMillis;
+	private final Server server;
 
-    FakeCore() {
-        ServerInterceptor recorder = new ServerInterceptor() {
-            @Override
-            public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers,
-                    ServerCallHandler<Q, R> next) {
-                authorizations.add(String.valueOf(headers.get(AUTHORIZATION)));
-                return next.startCall(call, headers);
-            }
-        };
-        try {
-            server = ServerBuilder.forPort(0).addService(ServerInterceptors.intercept(this, recorder)).build().start();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        Runtime.getRuntime().addShutdownHook(new Thread(server::shutdownNow));
-    }
+	private final Map<UUID, Stored> users = new ConcurrentHashMap<>();
 
-    int port() {
-        return server.getPort();
-    }
+	private final Map<UUID, UUID> registrations = new ConcurrentHashMap<>();
 
-    void reset() {
-        authorizations.clear();
-        failure = null;
-        delayMillis = 0;
-    }
+	/** The authorization metadata of each call, in order. */
+	final List<String> authorizations = new CopyOnWriteArrayList<>();
 
-    @Override
-    public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
-        run(out, () -> {
-            var registrationId = uuid(request.getRegistrationId());
-            if (!request.getEmail().contains("@")) {
-                throw Status.INVALID_ARGUMENT.withDescription("email is missing or not an address").asRuntimeException();
-            }
-            var id = registrations.computeIfAbsent(registrationId, r -> {
-                var created = UUID.randomUUID();
-                users.put(created, new Stored(request.getEmail(), request.getFirstName(), request.getLastName(), false));
-                return created;
-            });
-            if (users.get(id).deleted()) {
-                throw Status.FAILED_PRECONDITION.withDescription("the user of this registration was deleted")
-                        .asRuntimeException();
-            }
-            return CreateUserResponse.newBuilder().setUserId(id.toString()).build();
-        });
-    }
+	/**
+	 * When set, every call fails with this status (a core that rejects the BFF's token,
+	 * for example).
+	 */
+	volatile Status failure;
 
-    @Override
-    public void getUser(GetUserRequest request, StreamObserver<GetUserResponse> out) {
-        run(out, () -> {
-            var id = uuid(request.getUserId());
-            var user = users.get(id);
-            if (user == null || user.deleted()) {
-                throw Status.NOT_FOUND.withDescription("no such user").asRuntimeException();
-            }
-            return GetUserResponse.newBuilder().setUserId(id.toString()).setEmail(user.email())
-                    .setFirstName(user.firstName()).setLastName(user.lastName()).build();
-        });
-    }
+	/** Every call takes this long. */
+	volatile long delayMillis;
 
-    @Override
-    public void deleteUser(DeleteUserRequest request, StreamObserver<DeleteUserResponse> out) {
-        run(out, () -> {
-            var id = uuid(request.getUserId());
-            if (users.computeIfPresent(id, (k, u) -> new Stored(u.email(), u.firstName(), u.lastName(), true)) == null) {
-                throw Status.NOT_FOUND.withDescription("no such user").asRuntimeException();
-            }
-            return DeleteUserResponse.getDefaultInstance();
-        });
-    }
+	FakeCore() {
+		ServerInterceptor recorder = new ServerInterceptor() {
+			@Override
+			public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers,
+					ServerCallHandler<Q, R> next) {
+				authorizations.add(String.valueOf(headers.get(AUTHORIZATION)));
+				return next.startCall(call, headers);
+			}
+		};
+		try {
+			server = ServerBuilder.forPort(0).addService(ServerInterceptors.intercept(this, recorder)).build().start();
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		Runtime.getRuntime().addShutdownHook(new Thread(server::shutdownNow));
+	}
 
-    private <T> void run(StreamObserver<T> out, java.util.function.Supplier<T> call) {
-        try {
-            Thread.sleep(delayMillis);
-            if (failure != null) {
-                throw failure.asRuntimeException();
-            }
-            out.onNext(call.get());
-            out.onCompleted();
-        } catch (io.grpc.StatusRuntimeException e) {
-            out.onError(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            out.onError(Status.CANCELLED.asRuntimeException());
-        }
-    }
+	int port() {
+		return server.getPort();
+	}
 
-    private static UUID uuid(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
-            throw Status.INVALID_ARGUMENT.withDescription("not a UUID").asRuntimeException();
-        }
-    }
+	void reset() {
+		authorizations.clear();
+		failure = null;
+		delayMillis = 0;
+	}
+
+	@Override
+	public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
+		run(out, () -> {
+			var registrationId = uuid(request.getRegistrationId());
+			if (!request.getEmail().contains("@")) {
+				throw Status.INVALID_ARGUMENT.withDescription("email is missing or not an address")
+					.asRuntimeException();
+			}
+			var id = registrations.computeIfAbsent(registrationId, r -> {
+				var created = UUID.randomUUID();
+				users.put(created,
+						new Stored(request.getEmail(), request.getFirstName(), request.getLastName(), false));
+				return created;
+			});
+			if (users.get(id).deleted()) {
+				throw Status.FAILED_PRECONDITION.withDescription("the user of this registration was deleted")
+					.asRuntimeException();
+			}
+			return CreateUserResponse.newBuilder().setUserId(id.toString()).build();
+		});
+	}
+
+	@Override
+	public void getUser(GetUserRequest request, StreamObserver<GetUserResponse> out) {
+		run(out, () -> {
+			var id = uuid(request.getUserId());
+			var user = users.get(id);
+			if (user == null || user.deleted()) {
+				throw Status.NOT_FOUND.withDescription("no such user").asRuntimeException();
+			}
+			return GetUserResponse.newBuilder()
+				.setUserId(id.toString())
+				.setEmail(user.email())
+				.setFirstName(user.firstName())
+				.setLastName(user.lastName())
+				.build();
+		});
+	}
+
+	@Override
+	public void deleteUser(DeleteUserRequest request, StreamObserver<DeleteUserResponse> out) {
+		run(out, () -> {
+			var id = uuid(request.getUserId());
+			if (users.computeIfPresent(id,
+					(k, u) -> new Stored(u.email(), u.firstName(), u.lastName(), true)) == null) {
+				throw Status.NOT_FOUND.withDescription("no such user").asRuntimeException();
+			}
+			return DeleteUserResponse.getDefaultInstance();
+		});
+	}
+
+	private <T> void run(StreamObserver<T> out, java.util.function.Supplier<T> call) {
+		try {
+			Thread.sleep(delayMillis);
+			if (failure != null) {
+				throw failure.asRuntimeException();
+			}
+			out.onNext(call.get());
+			out.onCompleted();
+		}
+		catch (io.grpc.StatusRuntimeException e) {
+			out.onError(e);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			out.onError(Status.CANCELLED.asRuntimeException());
+		}
+	}
+
+	private static UUID uuid(String value) {
+		try {
+			return UUID.fromString(value);
+		}
+		catch (IllegalArgumentException e) {
+			throw Status.INVALID_ARGUMENT.withDescription("not a UUID").asRuntimeException();
+		}
+	}
+
 }

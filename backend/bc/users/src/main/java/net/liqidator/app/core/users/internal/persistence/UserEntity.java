@@ -15,56 +15,60 @@ import org.springframework.data.domain.Persistable;
 @Entity
 @Table(name = "app_user")
 class UserEntity implements Persistable<UUID> {
-    @Id
-    private UUID id;
 
-    @Column(name = "registration_id", nullable = false, updatable = false)
-    private UUID registrationId;
+	@Id
+	private UUID id;
 
-    @Column(nullable = false, length = 254)
-    private String email;
+	@Column(name = "registration_id", nullable = false, updatable = false)
+	private UUID registrationId;
 
-    @Column(name = "first_name", length = 100)
-    private String firstName;
+	@Column(nullable = false, length = 254)
+	private String email;
 
-    @Column(name = "last_name", length = 100)
-    private String lastName;
+	@Column(name = "first_name", length = 100)
+	private String firstName;
 
-    // Soft delete (BUSINESS/USERS-004): set only by UserJpaRepository.markDeleted.
-    @Column(name = "deleted_at")
-    private Instant deletedAt;
+	@Column(name = "last_name", length = 100)
+	private String lastName;
 
-    // The id is assigned by the domain, so Spring Data cannot infer newness from it and would merge.
-    @Transient
-    private boolean isNew = true;
+	// Soft delete (BUSINESS/USERS-004): set only by UserJpaRepository.markDeleted.
+	@Column(name = "deleted_at")
+	private Instant deletedAt;
 
-    protected UserEntity() {}
+	// The id is assigned by the domain, so Spring Data cannot infer newness from it and
+	// would merge.
+	@Transient
+	private boolean isNew = true;
 
-    UserEntity(UUID registrationId, User user) {
-        this.id = user.id();
-        this.registrationId = registrationId;
-        this.email = user.email();
-        this.firstName = user.firstName();
-        this.lastName = user.lastName();
-    }
+	protected UserEntity() {
+	}
 
-    User toUser() {
-        return new User(id, email, firstName, lastName);
-    }
+	UserEntity(UUID registrationId, User user) {
+		this.id = user.id();
+		this.registrationId = registrationId;
+		this.email = user.email();
+		this.firstName = user.firstName();
+		this.lastName = user.lastName();
+	}
 
-    @Override
-    public UUID getId() {
-        return id;
-    }
+	User toUser() {
+		return new User(id, email, firstName, lastName);
+	}
 
-    @Override
-    public boolean isNew() {
-        return isNew;
-    }
+	@Override
+	public UUID getId() {
+		return id;
+	}
 
-    @PostLoad
-    @PostPersist
-    void markStored() {
-        isNew = false;
-    }
+	@Override
+	public boolean isNew() {
+		return isNew;
+	}
+
+	@PostLoad
+	@PostPersist
+	void markStored() {
+		isNew = false;
+	}
+
 }

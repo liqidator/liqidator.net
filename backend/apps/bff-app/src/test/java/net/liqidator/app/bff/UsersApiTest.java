@@ -43,234 +43,260 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 class UsersApiTest extends BffTestSupport {
-    private static final String SPEC = Path.of("../../../contracts/external/users-v1.yaml").toUri().toString();
-    private static final String CSRF = "csrf-value";
-    private static final Cookie SESSION_COOKIE = new Cookie("JSESSIONID", "test-session"); // the contract's security scheme
 
-    @Autowired MockMvc mvc;
-    @Autowired ClientRegistrationRepository registrations;
+	private static final String SPEC = Path.of("../../../contracts/external/users-v1.yaml").toUri().toString();
 
-    @BeforeEach
-    void reset() {
-        CORE.reset();
-        OIDC.reset();
-    }
+	private static final String CSRF = "csrf-value";
 
-    // --- helpers -----------------------------------------------------------------------------------------------
+	private static final Cookie SESSION_COOKIE = new Cookie("JSESSIONID", "test-session"); // the
+																							// contract's
+																							// security
+																							// scheme
 
-    private OAuth2AuthenticationToken login() {
-        var idToken = new OidcIdToken("id-token-value", Instant.now(), Instant.now().plusSeconds(300),
-                Map.of("sub", "tester", "iss", OIDC.issuer()));
-        var authorities = AuthorityUtils.createAuthorityList("OIDC_USER");
-        return new OAuth2AuthenticationToken(new DefaultOidcUser(authorities, idToken), authorities, "keycloak");
-    }
+	@Autowired
+	MockMvc mvc;
 
-    /** A session that holds the authorized client, as the login leaves it. */
-    private MockHttpSession session(OAuth2AuthenticationToken who, boolean expired) {
-        var issued = Instant.now().minusSeconds(expired ? 600 : 10);
-        var token = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access-token",
-                issued, issued.plusSeconds(expired ? 300 : 300));
-        var refresh = new OAuth2RefreshToken("refresh-1", issued);
-        var client = new OAuth2AuthorizedClient(registrations.findByRegistrationId("keycloak"), "tester", token, refresh);
-        var session = new MockHttpSession();
-        var request = new MockHttpServletRequest();
-        request.setSession(session);
-        new HttpSessionOAuth2AuthorizedClientRepository().saveAuthorizedClient(client, who, request,
-                new MockHttpServletResponse());
-        return session;
-    }
+	@Autowired
+	ClientRegistrationRepository registrations;
 
-    private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, boolean expired) {
-        var who = login();
-        return request.session(session(who, expired)).with(authentication(who)).cookie(SESSION_COOKIE);
-    }
+	@BeforeEach
+	void reset() {
+		CORE.reset();
+		OIDC.reset();
+	}
 
-    private MockHttpServletRequestBuilder writing(MockHttpServletRequestBuilder request) {
-        return request.cookie(new Cookie("XSRF-TOKEN", CSRF)).header("X-XSRF-TOKEN", CSRF);
-    }
+	// --- helpers
+	// -----------------------------------------------------------------------------------------------
 
-    private static String body(UUID registration, String email) {
-        return """
-                {"registrationId":"%s","email":"%s","firstName":"Ada","lastName":"Lovelace"}"""
-                .formatted(registration, email);
-    }
+	private OAuth2AuthenticationToken login() {
+		var idToken = new OidcIdToken("id-token-value", Instant.now(), Instant.now().plusSeconds(300),
+				Map.of("sub", "tester", "iss", OIDC.issuer()));
+		var authorities = AuthorityUtils.createAuthorityList("OIDC_USER");
+		return new OAuth2AuthenticationToken(new DefaultOidcUser(authorities, idToken), authorities, "keycloak");
+	}
 
-    private ResultActions create(UUID registration) throws Exception {
-        return mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
-                .content(body(registration, "ada@example.com")));
-    }
+	/** A session that holds the authorized client, as the login leaves it. */
+	private MockHttpSession session(OAuth2AuthenticationToken who, boolean expired) {
+		var issued = Instant.now().minusSeconds(expired ? 600 : 10);
+		var token = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access-token", issued,
+				issued.plusSeconds(expired ? 300 : 300));
+		var refresh = new OAuth2RefreshToken("refresh-1", issued);
+		var client = new OAuth2AuthorizedClient(registrations.findByRegistrationId("keycloak"), "tester", token,
+				refresh);
+		var session = new MockHttpSession();
+		var request = new MockHttpServletRequest();
+		request.setSession(session);
+		new HttpSessionOAuth2AuthorizedClientRepository().saveAuthorizedClient(client, who, request,
+				new MockHttpServletResponse());
+		return session;
+	}
 
-    private String userId(ResultActions created) throws Exception {
-        return com.jayway.jsonpath.JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.userId");
-    }
+	private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, boolean expired) {
+		var who = login();
+		return request.session(session(who, expired)).with(authentication(who)).cookie(SESSION_COOKIE);
+	}
 
-    // --- tests -------------------------------------------------------------------------------------------------
+	private MockHttpServletRequestBuilder writing(MockHttpServletRequestBuilder request) {
+		return request.cookie(new Cookie("XSRF-TOKEN", CSRF)).header("X-XSRF-TOKEN", CSRF);
+	}
 
-    @Test
-    void apiWithoutSessionIs401NotRedirect() throws Exception {
-        mvc.perform(get("/api/v1/users/{id}", UUID.randomUUID()).cookie(SESSION_COOKIE))
-                .andExpect(status().isUnauthorized())
-                .andExpect(header().doesNotExist("Location"))
-                .andExpect(openApi().isValid(SPEC));
-    }
+	private static String body(UUID registration, String email) {
+		return """
+				{"registrationId":"%s","email":"%s","firstName":"Ada","lastName":"Lovelace"}""".formatted(registration,
+				email);
+	}
 
-    @Test
-    void postWithoutSessionIs401EvenWithoutCsrf() throws Exception {
-        mvc.perform(post("/api/v1/users").cookie(SESSION_COOKIE).contentType(MediaType.APPLICATION_JSON)
-                        .content(body(UUID.randomUUID(), "ada@example.com")))
-                .andExpect(status().isUnauthorized()); // the request itself is outside the contract: a first call has no XSRF cookie to copy
-    }
+	private ResultActions create(UUID registration) throws Exception {
+		return mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
+			.content(body(registration, "ada@example.com")));
+	}
 
-    @Test
-    void postWithoutCsrfIs403() throws Exception {
-        mvc.perform(as(post("/api/v1/users"), false).contentType(MediaType.APPLICATION_JSON)
-                        .content(body(UUID.randomUUID(), "ada@example.com")))
-                .andExpect(status().isForbidden());
-        assertThat(CORE.authorizations).isEmpty();
-    }
+	private String userId(ResultActions created) throws Exception {
+		return com.jayway.jsonpath.JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.userId");
+	}
 
-    @Test
-    void createForwardsBearerTokenAndReturns201WithLocation() throws Exception {
-        var created = create(UUID.randomUUID())
-                .andExpect(status().isCreated())
-                .andExpect(header().string("Location", org.hamcrest.Matchers.startsWith("/api/v1/users/")))
-                .andExpect(openApi().isValid(SPEC));
-        assertThat(CORE.authorizations).containsExactly("Bearer access-token");
+	// --- tests
+	// -------------------------------------------------------------------------------------------------
 
-        mvc.perform(as(get("/api/v1/users/{id}", userId(created)), false))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("ada@example.com"))
-                .andExpect(jsonPath("$.firstName").value("Ada"))
-                .andExpect(openApi().isValid(SPEC));
-    }
+	@Test
+	void apiWithoutSessionIs401NotRedirect() throws Exception {
+		mvc.perform(get("/api/v1/users/{id}", UUID.randomUUID()).cookie(SESSION_COOKIE))
+			.andExpect(status().isUnauthorized())
+			.andExpect(header().doesNotExist("Location"))
+			.andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void userWithoutNamesOmitsThemInTheResponse() throws Exception {
-        var created = mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"bare@example.com\"}"))
-                .andExpect(status().isCreated());
-        mvc.perform(as(get("/api/v1/users/{id}", userId(created)), false))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.firstName").doesNotExist())
-                .andExpect(jsonPath("$.lastName").doesNotExist())
-                .andExpect(openApi().isValid(SPEC));
-    }
+	@Test
+	void postWithoutSessionIs401EvenWithoutCsrf() throws Exception {
+		mvc.perform(post("/api/v1/users").cookie(SESSION_COOKIE)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(body(UUID.randomUUID(), "ada@example.com"))).andExpect(status().isUnauthorized()); // the
+																										// request
+																										// itself
+																										// is
+																										// outside
+																										// the
+																										// contract:
+																										// a
+																										// first
+																										// call
+																										// has
+																										// no
+																										// XSRF
+																										// cookie
+																										// to
+																										// copy
+	}
 
-    @Test
-    void doubleSubmitWithSameRegistrationIdReturnsSameUserId() throws Exception {
-        var registration = UUID.randomUUID();
-        assertThat(userId(create(registration).andExpect(status().isCreated())))
-                .isEqualTo(userId(create(registration).andExpect(status().isCreated())));
-    }
+	@Test
+	void postWithoutCsrfIs403() throws Exception {
+		mvc.perform(as(post("/api/v1/users"), false).contentType(MediaType.APPLICATION_JSON)
+			.content(body(UUID.randomUUID(), "ada@example.com"))).andExpect(status().isForbidden());
+		assertThat(CORE.authorizations).isEmpty();
+	}
 
-    @Test
-    void getMapsNotFoundTo404() throws Exception {
-        mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
-                .andExpect(status().isNotFound())
-                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("application/problem+json")))
-                .andExpect(openApi().isValid(SPEC));
-    }
+	@Test
+	void createForwardsBearerTokenAndReturns201WithLocation() throws Exception {
+		var created = create(UUID.randomUUID()).andExpect(status().isCreated())
+			.andExpect(header().string("Location", org.hamcrest.Matchers.startsWith("/api/v1/users/")))
+			.andExpect(openApi().isValid(SPEC));
+		assertThat(CORE.authorizations).containsExactly("Bearer access-token");
 
-    @Test
-    void malformedUserIdIs400() throws Exception {
-        mvc.perform(as(get("/api/v1/users/{id}", "not-a-uuid"), false)).andExpect(status().isBadRequest());
-        assertThat(CORE.authorizations).isEmpty();
-    }
+		mvc.perform(as(get("/api/v1/users/{id}", userId(created)), false))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.email").value("ada@example.com"))
+			.andExpect(jsonPath("$.firstName").value("Ada"))
+			.andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void invalidEmailIs400() throws Exception {
-        mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
-                        .content(body(UUID.randomUUID(), "not-an-address")))
-                .andExpect(status().isBadRequest())
-                .andExpect(openApi().isValid(SPEC));
-    }
+	@Test
+	void userWithoutNamesOmitsThemInTheResponse() throws Exception {
+		var created = mvc
+			.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"bare@example.com\"}"))
+			.andExpect(status().isCreated());
+		mvc.perform(as(get("/api/v1/users/{id}", userId(created)), false))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.firstName").doesNotExist())
+			.andExpect(jsonPath("$.lastName").doesNotExist())
+			.andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void deleteTwiceIs204() throws Exception {
-        var id = userId(create(UUID.randomUUID()));
-        for (int i = 0; i < 2; i++) {
-            mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false))
-                    .andExpect(status().isNoContent())
-                    .andExpect(openApi().isValid(SPEC));
-        }
-        mvc.perform(as(get("/api/v1/users/{id}", id), false)).andExpect(status().isNotFound());
-    }
+	@Test
+	void doubleSubmitWithSameRegistrationIdReturnsSameUserId() throws Exception {
+		var registration = UUID.randomUUID();
+		assertThat(userId(create(registration).andExpect(status().isCreated())))
+			.isEqualTo(userId(create(registration).andExpect(status().isCreated())));
+	}
 
-    @Test
-    void deleteUnknownUserIs404() throws Exception {
-        mvc.perform(as(writing(delete("/api/v1/users/{id}", UUID.randomUUID())), false))
-                .andExpect(status().isNotFound());
-    }
+	@Test
+	void getMapsNotFoundTo404() throws Exception {
+		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
+			.andExpect(status().isNotFound())
+			.andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("application/problem+json")))
+			.andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void deletedRegistrationRetryIs409() throws Exception {
-        var registration = UUID.randomUUID();
-        var id = userId(create(registration));
-        mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false)).andExpect(status().isNoContent());
-        create(registration).andExpect(status().isConflict()).andExpect(openApi().isValid(SPEC));
-    }
+	@Test
+	void malformedUserIdIs400() throws Exception {
+		mvc.perform(as(get("/api/v1/users/{id}", "not-a-uuid"), false)).andExpect(status().isBadRequest());
+		assertThat(CORE.authorizations).isEmpty();
+	}
 
-    @Test
-    void coreUnauthenticatedWithLiveSessionIs502() throws Exception {
-        CORE.failure = Status.UNAUTHENTICATED;
-        mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
-                .andExpect(status().isBadGateway())
-                .andExpect(openApi().isValid(SPEC));
-    }
+	@Test
+	void invalidEmailIs400() throws Exception {
+		mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
+			.content(body(UUID.randomUUID(), "not-an-address")))
+			.andExpect(status().isBadRequest())
+			.andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void deadlineExceededIs504() throws Exception {
-        CORE.delayMillis = 1500; // the deadline is 500 ms in the tests
-        mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
-                .andExpect(status().isGatewayTimeout())
-                .andExpect(openApi().isValid(SPEC));
-    }
+	@Test
+	void deleteTwiceIs204() throws Exception {
+		var id = userId(create(UUID.randomUUID()));
+		for (int i = 0; i < 2; i++) {
+			mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false))
+				.andExpect(status().isNoContent())
+				.andExpect(openApi().isValid(SPEC));
+		}
+		mvc.perform(as(get("/api/v1/users/{id}", id), false)).andExpect(status().isNotFound());
+	}
 
-    @Test
-    void expiredAccessTokenIsRefreshedBeforeTheCall() throws Exception {
-        mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true)).andExpect(status().isNotFound());
-        assertThat(OIDC.tokenRequests).singleElement().asString().contains("grant_type=refresh_token");
-        assertThat(CORE.authorizations).containsExactly("Bearer refreshed-access-token");
-    }
+	@Test
+	void deleteUnknownUserIs404() throws Exception {
+		mvc.perform(as(writing(delete("/api/v1/users/{id}", UUID.randomUUID())), false))
+			.andExpect(status().isNotFound());
+	}
 
-    @Test
-    void failedRefreshIs401() throws Exception {
-        OIDC.rejectRefresh = true;
-        mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true))
-                .andExpect(status().isUnauthorized())
-                .andExpect(openApi().isValid(SPEC));
-        assertThat(CORE.authorizations).isEmpty();
-    }
+	@Test
+	void deletedRegistrationRetryIs409() throws Exception {
+		var registration = UUID.randomUUID();
+		var id = userId(create(registration));
+		mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false)).andExpect(status().isNoContent());
+		create(registration).andExpect(status().isConflict()).andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void noTokenInAnyResponseBodyOrHeader() throws Exception {
-        var responses = List.of(
-                create(UUID.randomUUID()).andReturn().getResponse(),
-                mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true)).andReturn().getResponse());
-        for (var response : responses) {
-            var everything = response.getContentAsString() + response.getHeaderNames().stream()
-                    .map(response::getHeaders).toList();
-            assertThat(everything).doesNotContain("access-token", "refresh-", "id-token-value");
-        }
-    }
+	@Test
+	void coreUnauthenticatedWithLiveSessionIs502() throws Exception {
+		CORE.failure = Status.UNAUTHENTICATED;
+		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
+			.andExpect(status().isBadGateway())
+			.andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void logoutEndsSessionAndRedirectsToKeycloakEndSession() throws Exception {
-        var session = session(login(), false);
-        mvc.perform(writing(post("/logout")).session(session).with(authentication(login())))
-                .andExpect(status().isFound())
-                .andExpect(header().string("Location", org.hamcrest.Matchers.allOf(
-                        org.hamcrest.Matchers.startsWith(OIDC.endSessionEndpoint()),
-                        org.hamcrest.Matchers.containsString("id_token_hint=id-token-value"),
-                        org.hamcrest.Matchers.containsString("post_logout_redirect_uri="))));
-        assertThat(session.isInvalid()).isTrue();
-    }
+	@Test
+	void deadlineExceededIs504() throws Exception {
+		CORE.delayMillis = 1500; // the deadline is 500 ms in the tests
+		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
+			.andExpect(status().isGatewayTimeout())
+			.andExpect(openApi().isValid(SPEC));
+	}
 
-    @Test
-    void loginStartRedirectsToTheIdentityProvider() throws Exception {
-        mvc.perform(get("/oauth2/authorization/keycloak"))
-                .andExpect(status().isFound())
-                .andExpect(header().string("Location", org.hamcrest.Matchers.startsWith(OIDC.issuer() + "/authorize")));
-        assertThat(URI.create(OIDC.issuer()).getPath()).isEqualTo("/realms/test");
-    }
+	@Test
+	void expiredAccessTokenIsRefreshedBeforeTheCall() throws Exception {
+		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true)).andExpect(status().isNotFound());
+		assertThat(OIDC.tokenRequests).singleElement().asString().contains("grant_type=refresh_token");
+		assertThat(CORE.authorizations).containsExactly("Bearer refreshed-access-token");
+	}
+
+	@Test
+	void failedRefreshIs401() throws Exception {
+		OIDC.rejectRefresh = true;
+		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true))
+			.andExpect(status().isUnauthorized())
+			.andExpect(openApi().isValid(SPEC));
+		assertThat(CORE.authorizations).isEmpty();
+	}
+
+	@Test
+	void noTokenInAnyResponseBodyOrHeader() throws Exception {
+		var responses = List.of(create(UUID.randomUUID()).andReturn().getResponse(),
+				mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true)).andReturn().getResponse());
+		for (var response : responses) {
+			var everything = response.getContentAsString()
+					+ response.getHeaderNames().stream().map(response::getHeaders).toList();
+			assertThat(everything).doesNotContain("access-token", "refresh-", "id-token-value");
+		}
+	}
+
+	@Test
+	void logoutEndsSessionAndRedirectsToKeycloakEndSession() throws Exception {
+		var session = session(login(), false);
+		mvc.perform(writing(post("/logout")).session(session).with(authentication(login())))
+			.andExpect(status().isFound())
+			.andExpect(header().string("Location",
+					org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.startsWith(OIDC.endSessionEndpoint()),
+							org.hamcrest.Matchers.containsString("id_token_hint=id-token-value"),
+							org.hamcrest.Matchers.containsString("post_logout_redirect_uri="))));
+		assertThat(session.isInvalid()).isTrue();
+	}
+
+	@Test
+	void loginStartRedirectsToTheIdentityProvider() throws Exception {
+		mvc.perform(get("/oauth2/authorization/keycloak"))
+			.andExpect(status().isFound())
+			.andExpect(header().string("Location", org.hamcrest.Matchers.startsWith(OIDC.issuer() + "/authorize")));
+		assertThat(URI.create(OIDC.issuer()).getPath()).isEqualTo("/realms/test");
+	}
+
 }
