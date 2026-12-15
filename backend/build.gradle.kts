@@ -8,6 +8,7 @@ buildscript {
 plugins {
     base
     alias(libs.plugins.spring.boot) apply false
+    alias(libs.plugins.protobuf) apply false // on the locked, verified root classpath; applied by :contracts:*
 }
 allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
 val javaVersion = libs.versions.java.get().toInt()
