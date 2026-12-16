@@ -10,11 +10,31 @@ servers:
   - url: /
 tags:
   - name: users
-    description: Create, show and delete users.
+    description: Create, list, show and delete users.
   - name: session
     description: Login and logout of the browser session.
 paths:
   /api/v1/users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: List users
+      description: All users that are not deleted, ordered by email. Not paged.
+      security:
+        - session: []
+      responses:
+        '200':
+          description: The users.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
     post:
       tags: [users]
       operationId: createUser
@@ -220,6 +240,14 @@ components:
         lastName:
           type: string
           description: Absent when not set.
+    UserList:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
     Problem:
       type: object
       description: RFC 9457 problem details. `detail` never repeats personal data.

@@ -84,6 +84,58 @@ describe('create form', () => {
   });
 });
 
+describe('user list', () => {
+  function form() {
+    const fixture = TestBed.createComponent(UserCreateComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('showsTheUsersBelowTheForm', () => {
+    const { http } = setup();
+    const fixture = form();
+    http.expectOne({ method: 'GET', url: '/api/v1/users' }).flush({
+      users: [{ userId: 'u-1', email: 'ada@example.com', firstName: 'Ada' }],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('ada@example.com');
+  });
+
+  it('deleteButtonRemovesTheRowOnlyWhenTheServerAgrees', () => {
+    const { http } = setup();
+    const fixture = form();
+    http.expectOne('/api/v1/users').flush({ users: [{ userId: 'u-1', email: 'ada@example.com' }] });
+    fixture.detectChanges();
+    const click = () => {
+      fixture.nativeElement.querySelector('tbody button').click();
+      return http.expectOne({ method: 'DELETE', url: '/api/v1/users/u-1' });
+    };
+
+    click().flush({}, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Could not delete the user');
+    expect(fixture.nativeElement.textContent).toContain('ada@example.com');
+
+    click().flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No users yet');
+    expect(fixture.nativeElement.textContent).not.toContain('Could not delete');
+  });
+
+  it('saysWhenThereAreNoUsersOrTheyCannotBeLoaded', () => {
+    const { http } = setup();
+    const empty = form();
+    http.expectOne('/api/v1/users').flush({ users: [] });
+    empty.detectChanges();
+    expect(empty.nativeElement.textContent).toContain('No users yet');
+
+    const failed = form();
+    http.expectOne('/api/v1/users').flush({}, { status: 502, statusText: 'Bad Gateway' });
+    failed.detectChanges();
+    expect(failed.nativeElement.textContent).toContain('Could not load the users');
+  });
+});
+
 describe('detail', () => {
   function detail(id: string) {
     const fixture = TestBed.createComponent(UserDetailComponent);

@@ -27,6 +27,10 @@ export class UsersApi {
     return this.http.post<CreateUserResponse>('/api/v1/users', request);
   }
 
+  list(): Observable<{ users: User[] }> {
+    return this.http.get<{ users: User[] }>('/api/v1/users');
+  }
+
   get(userId: string): Observable<User> {
     return this.http.get<User>(`/api/v1/users/${encodeURIComponent(userId)}`);
   }

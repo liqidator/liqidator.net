@@ -6,6 +6,8 @@ Start at docs/README.md. This is a design scaffold, not a verified runnable rele
 ## Run locally (user management slice)
 Needs Docker, JDK 25 and Node. Local development only: plaintext gRPC, non-Secure cookies, test credentials.
 
+Shortcut: after step 1, `./run.sh` prints the URLs and credentials, waits for Enter, then does steps 2 to 4.
+
 1. `cp .env.example .env` and change the values (`.env` is git-ignored).
 2. `docker compose up -d --wait`: PostgreSQL (5432, database `liqidator`) and Keycloak (8180, realm `liqidator`, user `tester`, password from `.env`).
 3. Core and BFF, each with `set -a; . ./.env; set +a` first and `--args=--spring.profiles.active=local`:

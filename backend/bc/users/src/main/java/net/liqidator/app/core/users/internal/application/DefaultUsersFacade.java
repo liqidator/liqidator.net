@@ -1,6 +1,7 @@
 package net.liqidator.app.core.users.internal.application;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,7 +37,12 @@ class DefaultUsersFacade implements UsersFacade {
 	@Override
 	public Optional<UserProfile> find(UUID userId) {
 		Objects.requireNonNull(userId, "userId");
-		return users.findActive(userId).map(u -> new UserProfile(u.id(), u.email(), u.firstName(), u.lastName()));
+		return users.findActive(userId).map(DefaultUsersFacade::profile);
+	}
+
+	@Override
+	public List<UserProfile> list() {
+		return users.findAllActive().stream().map(DefaultUsersFacade::profile).toList();
 	}
 
 	@Override
@@ -45,6 +51,10 @@ class DefaultUsersFacade implements UsersFacade {
 		if (!users.markDeleted(userId, clock.instant())) {
 			throw new UserNotFoundException(userId);
 		}
+	}
+
+	private static UserProfile profile(User u) {
+		return new UserProfile(u.id(), u.email(), u.firstName(), u.lastName());
 	}
 
 }

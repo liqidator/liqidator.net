@@ -5,6 +5,7 @@ import io.grpc.stub.MetadataUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -12,6 +13,7 @@ import net.liqidator.app.contracts.users.v1.CreateUserRequest;
 import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserResponse;
+import net.liqidator.app.contracts.users.v1.ListUsersRequest;
 import net.liqidator.app.contracts.users.v1.UsersServiceGrpc.UsersServiceBlockingStub;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.grpc.client.ImportGrpcClients;
@@ -60,6 +62,10 @@ class UsersClient {
 	GetUserResponse get(UUID userId) {
 		var request = GetUserRequest.newBuilder().setUserId(userId.toString()).build();
 		return call(s -> s.getUser(request));
+	}
+
+	List<GetUserResponse> list() {
+		return call(s -> s.listUsers(ListUsersRequest.getDefaultInstance())).getUsersList();
 	}
 
 	void delete(UUID userId) {

@@ -22,6 +22,8 @@ import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
 import net.liqidator.app.contracts.users.v1.DeleteUserResponse;
 import net.liqidator.app.contracts.users.v1.GetUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserResponse;
+import net.liqidator.app.contracts.users.v1.ListUsersRequest;
+import net.liqidator.app.contracts.users.v1.ListUsersResponse;
 import net.liqidator.app.contracts.users.v1.UsersServiceGrpc;
 
 /**
@@ -118,6 +120,23 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 				.setFirstName(user.firstName())
 				.setLastName(user.lastName())
 				.build();
+		});
+	}
+
+	@Override
+	public void listUsers(ListUsersRequest request, StreamObserver<ListUsersResponse> out) {
+		run(out, () -> {
+			var response = ListUsersResponse.newBuilder();
+			users.forEach((id, user) -> {
+				if (!user.deleted()) {
+					response.addUsers(GetUserResponse.newBuilder()
+						.setUserId(id.toString())
+						.setEmail(user.email())
+						.setFirstName(user.firstName())
+						.setLastName(user.lastName()));
+				}
+			});
+			return response.build();
 		});
 	}
 

@@ -5,6 +5,8 @@ option java_multiple_files = true;
 
 // Every call needs a valid user access token (ARCHITECTURE-012). Ids travel as UUID strings.
 service UsersService {
+  // All users that are not deleted (BUSINESS/USERS-004), ordered by email.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
   rpc GetUser(GetUserRequest) returns (GetUserResponse);
   // INVALID_ARGUMENT for a bad email or name; FAILED_PRECONDITION when the registration_id already created a user
   // that has since been deleted (BUSINESS/USERS-004).
@@ -12,6 +14,9 @@ service UsersService {
   // Idempotent: deleting a deleted user is OK. NOT_FOUND only for an id that never existed.
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
 }
+
+message ListUsersRequest {}
+message ListUsersResponse { repeated GetUserResponse users = 1; }
 
 message GetUserRequest { string user_id = 1; }
 // NOT_FOUND when the user is unknown or deleted.
