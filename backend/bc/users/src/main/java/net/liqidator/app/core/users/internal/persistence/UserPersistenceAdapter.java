@@ -9,12 +9,16 @@ import net.liqidator.app.core.users.internal.domain.User;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
+/**
+ * The persistence adapter of the Users BC: implements the application port
+ * {@link UserRepository} with JPA and maps between {@link User} and {@link UserEntity}.
+ */
 @Repository
-class JpaUserRepository implements UserRepository {
+class UserPersistenceAdapter implements UserRepository {
 
-	private final UserJpaRepository users;
+	private final UserEntityRepository users;
 
-	JpaUserRepository(UserJpaRepository users) {
+	UserPersistenceAdapter(UserEntityRepository users) {
 		this.users = users;
 	}
 

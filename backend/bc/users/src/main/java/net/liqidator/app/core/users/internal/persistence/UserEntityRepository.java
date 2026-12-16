@@ -11,7 +11,11 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
+/**
+ * Spring Data access to {@link UserEntity}. Used only by {@link UserPersistenceAdapter};
+ * nothing outside this package sees entities.
+ */
+interface UserEntityRepository extends JpaRepository<UserEntity, UUID> {
 
 	// Own transaction: a unique violation must not poison a caller's transaction.
 	@Override

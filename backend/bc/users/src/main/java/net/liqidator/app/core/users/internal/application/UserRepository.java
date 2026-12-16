@@ -6,6 +6,10 @@ import java.util.Optional;
 import java.util.UUID;
 import net.liqidator.app.core.users.internal.domain.User;
 
+/**
+ * Port: how the application stores and loads users. Implemented in
+ * {@code internal.persistence}; speaks only domain and JDK types.
+ */
 public interface UserRepository {
 
 	/**

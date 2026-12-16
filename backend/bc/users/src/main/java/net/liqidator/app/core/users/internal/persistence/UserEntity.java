@@ -12,6 +12,7 @@ import java.util.UUID;
 import net.liqidator.app.core.users.internal.domain.User;
 import org.springframework.data.domain.Persistable;
 
+/** The JPA mapping of the {@code users.app_user} table; never leaves this package. */
 @Entity
 @Table(name = "app_user")
 class UserEntity implements Persistable<UUID> {
@@ -31,7 +32,7 @@ class UserEntity implements Persistable<UUID> {
 	@Column(name = "last_name", length = 100)
 	private String lastName;
 
-	// Soft delete (BUSINESS/USERS-004): set only by UserJpaRepository.markDeleted.
+	// Soft delete (BUSINESS/USERS-004): set only by UserEntityRepository.markDeleted.
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
 
