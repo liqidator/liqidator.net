@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormMemory } from './form-memory';
-import { UsersApi } from './users.api';
+import { User, UsersApi } from './users.api';
 
 type Field = 'email' | 'firstName' | 'lastName';
 
@@ -22,9 +22,33 @@ type Field = 'email' | 'firstName' | 'lastName';
       <label>Last name <input name="lastName" [value]="lastName()" (input)="edit('lastName', $event)" /></label>
       <button type="submit" [disabled]="busy()">Create</button>
     </form>
+
+    <h2>All users</h2>
+    @if (listFailed()) {
+      <p role="alert" class="error">Could not load the users. Reload the page to try again.</p>
+    } @else if (users(); as list) {
+      @if (list.length) {
+        <table>
+          <thead>
+            <tr><th>Email</th><th>First name</th><th>Last name</th><th>Id</th></tr>
+          </thead>
+          <tbody>
+            @for (u of list; track u.userId) {
+              <tr><td>{{ u.email }}</td><td>{{ u.firstName }}</td><td>{{ u.lastName }}</td><td>{{ u.userId }}</td></tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p>No users yet.</p>
+      }
+    }
+  `,
+  styles: `
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.25rem; border-bottom: 1px solid #ddd; overflow-wrap: anywhere; }
   `,
 })
-export class UserCreateComponent {
+export class UserCreateComponent implements OnInit {
   private readonly api = inject(UsersApi);
   private readonly router = inject(Router);
 
@@ -34,6 +58,8 @@ export class UserCreateComponent {
   readonly notice = signal('');
   readonly error = signal('');
   readonly busy = signal(false);
+  readonly users = signal<User[] | null>(null);
+  readonly listFailed = signal(false);
 
   /** One id per form: a retry of the same form is safe, an edited form is a new registration. */
   registrationId = crypto.randomUUID();
@@ -46,6 +72,15 @@ export class UserCreateComponent {
       this.lastName.set(prefill.lastName);
     }
     this.notice.set(notice);
+  }
+
+  ngOnInit(): void {
+    this.api.list().subscribe({
+      next: (response) => this.users.set(response.users),
+      error: (e: HttpErrorResponse) => {
+        if (e.status !== 401) this.listFailed.set(true);
+      },
+    });
   }
 
   edit(field: Field, event: Event): void {

@@ -1,5 +1,6 @@
 package net.liqidator.app.core.users;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +22,12 @@ public interface UsersFacade {
 	 * (BUSINESS/USERS-004).
 	 */
 	Optional<UserProfile> find(UUID userId);
+
+	/**
+	 * The profiles of all users that are not deleted (BUSINESS/USERS-004), ordered by
+	 * email.
+	 */
+	List<UserProfile> list();
 
 	/**
 	 * Soft-deletes a user (BUSINESS/USERS-004). Idempotent: deleting an already-deleted

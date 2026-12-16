@@ -1,6 +1,7 @@
 package net.liqidator.app.core.users.internal.application;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.liqidator.app.core.users.internal.domain.User;
@@ -15,6 +16,10 @@ public interface UserRepository {
 
 	/** The user, unless the id is unknown or the user has been deleted. */
 	Optional<User> findActive(UUID id);
+
+	/** All users that are not deleted, ordered by email. */
+	// shortcut: no paging; add it before the list outgrows one gRPC message (4 MB)
+	List<User> findAllActive();
 
 	/**
 	 * Marks the user deleted at {@code at}, keeping the first deletion time if it already

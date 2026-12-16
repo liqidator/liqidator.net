@@ -36,6 +36,8 @@ import java.util.UUID;
 import net.liqidator.app.contracts.users.v1.CreateUserRequest;
 import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserRequest;
+import net.liqidator.app.contracts.users.v1.GetUserResponse;
+import net.liqidator.app.contracts.users.v1.ListUsersRequest;
 import net.liqidator.app.contracts.users.v1.UsersServiceGrpc;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -97,6 +99,23 @@ class UsersGrpcTest extends UsersDatabaseTest {
 		users.deleteUser(DeleteUserRequest.newBuilder().setUserId(created).build());
 		assertThat(code(() -> users.getUser(GetUserRequest.newBuilder().setUserId(created).build())))
 			.isEqualTo(Status.Code.NOT_FOUND);
+	}
+
+	@Test
+	void listHasTheUsersThatAreNotDeleted() throws Exception {
+		var users = asUser();
+		var kept = users.createUser(create(UUID.randomUUID().toString(), "b-list@example.com", "Bo", "")).getUserId();
+		var first = users.createUser(create(UUID.randomUUID().toString(), "a-list@example.com", "", "")).getUserId();
+		var gone = users.createUser(create(UUID.randomUUID().toString(), "c-list@example.com", "", "")).getUserId();
+		users.deleteUser(DeleteUserRequest.newBuilder().setUserId(gone).build());
+
+		var ids = users.listUsers(ListUsersRequest.getDefaultInstance())
+			.getUsersList()
+			.stream()
+			.map(GetUserResponse::getUserId)
+			.toList();
+
+		assertThat(ids).containsSubsequence(first, kept).doesNotContain(gone);
 	}
 
 	@Test

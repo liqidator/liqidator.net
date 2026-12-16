@@ -2,7 +2,9 @@ package net.liqidator.app.bff.gateway.users;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
+import net.liqidator.app.contracts.users.v1.GetUserResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +37,14 @@ class UsersController {
 	record UserView(String userId, String email, String firstName, String lastName) {
 	}
 
+	record UserList(List<UserView> users) {
+	}
+
+	@GetMapping
+	UserList list() {
+		return new UserList(users.list().stream().map(UsersController::view).toList());
+	}
+
 	@PostMapping
 	ResponseEntity<CreatedUser> create(@RequestBody CreateUserBody body) {
 		var registrationId = uuid(body.registrationId());
@@ -50,15 +60,18 @@ class UsersController {
 
 	@GetMapping("/{userId}")
 	UserView get(@PathVariable("userId") String userId) {
-		var user = users.get(uuid(userId));
-		return new UserView(user.getUserId(), user.getEmail(), blankToNull(user.getFirstName()),
-				blankToNull(user.getLastName()));
+		return view(users.get(uuid(userId)));
 	}
 
 	@DeleteMapping("/{userId}")
 	ResponseEntity<Void> delete(@PathVariable("userId") String userId) {
 		users.delete(uuid(userId));
 		return ResponseEntity.noContent().build();
+	}
+
+	private static UserView view(GetUserResponse user) {
+		return new UserView(user.getUserId(), user.getEmail(), blankToNull(user.getFirstName()),
+				blankToNull(user.getLastName()));
 	}
 
 	private static UUID uuid(String value) {
