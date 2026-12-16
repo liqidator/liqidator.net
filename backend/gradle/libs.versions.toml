@@ -20,6 +20,7 @@ spring-context = { module = "org.springframework:spring-context" }
 spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
 spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-api" } # @NamedInterface on each BC api package (ARCHITECTURE-013)
 spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }

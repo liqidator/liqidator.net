@@ -145,7 +145,7 @@ val verifyLombokUsage = tasks.register("verifyLombokUsage") {
                 val path = f.relativeTo(rootDir).invariantSeparatorsPath
                 listOfNotNull(
                     "$path: SneakyThrows, Cleanup, Synchronized, UtilityClass and val/var are prohibited".takeIf { everywhere.containsMatchIn(text) },
-                    "$path: Data, Setter, Value and EqualsAndHashCode are prohibited in ..internal.domain..".takeIf { "/internal/domain/" in path && domain.containsMatchIn(text) },
+                    "$path: Data, Setter, Value and EqualsAndHashCode are prohibited in ..domain..".takeIf { Regex("/net/liqidator/app/core/[^/]+/domain/").containsMatchIn(path) && domain.containsMatchIn(text) },
                     "$path: Data and EqualsAndHashCode are prohibited on JPA entities".takeIf { Regex("""@(jakarta\.persistence\.)?Entity\b""").containsMatchIn(text) && entity.containsMatchIn(text) },
                 )
             }

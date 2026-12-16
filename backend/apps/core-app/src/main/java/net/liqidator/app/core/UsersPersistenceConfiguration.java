@@ -22,7 +22,7 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 		entityManagerFactoryRef = "usersEntityManagerFactory", transactionManagerRef = "usersTransactionManager")
 class UsersPersistenceConfiguration {
 
-	static final String PERSISTENCE_PACKAGE = "net.liqidator.app.core.users.internal.persistence";
+	static final String PERSISTENCE_PACKAGE = "net.liqidator.app.core.users.infrastructure.persistence.jpa";
 
 	@Bean
 	@ConfigurationProperties("liqidator.users.datasource") // jdbc-url, username, password

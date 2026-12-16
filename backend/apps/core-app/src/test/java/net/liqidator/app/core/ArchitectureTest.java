@@ -1,40 +1,173 @@
 package net.liqidator.app.core;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.Arrays;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 
+/**
+ * ARCHITECTURE-013: every BC is split into api, application, domain and infrastructure.
+ * Spring Modulith checks the boundaries between BCs; the rules here check the layers
+ * inside each BC. Package patterns use {@code core.*}, so a new BC is covered without
+ * changes here. ArchUnit fails a rule that matches no class, so no rule passes by
+ * accident.
+ */
 class ArchitectureTest {
 
-	// TECHNOLOGY-016: persistence stays behind the ports.
-	@Test
-	void domainAndApplicationStayFreeOfPersistence() {
-		var production = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests())
-			.importPackages("net.liqidator.app.core");
+	private static final JavaClasses PRODUCTION = new ClassFileImporter()
+		.withImportOption(new ImportOption.DoNotIncludeTests())
+		.importPackages("net.liqidator.app.core");
 
+	private static final String BC = "net.liqidator.app.core.*";
+
+	private static final String API = BC + ".api..";
+
+	private static final String APPLICATION = BC + ".application..";
+
+	private static final String DOMAIN = BC + ".domain..";
+
+	private static final String INFRASTRUCTURE = BC + ".infrastructure..";
+
+	private static final String[] PERSISTENCE_FRAMEWORKS = { "jakarta.persistence..", "org.hibernate..",
+			"org.springframework.data..", "org.springframework.jdbc..", "org.springframework.orm..", "java.sql..",
+			"javax.sql.." };
+
+	private static final String[] TRANSPORT = { "io.grpc..", "com.google.protobuf..", "net.liqidator.app.contracts.." };
+
+	@Test
+	void everyBcClassIsInALayer() {
+		classes().that()
+			.resideInAPackage(BC + "..")
+			.should()
+			.resideInAnyPackage(API, APPLICATION, BC + ".domain.model..", BC + ".domain.repository..",
+					BC + ".domain.event..", BC + ".domain.exception..", INFRASTRUCTURE)
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void layersDependOnlyInward() {
+		layeredArchitecture().consideringOnlyDependenciesInLayers()
+			.layer("Api")
+			.definedBy(API)
+			.layer("Application")
+			.definedBy(APPLICATION)
+			.layer("Domain")
+			.definedBy(DOMAIN)
+			.layer("Infrastructure")
+			.definedBy(INFRASTRUCTURE)
+			.whereLayer("Infrastructure")
+			.mayNotBeAccessedByAnyLayer()
+			.whereLayer("Application")
+			.mayOnlyBeAccessedByLayers("Infrastructure")
+			.whereLayer("Domain")
+			.mayOnlyBeAccessedByLayers("Application", "Infrastructure")
+			.whereLayer("Api")
+			.mayOnlyBeAccessedByLayers("Application", "Infrastructure")
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void domainIsPlainJava() {
 		noClasses().that()
-			.resideInAnyPackage("..internal.domain..", "..internal.application..")
+			.resideInAPackage(DOMAIN)
 			.should()
 			.dependOnClassesThat()
-			.resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data..",
-					"org.springframework.jdbc..", "org.springframework.orm..", "java.sql..", "javax.sql..",
-					"..internal.persistence..")
-			.check(production);
+			.resideInAnyPackage(concat(PERSISTENCE_FRAMEWORKS, TRANSPORT, "org.springframework.."))
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void applicationKnowsNoPersistenceOrTransport() {
+		// Spring itself is allowed here (@Service, @Transactional).
 		noClasses().that()
-			.resideInAPackage("..internal.domain..")
-			.or()
-			.resideInAPackage("..internal.application..")
+			.resideInAPackage(APPLICATION)
+			.should()
+			.dependOnClassesThat()
+			.resideInAnyPackage(concat(PERSISTENCE_FRAMEWORKS, TRANSPORT))
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void apiIsTechnologyIndependent() {
+		// The only framework type allowed is the @NamedInterface on package-info.
+		noClasses().that()
+			.resideInAPackage(API)
+			.should()
+			.dependOnClassesThat(resideInAPackage("org.springframework..")
+				.and(not(resideInAPackage("org.springframework.modulith.."))))
+			.orShould()
+			.dependOnClassesThat()
+			.resideInAnyPackage(concat(PERSISTENCE_FRAMEWORKS, TRANSPORT))
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void jpaTypesLiveInPersistenceWithTheirSuffix() {
+		classes().that()
+			.areAnnotatedWith("jakarta.persistence.Entity")
+			.should()
+			.resideInAPackage(BC + ".infrastructure.persistence..")
+			.andShould()
+			.haveSimpleNameEndingWith("JpaEntity")
+			.check(PRODUCTION);
+		classes().that()
+			.areAssignableTo("org.springframework.data.repository.Repository")
 			.and()
 			.areInterfaces()
 			.should()
+			.resideInAPackage(BC + ".infrastructure.persistence..")
+			.andShould()
+			.haveSimpleNameEndingWith("JpaRepository")
+			.check(PRODUCTION);
+		classes().that()
+			.resideInAPackage(BC + ".infrastructure.persistence..")
+			.and()
+			.implement(resideInAPackage(BC + ".domain.repository.."))
+			.should()
+			.haveSimpleNameEndingWith("RepositoryAdapter")
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void grpcServicesLiveInInfrastructureGrpc() {
+		classes().that()
+			.areAssignableTo("io.grpc.BindableService")
+			.and()
+			.areNotInterfaces()
+			.should()
+			.resideInAPackage(BC + ".infrastructure.grpc..")
+			.andShould()
+			.haveSimpleNameEndingWith("GrpcService")
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void grpcGoesThroughTheApiNotTheDatabase() {
+		// Same layer as persistence, so layersDependOnlyInward() would allow this.
+		noClasses().that()
+			.resideInAPackage(BC + ".infrastructure.grpc..")
+			.should()
 			.dependOnClassesThat()
-			.resideInAPackage("org.springframework..")
-			.check(production);
+			.resideInAnyPackage(concat(PERSISTENCE_FRAMEWORKS,
+					new String[] { BC + ".infrastructure.persistence..", BC + ".domain.repository.." }))
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void noCyclesBetweenLayers() {
+		slices().matching("net.liqidator.app.core.(*).(*)..").should().beFreeOfCycles().check(PRODUCTION);
 	}
 
 	@Test
@@ -51,6 +184,10 @@ class ArchitectureTest {
 			.map(m -> m.getIdentifier().toString())
 			.collect(Collectors.toSet());
 		assertThat(names).containsExactlyInAnyOrder("users", "identity", "authorization", "notifications");
+	}
+
+	private static String[] concat(String[] first, String[] second, String... more) {
+		return Stream.of(first, second, more).flatMap(Arrays::stream).toArray(String[]::new);
 	}
 
 }
