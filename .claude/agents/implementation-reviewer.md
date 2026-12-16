@@ -24,7 +24,7 @@ You are independent: the main session wrote the code; you judge it from the diff
 1. Acceptance criteria: each one met, with evidence (file:line or a test).
 2. Applicable accepted ADRs (CLAUDE.md is binding). Never invent requirements and never re-audit unchanged architecture.
 3. Spring Modulith and bounded-context integrity:
-   - BCs are used only through their root API package, never through `internal`.
+   - BCs are used only through their `api` package, never through `application`, `domain` or `infrastructure` (ARCHITECTURE-013).
    - Each BC owns its data.
    - Event and dependency direction is correct.
    - No new BC was created and no extraction happened. Both are HUMAN ONLY: flag them as blocking.

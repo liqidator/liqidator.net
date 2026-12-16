@@ -81,6 +81,7 @@ org.springframework.boot:spring-boot-test:4.2.0=testCompileClasspath,testRuntime
 org.springframework.boot:spring-boot:4.2.0=testCompileClasspath,testRuntimeClasspath
 org.springframework.data:spring-data-commons:4.2.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework.data:spring-data-jpa:4.2.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.springframework.modulith:spring-modulith-api:2.2.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework.modulith:spring-modulith-bom:2.2.0=annotationProcessor,compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework:spring-aop:7.1.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework:spring-beans:7.1.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath

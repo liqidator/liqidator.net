@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Timestamp;
 import java.util.UUID;
-import net.liqidator.app.core.users.UserNotFoundException;
-import net.liqidator.app.core.users.UserProfile;
-import net.liqidator.app.core.users.UsersFacade;
+import net.liqidator.app.core.users.api.UserNotFoundException;
+import net.liqidator.app.core.users.api.UserProfile;
+import net.liqidator.app.core.users.api.UsersFacade;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

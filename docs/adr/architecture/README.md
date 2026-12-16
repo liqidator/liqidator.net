@@ -12,3 +12,4 @@
 - [Dependency License Governance](010-oss-licenses-sbom.md) — Deprecated (2026-12-14, not binding)
 - [Architecture verification in CI](011-enforced-boundaries.md) — Accepted
 - [Client authentication and identity propagation](012-client-authentication.md) — Accepted
+- [Layered internal structure of a bounded context](013-bc-internal-structure.md) — Accepted

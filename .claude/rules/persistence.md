@@ -5,7 +5,7 @@ Decisions: TECHNOLOGY-005, -006, -012, -014, -016; ARCHITECTURE-001, -009. Flywa
 
 ## Mandatory
 - Domain and application code never use JPA, Hibernate, JDBC or Spring Data (`ArchitectureTest`). Ports never expose JPA entities or other persistence types.
-- JPA entities and Spring Data repositories stay in `..internal.persistence..`. Map entities to domain types explicitly in the adapter. No mapper frameworks.
+- JPA entities (`<Aggregate>JpaEntity`) and Spring Data repositories (`<Aggregate>JpaRepository`) stay in `..infrastructure.persistence.jpa..`; the port lives in `..domain.repository..` and `<Aggregate>RepositoryAdapter` implements it (ARCHITECTURE-013). Map entities to domain types explicitly in the adapter. No mapper frameworks.
 - Adapters translate persistence exceptions into domain or application outcomes. Nothing persistence-specific crosses a port.
 - Every `@Transactional` outside a BC's Spring Data repositories names that BC's transaction manager, e.g. `@Transactional(transactionManager = "usersTransactionManager")`. Each BC has its own manager, so an unqualified one fails or binds the wrong BC.
 - No network call (gRPC, Keycloak, HTTP) inside a database transaction.
