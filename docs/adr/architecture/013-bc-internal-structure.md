@@ -77,12 +77,12 @@ Done in the change that introduced this ADR:
 
 ## Verification
 `ArchitectureTest` in the core app, over all production classes under `net.liqidator.app.core.*`, so a new BC is covered automatically. ArchUnit fails rules that match no class. The rules:
-- every BC class sits in one of the layer packages above;
+- every BC class sits in one of the layer packages above, and infrastructure classes sit in a technology subpackage;
 - the layer dependency rules and no layer cycles;
 - domain, application and api framework limits;
 - `@Entity` classes and Spring Data interfaces live in `infrastructure.persistence..` with their suffixes;
 - port implementations there end in `RepositoryAdapter`;
-- gRPC services live in `infrastructure.grpc` with the `GrpcService` suffix and use no persistence;
+- gRPC services live in `infrastructure.grpc` with the `GrpcService` suffix, and use only the `api` facade (no application, domain or persistence classes); generated contract, gRPC and Protobuf classes appear nowhere else in a BC;
 - Spring Modulith `verify()` and the list of detected BCs.
 
 The build's Lombok check applies its domain rules to `<bc>/domain/`.

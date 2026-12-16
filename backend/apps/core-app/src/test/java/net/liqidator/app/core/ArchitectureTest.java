@@ -52,7 +52,7 @@ class ArchitectureTest {
 			.resideInAPackage(BC + "..")
 			.should()
 			.resideInAnyPackage(API, APPLICATION, BC + ".domain.model..", BC + ".domain.repository..",
-					BC + ".domain.event..", BC + ".domain.exception..", INFRASTRUCTURE)
+					BC + ".domain.event..", BC + ".domain.exception..", BC + ".infrastructure.*..")
 			.check(PRODUCTION);
 	}
 
@@ -155,13 +155,22 @@ class ArchitectureTest {
 
 	@Test
 	void grpcGoesThroughTheApiNotTheDatabase() {
-		// Same layer as persistence, so layersDependOnlyInward() would allow this.
+		// layersDependOnlyInward() lets infrastructure use application, domain and the
+		// rest of infrastructure; a gRPC service may use only the api facade.
 		noClasses().that()
 			.resideInAPackage(BC + ".infrastructure.grpc..")
 			.should()
 			.dependOnClassesThat()
 			.resideInAnyPackage(concat(PERSISTENCE_FRAMEWORKS,
-					new String[] { BC + ".infrastructure.persistence..", BC + ".domain.repository.." }))
+					new String[] { BC + ".infrastructure.persistence..", APPLICATION, DOMAIN }))
+			.check(PRODUCTION);
+		noClasses().that()
+			.resideInAPackage(BC + "..")
+			.and()
+			.resideOutsideOfPackage(BC + ".infrastructure.grpc..")
+			.should()
+			.dependOnClassesThat()
+			.resideInAnyPackage(TRANSPORT)
 			.check(PRODUCTION);
 	}
 
