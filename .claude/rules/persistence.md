@@ -4,7 +4,7 @@ Applies to BC persistence code: ports, adapters, JPA entities, Flyway migrations
 Decisions: TECHNOLOGY-005, -006, -012, -014, -016; ARCHITECTURE-001, -009. Flyway only, never Liquibase.
 
 ## Mandatory
-- Domain and application code never use JPA, Hibernate, JDBC or Spring Data (`ArchitectureTest`). Ports return domain types.
+- Domain and application code never use JPA, Hibernate, JDBC or Spring Data (`ArchitectureTest`). Ports never expose JPA entities or other persistence types.
 - JPA entities and Spring Data repositories stay in `..internal.persistence..`. Map entities to domain types explicitly in the adapter. No mapper frameworks.
 - Adapters translate persistence exceptions into domain or application outcomes. Nothing persistence-specific crosses a port.
 - Every `@Transactional` outside a BC's Spring Data repositories names that BC's transaction manager, e.g. `@Transactional(transactionManager = "usersTransactionManager")`. Each BC has its own manager, so an unqualified one fails or binds the wrong BC.
@@ -21,10 +21,10 @@ Decisions: TECHNOLOGY-005, -006, -012, -014, -016; ARCHITECTURE-001, -009. Flywa
 - Never log personal data or SQL parameter values.
 
 ## Preferred
-- Queries, in this order: derived methods, JPQL `@Query`, Specifications or Criteria (only for filters that really vary at runtime), Hibernate HQL, native SQL, JDBC. Native SQL and JDBC carry a comment with the reason and a test (TECHNOLOGY-016 point 6).
+- Queries, in this order: derived methods, JPQL `@Query`, Specifications or Criteria (only for filters that really vary at runtime), Hibernate HQL, native SQL, JDBC. Native SQL and JDBC need the justification TECHNOLOGY-016 point 6 requires (reason, alternatives, trade-offs) in a comment, and a PostgreSQL test.
 - Application-generated UUID ids. With an assigned id, implement `Persistable.isNew` so that a save inserts instead of merging.
 - Single-statement operations may keep their transaction in the adapter. A use case with more than one write gets a transaction at the application service.
-- Read-only queries use `@Transactional(readOnly = true)` where a transaction is needed.
+- Read-only queries use `@Transactional(transactionManager = "<bc>TransactionManager", readOnly = true)` where a transaction is needed.
 - List and read screens use DTO or interface projections instead of loading aggregates.
 - Lists are paged, with a deterministic order (a unique tie-breaker such as the id). An unpaged list is a marked `shortcut:`.
 - Add an index only for a query that needs it, and name that query in the migration.
