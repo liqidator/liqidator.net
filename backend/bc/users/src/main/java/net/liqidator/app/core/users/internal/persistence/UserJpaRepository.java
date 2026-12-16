@@ -1,6 +1,7 @@
 package net.liqidator.app.core.users.internal.persistence;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +21,8 @@ interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
 	Optional<UserEntity> findByRegistrationId(UUID registrationId);
 
 	Optional<UserEntity> findByIdAndDeletedAtIsNull(UUID id);
+
+	List<UserEntity> findByDeletedAtIsNullOrderByEmailAscIdAsc();
 
 	/**
 	 * One atomic statement: keeps the first deletion time. Returns 1 when the user

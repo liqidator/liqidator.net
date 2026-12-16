@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormMemory } from './form-memory';
 import { User, UsersApi } from './users.api';
 
 @Component({
+  imports: [RouterLink],
   selector: 'app-user-detail',
   template: `
+    <p><a routerLink="/">All users</a></p>
     @if (user(); as u) {
       <h1>User</h1>
       <dl>

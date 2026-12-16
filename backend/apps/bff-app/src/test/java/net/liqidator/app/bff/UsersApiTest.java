@@ -190,6 +190,28 @@ class UsersApiTest extends BffTestSupport {
 	}
 
 	@Test
+	void listShowsCreatedUsersAndDropsDeletedOnes() throws Exception {
+		var id = userId(create(UUID.randomUUID()));
+		var listed = "$.users[?(@.userId == '" + id + "')]";
+
+		mvc.perform(as(get("/api/v1/users"), false))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath(listed).isNotEmpty())
+			.andExpect(openApi().isValid(SPEC));
+
+		mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false)).andExpect(status().isNoContent());
+		mvc.perform(as(get("/api/v1/users"), false)).andExpect(status().isOk()).andExpect(jsonPath(listed).isEmpty());
+	}
+
+	@Test
+	void listWithoutSessionIs401() throws Exception {
+		mvc.perform(get("/api/v1/users").cookie(SESSION_COOKIE))
+			.andExpect(status().isUnauthorized())
+			.andExpect(openApi().isValid(SPEC));
+		assertThat(CORE.authorizations).isEmpty();
+	}
+
+	@Test
 	void getMapsNotFoundTo404() throws Exception {
 		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
 			.andExpect(status().isNotFound())
