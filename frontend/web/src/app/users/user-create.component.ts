@@ -24,17 +24,30 @@ type Field = 'email' | 'firstName' | 'lastName';
     </form>
 
     <h2>All users</h2>
+    @if (deleteFailed()) {
+      <p role="alert" class="error">Could not delete the user. Try again.</p>
+    }
     @if (listFailed()) {
       <p role="alert" class="error">Could not load the users. Reload the page to try again.</p>
     } @else if (users(); as list) {
       @if (list.length) {
         <table>
           <thead>
-            <tr><th>Email</th><th>First name</th><th>Last name</th><th>Id</th></tr>
+            <tr><th>Email</th><th>First name</th><th>Last name</th><th>Id</th><th>Delete</th></tr>
           </thead>
           <tbody>
             @for (u of list; track u.userId) {
-              <tr><td>{{ u.email }}</td><td>{{ u.firstName }}</td><td>{{ u.lastName }}</td><td>{{ u.userId }}</td></tr>
+              <tr>
+                <td>{{ u.email }}</td>
+                <td>{{ u.firstName }}</td>
+                <td>{{ u.lastName }}</td>
+                <td>{{ u.userId }}</td>
+                <td>
+                  <button type="button" [attr.aria-label]="'Delete ' + u.email" [disabled]="deleting()" (click)="remove(u)">
+                    Delete
+                  </button>
+                </td>
+              </tr>
             }
           </tbody>
         </table>
@@ -60,6 +73,8 @@ export class UserCreateComponent implements OnInit {
   readonly busy = signal(false);
   readonly users = signal<User[] | null>(null);
   readonly listFailed = signal(false);
+  readonly deleting = signal(false);
+  readonly deleteFailed = signal(false);
 
   /** One id per form: a retry of the same form is safe, an edited form is a new registration. */
   registrationId = crypto.randomUUID();
@@ -79,6 +94,23 @@ export class UserCreateComponent implements OnInit {
       next: (response) => this.users.set(response.users),
       error: (e: HttpErrorResponse) => {
         if (e.status !== 401) this.listFailed.set(true);
+      },
+    });
+  }
+
+  remove(user: User): void {
+    this.deleting.set(true);
+    this.deleteFailed.set(false);
+    const drop = () => {
+      this.deleting.set(false);
+      this.users.update((list) => list?.filter((u) => u.userId !== user.userId) ?? null);
+    };
+    this.api.delete(user.userId).subscribe({
+      next: drop,
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) return drop(); // already gone
+        this.deleting.set(false);
+        if (e.status !== 401) this.deleteFailed.set(true);
       },
     });
   }
