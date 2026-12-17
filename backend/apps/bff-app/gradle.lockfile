@@ -39,6 +39,7 @@ com.nimbusds:content-type:2.3=productionRuntimeClasspath,runtimeClasspath,testCo
 com.nimbusds:lang-tag:1.7=productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.nimbusds:nimbus-jose-jwt:10.9.1=productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.nimbusds:oauth2-oidc-sdk:11.38.2=productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+com.tngtech.archunit:archunit:1.5.1=testCompileClasspath,testRuntimeClasspath
 com.vaadin.external.google:android-json:0.0.20131108.vaadin1=testCompileClasspath,testRuntimeClasspath
 commons-codec:commons-codec:1.22.1=testCompileClasspath,testRuntimeClasspath
 commons-io:commons-io:2.20.0=testCompileClasspath,testRuntimeClasspath

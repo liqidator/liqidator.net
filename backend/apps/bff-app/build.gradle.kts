@@ -8,5 +8,6 @@ dependencies {
  testImplementation(libs.spring.boot.webmvc.test)
  testImplementation(libs.spring.boot.security.test)
  testImplementation(libs.openapi.validator.mockmvc)
+ testImplementation(libs.archunit)
  testRuntimeOnly(libs.junit.launcher)
 }
