@@ -9,13 +9,14 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import net.liqidator.app.bff.gateway.CoreCallProperties;
 import net.liqidator.app.contracts.users.v1.CreateUserRequest;
 import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserResponse;
 import net.liqidator.app.contracts.users.v1.ListUsersRequest;
 import net.liqidator.app.contracts.users.v1.UsersServiceGrpc.UsersServiceBlockingStub;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.grpc.client.ImportGrpcClients;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
@@ -31,6 +32,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  */
 @Component
 @ImportGrpcClients(target = "core", types = UsersServiceBlockingStub.class)
+@EnableConfigurationProperties(CoreCallProperties.class)
 class UsersClient {
 
 	private static final Metadata.Key<String> AUTHORIZATION = Metadata.Key.of("authorization",
@@ -42,11 +44,10 @@ class UsersClient {
 
 	private final Duration deadline;
 
-	UsersClient(UsersServiceBlockingStub stub, OAuth2AuthorizedClientManager clients,
-			@Value("${liqidator.bff.core.deadline:5s}") Duration deadline) {
+	UsersClient(UsersServiceBlockingStub stub, OAuth2AuthorizedClientManager clients, CoreCallProperties core) {
 		this.stub = stub;
 		this.clients = clients;
-		this.deadline = deadline;
+		this.deadline = core.deadline();
 	}
 
 	UUID create(UUID registrationId, String email, String firstName, String lastName) {
