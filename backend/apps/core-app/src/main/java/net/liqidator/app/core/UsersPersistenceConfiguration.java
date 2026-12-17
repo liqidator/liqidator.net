@@ -5,10 +5,13 @@ import jakarta.persistence.EntityManagerFactory;
 import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.core.env.Environment;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
@@ -20,16 +23,22 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 @Configuration(proxyBeanMethods = false)
 @EnableJpaRepositories(basePackages = UsersPersistenceConfiguration.PERSISTENCE_PACKAGE,
 		entityManagerFactoryRef = "usersEntityManagerFactory", transactionManagerRef = "usersTransactionManager")
+@EnableConfigurationProperties(UsersDataSourceProperties.class)
 class UsersPersistenceConfiguration {
 
 	static final String PERSISTENCE_PACKAGE = "net.liqidator.app.core.users.infrastructure.persistence.jpa";
 
-	// The keys and the Hikari settings allowed under this prefix are documented in
-	// application.yml.
 	@Bean
-	@ConfigurationProperties("liqidator.users.datasource")
-	HikariDataSource usersDataSource() {
-		return new HikariDataSource();
+	HikariDataSource usersDataSource(UsersDataSourceProperties properties, Environment environment) {
+		var dataSource = new HikariDataSource();
+		// Optional Hikari settings under the same prefix (documented in application.yml).
+		// Bound by hand rather than with @ConfigurationProperties, which would put every
+		// undocumented Hikari setter into the configuration metadata.
+		Binder.get(environment).bind(UsersDataSourceProperties.PREFIX, Bindable.ofInstance(dataSource));
+		dataSource.setJdbcUrl(properties.jdbcUrl());
+		dataSource.setUsername(properties.username());
+		dataSource.setPassword(properties.password());
+		return dataSource;
 	}
 
 	@Bean(initMethod = "migrate")
