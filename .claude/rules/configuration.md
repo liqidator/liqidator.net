@@ -1,6 +1,6 @@
 # Constants and configuration
 
-Binding only once TECHNOLOGY-021 is Accepted (`docs/adr/technology/021-constants-and-configuration.md`). The ADR has the full rules; this is the checklist.
+Decision: TECHNOLOGY-021 (`docs/adr/technology/021-constants-and-configuration.md`). The ADR has the full rules; this is the checklist.
 
 - Classify each value: domain constant, technical constant, application configuration or secret (Section 1).
 - No magic literals whose meaning is not obvious; no constants that only rename a value (`ONE = 1`). Trivial literals stay literals.

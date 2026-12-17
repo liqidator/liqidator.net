@@ -1,6 +1,6 @@
 # TECHNOLOGY-021: Centralized constants and externalized configuration
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-17  
 **Scope:** Backend applications (`core-app`, `bff-app`), BC and BFF Gradle projects, the web frontend, local development and future Kubernetes/Helm deployment  
 **Supersedes:** none  
@@ -173,7 +173,7 @@ Automated rules MUST allow the exceptions of Section 2 and SHOULD start as narro
 Changes require review against this ADR. Section 13 lists the automated checks; each is added with the migration step that introduces it, and none weakens the existing build checks.
 
 ## Migration
-New code complies once this ADR is accepted. Existing code is migrated incrementally, in this order, each step a separate change and none a large refactoring on its own:
+New code complies from acceptance on. Existing code is migrated incrementally, in this order, each step a separate change and none a large refactoring on its own:
 1. **Secrets:** confirm no secret is hardcoded or committed (today none is known outside clearly fake test values).
 2. **Code rules:** ArchUnit rules for `@Value`, environment access and properties placement.
 3. **Documentation tooling:** adopt `spring-boot-configuration-processor` (dependency change per `docs/README.md`) and check that record-component Javadoc appears as descriptions in the generated metadata; if it does not, document on the fields the processor reads.
