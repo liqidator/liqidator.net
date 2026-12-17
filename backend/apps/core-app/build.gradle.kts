@@ -25,3 +25,6 @@ dependencies {
  testImplementation(project(":contracts:users-v1"))
  testRuntimeOnly(libs.junit.launcher)
 }
+// The configuration processor reads descriptions from Javadoc in the source. An incremental compile hands it an
+// unchanged properties record as bytecode, which drops the descriptions (ConfigurationMetadataTest), so compile fully.
+tasks.named<JavaCompile>("compileJava") { options.isIncremental = false }
