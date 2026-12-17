@@ -10,5 +10,6 @@ Decision: TECHNOLOGY-021 (`docs/adr/technology/021-constants-and-configuration.m
 - No defaults for secrets or environment endpoints: leave `${LIQIDATOR_<NAME>}` without a default so startup fails.
 - One `application.yml` per app. No new profiles or `application-<env>.yml`; `local` is the single developer-only exception and never runs in a deployed environment.
 - Every property is documented in the same change (record Javadoc, or a comment next to Spring keys in YAML; `.env.example` for local variables). No hand-written catalog.
+- The record's `@param` text becomes the metadata description: plain sentences, no `{@code}`. A module with its first record adds `annotationProcessor(platform(project(":platform")))` and `annotationProcessor(libs.spring.boot.configuration.processor)` (as in `bff/gateway`), then relocks.
 - Secrets never in Git, images, logs or the frontend. Local secrets live in `.env`.
 - Frontend: no `environment.*.ts` per environment, no secrets, no copies of backend business rules.
