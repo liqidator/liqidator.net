@@ -9,6 +9,7 @@ import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.parser.OpenAPIV3Parser;
+import io.swagger.v3.parser.core.models.ParseOptions;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,11 +29,6 @@ import org.junit.jupiter.api.Test;
 class ContractConventionTest {
 
 	private static final Path CONTRACTS = Path.of("../../../contracts/external");
-
-	/**
-	 * Contracts written before ARCHITECTURE-014; an entry goes when its API is converted.
-	 */
-	private static final Set<String> NOT_CONVERTED = Set.of("users-v1.yaml");
 
 	private static final String PAGE = "/api/things/v1/pages/thing-list";
 
@@ -172,9 +168,7 @@ class ContractConventionTest {
 	void everyConvertedContractFollowsTheConventions() throws IOException {
 		try (var files = Files.newDirectoryStream(CONTRACTS, "*-v*.yaml")) {
 			for (var file : files) {
-				if (!NOT_CONVERTED.contains(file.getFileName().toString())) {
-					assertThat(violations(read(file))).as(file.toString()).isEmpty();
-				}
+				assertThat(violations(read(file))).as(file.toString()).isEmpty();
 			}
 		}
 	}
@@ -184,7 +178,8 @@ class ContractConventionTest {
 	}
 
 	private static OpenAPI read(Path file) {
-		var api = new OpenAPIV3Parser().read(file.toUri().toString());
+		// as written: resolving would replace the $refs the rules look for
+		var api = new OpenAPIV3Parser().readLocation(file.toUri().toString(), null, new ParseOptions()).getOpenAPI();
 		assertThat(api).as("%s is readable", file).isNotNull();
 		return api;
 	}

@@ -9,6 +9,10 @@ server:
         same-site: lax
 # HTTPS/TLS and ingress ALPN configuration must be provided by deployment.
 spring:
+  jackson:
+    deserialization:
+      # the contract's request bodies allow no other properties
+      fail-on-unknown-properties: true
   security:
     oauth2:
       client:

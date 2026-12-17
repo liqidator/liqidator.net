@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { navigateTo } from '../page-navigation';
+import { problemCode } from '../problem';
 import { FormMemory } from './form-memory';
-import { User, UsersApi } from './users.api';
+import { UserSummary, UsersApi } from './users.api';
 
 type Field = 'email' | 'firstName' | 'lastName';
 
@@ -71,7 +73,7 @@ export class UserCreateComponent implements OnInit {
   readonly notice = signal('');
   readonly error = signal('');
   readonly busy = signal(false);
-  readonly users = signal<User[] | null>(null);
+  readonly users = signal<UserSummary[] | null>(null);
   readonly listFailed = signal(false);
   readonly deleting = signal(false);
   readonly deleteFailed = signal(false);
@@ -90,7 +92,11 @@ export class UserCreateComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.api.list().subscribe({
+    this.load();
+  }
+
+  private load(): void {
+    this.api.userManagementPage().subscribe({
       next: (response) => this.users.set(response.users),
       error: (e: HttpErrorResponse) => {
         if (e.status !== 401) this.listFailed.set(true);
@@ -98,17 +104,17 @@ export class UserCreateComponent implements OnInit {
     });
   }
 
-  remove(user: User): void {
+  remove(user: UserSummary): void {
     this.deleting.set(true);
     this.deleteFailed.set(false);
-    const drop = () => {
+    const reload = () => {
       this.deleting.set(false);
-      this.users.update((list) => list?.filter((u) => u.userId !== user.userId) ?? null);
+      this.load();
     };
-    this.api.delete(user.userId).subscribe({
-      next: drop,
+    this.api.userManagementDeleteRequested({ userId: user.userId }).subscribe({
+      next: (response) => (response.refresh === 'PAGE' ? reload() : this.deleting.set(false)),
       error: (e: HttpErrorResponse) => {
-        if (e.status === 404) return drop(); // already gone
+        if (e.status === 404) return reload(); // already gone
         this.deleting.set(false);
         if (e.status !== 401) this.deleteFailed.set(true);
       },
@@ -124,17 +130,19 @@ export class UserCreateComponent implements OnInit {
     this.error.set('');
     this.busy.set(true);
     this.api
-      .create({
+      .userManagementUserSubmitted({
         registrationId: this.registrationId,
         email: this.email(),
         firstName: this.firstName(),
         lastName: this.lastName(),
       })
       .subscribe({
-        next: (created) => this.router.navigate(['/users', created.userId]),
+        next: (response) => {
+          if (!navigateTo(this.router, response.navigation)) this.busy.set(false);
+        },
         error: (e: HttpErrorResponse) => {
           this.busy.set(false);
-          if (e.status === 409) {
+          if (problemCode(e) === 'registrationDeleted') {
             this.registrationId = crypto.randomUUID();
             this.notice.set('That user was deleted. The form is ready to create it again.');
           } else if (e.status === 400) {

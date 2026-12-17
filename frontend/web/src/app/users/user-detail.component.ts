@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { navigateTo } from '../page-navigation';
 import { FormMemory } from './form-memory';
-import { User, UsersApi } from './users.api';
+import { UserDetailPageResponse, UsersApi } from './users.api';
 
 @Component({
   imports: [RouterLink],
@@ -33,7 +34,7 @@ export class UserDetailComponent implements OnInit {
   /** The route's `:id`, bound by withComponentInputBinding. */
   readonly id = input.required<string>();
 
-  readonly user = signal<User | null>(null);
+  readonly user = signal<UserDetailPageResponse | null>(null);
   readonly notFound = signal(false);
   readonly error = signal(false);
   readonly busy = signal(false);
@@ -43,7 +44,7 @@ export class UserDetailComponent implements OnInit {
   }
 
   load(): void {
-    this.api.get(this.id()).subscribe({
+    this.api.userDetailPage(this.id()).subscribe({
       next: (u) => this.user.set(u),
       error: (e: HttpErrorResponse) => {
         if (e.status === 404 || e.status === 400) this.notFound.set(true);
@@ -52,15 +53,15 @@ export class UserDetailComponent implements OnInit {
     });
   }
 
-  remove(u: User): void {
+  remove(u: UserDetailPageResponse): void {
     this.busy.set(true);
-    this.api.delete(u.userId).subscribe({
-      next: () => {
+    this.api.userDetailDeleteRequested({ userId: u.userId }).subscribe({
+      next: (response) => {
         this.memory.remember(
           { email: u.email, firstName: u.firstName ?? '', lastName: u.lastName ?? '' },
           'User deleted. The form holds the same values, so you can create it again.',
         );
-        this.router.navigate(['/']);
+        navigateTo(this.router, response.navigation);
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);

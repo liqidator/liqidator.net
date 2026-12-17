@@ -3,7 +3,6 @@ package net.liqidator.app.bff;
 import static com.atlassian.oai.validator.mockmvc.OpenApiValidationMatchers.openApi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -100,19 +99,41 @@ class UsersApiTest extends BffTestSupport {
 		return request.cookie(new Cookie("XSRF-TOKEN", CSRF)).header("X-XSRF-TOKEN", CSRF);
 	}
 
-	private static String body(UUID registration, String email) {
+	private static final String LIST = "/api/users/v1/pages/user-management";
+
+	private static final String DETAIL = "/api/users/v1/pages/user-detail";
+
+	private static final String SUBMITTED = LIST + "/actions/userSubmitted";
+
+	private static final String LIST_DELETE = LIST + "/actions/deleteRequested";
+
+	private static final String DETAIL_DELETE = DETAIL + "/actions/deleteRequested";
+
+	private static String body(Object registration, String email) {
 		return """
 				{"registrationId":"%s","email":"%s","firstName":"Ada","lastName":"Lovelace"}""".formatted(registration,
 				email);
 	}
 
+	private ResultActions act(String url, String json) throws Exception {
+		return mvc.perform(as(writing(post(url)), false).contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
 	private ResultActions create(UUID registration) throws Exception {
-		return mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
-			.content(body(registration, "ada@example.com")));
+		return act(SUBMITTED, body(registration, "ada@example.com"));
+	}
+
+	private ResultActions delete(String url, Object userId) throws Exception {
+		return act(url, "{\"userId\":\"" + userId + "\"}");
+	}
+
+	private ResultActions detail(Object userId) throws Exception {
+		return mvc.perform(as(get(DETAIL).queryParam("userId", userId.toString()), false));
 	}
 
 	private String userId(ResultActions created) throws Exception {
-		return com.jayway.jsonpath.JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.userId");
+		return com.jayway.jsonpath.JsonPath.read(created.andReturn().getResponse().getContentAsString(),
+				"$.navigation.params.userId");
 	}
 
 	// --- tests
@@ -120,7 +141,7 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void apiWithoutSessionIs401NotRedirect() throws Exception {
-		mvc.perform(get("/api/v1/users/{id}", UUID.randomUUID()).cookie(SESSION_COOKIE))
+		mvc.perform(get(DETAIL).queryParam("userId", UUID.randomUUID().toString()).cookie(SESSION_COOKIE))
 			.andExpect(status().isUnauthorized())
 			.andExpect(header().doesNotExist("Location"))
 			.andExpect(openApi().isValid(SPEC));
@@ -128,42 +149,29 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void postWithoutSessionIs401EvenWithoutCsrf() throws Exception {
-		mvc.perform(post("/api/v1/users").cookie(SESSION_COOKIE)
+		// outside the contract: a first call has no XSRF cookie to copy
+		mvc.perform(post(SUBMITTED).cookie(SESSION_COOKIE)
 			.contentType(MediaType.APPLICATION_JSON)
-			.content(body(UUID.randomUUID(), "ada@example.com"))).andExpect(status().isUnauthorized()); // the
-																										// request
-																										// itself
-																										// is
-																										// outside
-																										// the
-																										// contract:
-																										// a
-																										// first
-																										// call
-																										// has
-																										// no
-																										// XSRF
-																										// cookie
-																										// to
-																										// copy
+			.content(body(UUID.randomUUID(), "ada@example.com"))).andExpect(status().isUnauthorized());
 	}
 
 	@Test
 	void postWithoutCsrfIs403() throws Exception {
-		mvc.perform(as(post("/api/v1/users"), false).contentType(MediaType.APPLICATION_JSON)
+		mvc.perform(as(post(SUBMITTED), false).contentType(MediaType.APPLICATION_JSON)
 			.content(body(UUID.randomUUID(), "ada@example.com"))).andExpect(status().isForbidden());
 		assertThat(CORE.authorizations).isEmpty();
 	}
 
 	@Test
-	void createForwardsBearerTokenAndReturns201WithLocation() throws Exception {
-		var created = create(UUID.randomUUID()).andExpect(status().isCreated())
-			.andExpect(header().string("Location", org.hamcrest.Matchers.startsWith("/api/v1/users/")))
+	void submittedUserForwardsBearerTokenAndNavigatesToItsDetail() throws Exception {
+		var created = create(UUID.randomUUID()).andExpect(status().isOk())
+			.andExpect(jsonPath("$.status").value("COMPLETED"))
+			.andExpect(jsonPath("$.refresh").value("NONE"))
+			.andExpect(jsonPath("$.navigation.page").value("user-detail"))
 			.andExpect(openApi().isValid(SPEC));
 		assertThat(CORE.authorizations).containsExactly("Bearer access-token");
 
-		mvc.perform(as(get("/api/v1/users/{id}", userId(created)), false))
-			.andExpect(status().isOk())
+		detail(userId(created)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.email").value("ada@example.com"))
 			.andExpect(jsonPath("$.firstName").value("Ada"))
 			.andExpect(openApi().isValid(SPEC));
@@ -171,12 +179,10 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void userWithoutNamesOmitsThemInTheResponse() throws Exception {
-		var created = mvc
-			.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"bare@example.com\"}"))
-			.andExpect(status().isCreated());
-		mvc.perform(as(get("/api/v1/users/{id}", userId(created)), false))
-			.andExpect(status().isOk())
+		var created = act(SUBMITTED,
+				"{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"bare@example.com\"}")
+			.andExpect(status().isOk());
+		detail(userId(created)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.firstName").doesNotExist())
 			.andExpect(jsonPath("$.lastName").doesNotExist())
 			.andExpect(openApi().isValid(SPEC));
@@ -185,8 +191,8 @@ class UsersApiTest extends BffTestSupport {
 	@Test
 	void doubleSubmitWithSameRegistrationIdReturnsSameUserId() throws Exception {
 		var registration = UUID.randomUUID();
-		assertThat(userId(create(registration).andExpect(status().isCreated())))
-			.isEqualTo(userId(create(registration).andExpect(status().isCreated())));
+		assertThat(userId(create(registration).andExpect(status().isOk())))
+			.isEqualTo(userId(create(registration).andExpect(status().isOk())));
 	}
 
 	@Test
@@ -194,74 +200,104 @@ class UsersApiTest extends BffTestSupport {
 		var id = userId(create(UUID.randomUUID()));
 		var listed = "$.users[?(@.userId == '" + id + "')]";
 
-		mvc.perform(as(get("/api/v1/users"), false))
+		mvc.perform(as(get(LIST), false))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath(listed).isNotEmpty())
 			.andExpect(openApi().isValid(SPEC));
 
-		mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false)).andExpect(status().isNoContent());
-		mvc.perform(as(get("/api/v1/users"), false)).andExpect(status().isOk()).andExpect(jsonPath(listed).isEmpty());
+		delete(LIST_DELETE, id).andExpect(status().isOk())
+			.andExpect(jsonPath("$.refresh").value("PAGE"))
+			.andExpect(jsonPath("$.navigation").doesNotExist())
+			.andExpect(openApi().isValid(SPEC));
+		mvc.perform(as(get(LIST), false)).andExpect(status().isOk()).andExpect(jsonPath(listed).isEmpty());
 	}
 
 	@Test
 	void listWithoutSessionIs401() throws Exception {
-		mvc.perform(get("/api/v1/users").cookie(SESSION_COOKIE))
+		mvc.perform(get(LIST).cookie(SESSION_COOKIE))
 			.andExpect(status().isUnauthorized())
 			.andExpect(openApi().isValid(SPEC));
 		assertThat(CORE.authorizations).isEmpty();
 	}
 
 	@Test
-	void getMapsNotFoundTo404() throws Exception {
-		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
-			.andExpect(status().isNotFound())
+	void pageGetsChangeNothing() throws Exception {
+		var id = userId(create(UUID.randomUUID()));
+		CORE.reset();
+		mvc.perform(as(get(LIST), false)).andExpect(status().isOk());
+		detail(id).andExpect(status().isOk());
+		assertThat(CORE.authorizations).hasSize(2);
+		assertThat(CORE.writes).isEmpty();
+	}
+
+	@Test
+	void unknownUserIs404Problem() throws Exception {
+		detail(UUID.randomUUID()).andExpect(status().isNotFound())
 			.andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("application/problem+json")))
 			.andExpect(openApi().isValid(SPEC));
 	}
 
 	@Test
-	void malformedUserIdIs400() throws Exception {
-		mvc.perform(as(get("/api/v1/users/{id}", "not-a-uuid"), false)).andExpect(status().isBadRequest());
+	void missingOrMalformedUserIdIs400() throws Exception {
+		detail("not-a-uuid").andExpect(status().isBadRequest());
+		mvc.perform(as(get(DETAIL), false))
+			.andExpect(status().isBadRequest())
+			.andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("application/problem+json")));
+		delete(LIST_DELETE, "not-a-uuid").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors[0].field").value("userId"))
+			.andExpect(jsonPath("$.errors[0].code").value("uuid"));
 		assertThat(CORE.authorizations).isEmpty();
 	}
 
 	@Test
-	void invalidEmailIs400() throws Exception {
-		mvc.perform(as(writing(post("/api/v1/users")), false).contentType(MediaType.APPLICATION_JSON)
-			.content(body(UUID.randomUUID(), "not-an-address")))
-			.andExpect(status().isBadRequest())
+	void invalidEmailNamesTheField() throws Exception {
+		act(SUBMITTED, body(UUID.randomUUID(), "not-an-address")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.length()").value(1))
+			.andExpect(jsonPath("$.errors[0].field").value("email"))
+			.andExpect(jsonPath("$.errors[0].code").value("emailAddress"))
 			.andExpect(openApi().isValid(SPEC));
+		assertThat(CORE.authorizations).isEmpty();
 	}
 
 	@Test
-	void deleteTwiceIs204() throws Exception {
+	void unreadableBodyIs400() throws Exception {
+		act(SUBMITTED, "{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"a@b\",\"admin\":true}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors").doesNotExist());
+		act(SUBMITTED, "{").andExpect(status().isBadRequest());
+		assertThat(CORE.authorizations).isEmpty();
+	}
+
+	@Test
+	void deleteTwiceSucceeds() throws Exception {
 		var id = userId(create(UUID.randomUUID()));
 		for (int i = 0; i < 2; i++) {
-			mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false))
-				.andExpect(status().isNoContent())
+			delete(DETAIL_DELETE, id).andExpect(status().isOk())
+				.andExpect(jsonPath("$.navigation.page").value("user-management"))
 				.andExpect(openApi().isValid(SPEC));
 		}
-		mvc.perform(as(get("/api/v1/users/{id}", id), false)).andExpect(status().isNotFound());
+		detail(id).andExpect(status().isNotFound());
 	}
 
 	@Test
 	void deleteUnknownUserIs404() throws Exception {
-		mvc.perform(as(writing(delete("/api/v1/users/{id}", UUID.randomUUID())), false))
-			.andExpect(status().isNotFound());
+		delete(LIST_DELETE, UUID.randomUUID()).andExpect(status().isNotFound()).andExpect(openApi().isValid(SPEC));
+		delete(DETAIL_DELETE, UUID.randomUUID()).andExpect(status().isNotFound());
 	}
 
 	@Test
-	void deletedRegistrationRetryIs409() throws Exception {
+	void deletedRegistrationRetryIs409WithItsCode() throws Exception {
 		var registration = UUID.randomUUID();
-		var id = userId(create(registration));
-		mvc.perform(as(writing(delete("/api/v1/users/{id}", id)), false)).andExpect(status().isNoContent());
-		create(registration).andExpect(status().isConflict()).andExpect(openApi().isValid(SPEC));
+		delete(LIST_DELETE, userId(create(registration))).andExpect(status().isOk());
+		create(registration).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("registrationDeleted"))
+			.andExpect(openApi().isValid(SPEC));
 	}
 
 	@Test
 	void coreUnauthenticatedWithLiveSessionIs502() throws Exception {
 		CORE.failure = Status.UNAUTHENTICATED;
-		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
+		mvc.perform(as(get(DETAIL).queryParam("userId", UUID.randomUUID().toString()), false))
 			.andExpect(status().isBadGateway())
 			.andExpect(openApi().isValid(SPEC));
 	}
@@ -269,14 +305,15 @@ class UsersApiTest extends BffTestSupport {
 	@Test
 	void deadlineExceededIs504() throws Exception {
 		CORE.delayMillis = 1500; // the deadline is 500 ms in the tests
-		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), false))
+		mvc.perform(as(get(DETAIL).queryParam("userId", UUID.randomUUID().toString()), false))
 			.andExpect(status().isGatewayTimeout())
 			.andExpect(openApi().isValid(SPEC));
 	}
 
 	@Test
 	void expiredAccessTokenIsRefreshedBeforeTheCall() throws Exception {
-		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true)).andExpect(status().isNotFound());
+		mvc.perform(as(get(DETAIL).queryParam("userId", UUID.randomUUID().toString()), true))
+			.andExpect(status().isNotFound());
 		assertThat(OIDC.tokenRequests).singleElement().asString().contains("grant_type=refresh_token");
 		assertThat(CORE.authorizations).containsExactly("Bearer refreshed-access-token");
 	}
@@ -284,7 +321,7 @@ class UsersApiTest extends BffTestSupport {
 	@Test
 	void failedRefreshIs401() throws Exception {
 		OIDC.rejectRefresh = true;
-		mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true))
+		mvc.perform(as(get(DETAIL).queryParam("userId", UUID.randomUUID().toString()), true))
 			.andExpect(status().isUnauthorized())
 			.andExpect(openApi().isValid(SPEC));
 		assertThat(CORE.authorizations).isEmpty();
@@ -293,7 +330,9 @@ class UsersApiTest extends BffTestSupport {
 	@Test
 	void noTokenInAnyResponseBodyOrHeader() throws Exception {
 		var responses = List.of(create(UUID.randomUUID()).andReturn().getResponse(),
-				mvc.perform(as(get("/api/v1/users/{id}", UUID.randomUUID()), true)).andReturn().getResponse());
+				mvc.perform(as(get(DETAIL).queryParam("userId", UUID.randomUUID().toString()), true))
+					.andReturn()
+					.getResponse());
 		for (var response : responses) {
 			var everything = response.getContentAsString()
 					+ response.getHeaderNames().stream().map(response::getHeaders).toList();

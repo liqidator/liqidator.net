@@ -1,0 +1,4 @@
+GET /api/v1/users api path removed without deprecation
+POST /api/v1/users api path removed without deprecation
+DELETE /api/v1/users/{userId} api path removed without deprecation
+GET /api/v1/users/{userId} api path removed without deprecation

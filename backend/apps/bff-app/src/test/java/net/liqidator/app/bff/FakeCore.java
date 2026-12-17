@@ -47,6 +47,9 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 	/** The authorization metadata of each call, in order. */
 	final List<String> authorizations = new CopyOnWriteArrayList<>();
 
+	/** The calls that change something, in order. */
+	final List<String> writes = new CopyOnWriteArrayList<>();
+
 	/**
 	 * When set, every call fails with this status (a core that rejects the BFF's token,
 	 * for example).
@@ -80,12 +83,14 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 
 	void reset() {
 		authorizations.clear();
+		writes.clear();
 		failure = null;
 		delayMillis = 0;
 	}
 
 	@Override
 	public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
+		writes.add("createUser");
 		run(out, () -> {
 			var registrationId = uuid(request.getRegistrationId());
 			if (!request.getEmail().contains("@")) {
@@ -142,6 +147,7 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 
 	@Override
 	public void deleteUser(DeleteUserRequest request, StreamObserver<DeleteUserResponse> out) {
+		writes.add("deleteUser");
 		run(out, () -> {
 			var id = uuid(request.getUserId());
 			if (users.computeIfPresent(id,

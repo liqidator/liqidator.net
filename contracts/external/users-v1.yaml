@@ -3,7 +3,7 @@ info:
   title: 'Liqidator public API: users'
   version: 1.0.0
   description: |
-    Public HTTP contract of the shared BFF for the user management slice. The browser holds only a session cookie
+    Public HTTP contract of the shared BFF for the user management slice, as pages and actions (ARCHITECTURE-014). The browser holds only a session cookie
     (ARCHITECTURE-012); every `/api` call needs a session, and every call that changes state needs the CSRF header.
     Errors are RFC 9457 problem details. Deleting a user is a soft delete (BUSINESS/USERS-004).
 servers:
@@ -14,34 +14,32 @@ tags:
   - name: session
     description: Login and logout of the browser session.
 paths:
-  /api/v1/users:
+  /api/users/v1/pages/user-management:
     get:
       tags: [users]
-      operationId: listUsers
-      summary: List users
-      description: All users that are not deleted, ordered by email. Not paged.
+      operationId: userManagementPage
+      summary: The create form and the user list
       security:
         - session: []
       responses:
         '200':
-          description: The users.
+          description: The page.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserList'
+                $ref: '#/components/schemas/UserManagementPageResponse'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '502':
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+  /api/users/v1/pages/user-management/actions/userSubmitted:
     post:
       tags: [users]
-      operationId: createUser
-      summary: Create a user
-      description: |
-        Idempotent per `registrationId`: repeating a request returns the first user and changes nothing. If that user
-        has since been deleted the answer is `409`; start a new form with a new `registrationId`.
+      operationId: userManagementUserSubmitted
+      summary: The create form was submitted
+      description: Safe to repeat per `registrationId`, which returns the first user. If that user has since been deleted the answer is `409` with code `registrationDeleted`.
       security:
         - session: []
       parameters:
@@ -51,20 +49,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateUserRequest'
+              $ref: '#/components/schemas/UserManagementUserSubmittedRequest'
       responses:
-        '201':
-          description: The user was created, or already existed for this `registrationId`.
-          headers:
-            Location:
-              description: URL of the new user.
-              schema:
-                type: string
-                examples: ['/api/v1/users/6f1c2b1e-8a42-4d2e-9d5e-0c7f3a1b2c3d']
+        '200':
+          description: The action was handled.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateUserResponse'
+                $ref: '#/components/schemas/UserManagementUserSubmittedResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -77,22 +69,57 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
-  /api/v1/users/{userId}:
-    parameters:
-      - $ref: '#/components/parameters/UserId'
-    get:
+  /api/users/v1/pages/user-management/actions/deleteRequested:
+    post:
       tags: [users]
-      operationId: getUser
-      summary: Show a user
+      operationId: userManagementDeleteRequested
+      summary: Delete was requested for a listed user
+      description: Soft delete. Safe to repeat.
       security:
         - session: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserManagementDeleteRequestedRequest'
       responses:
         '200':
-          description: The user.
+          description: The action was handled.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/UserManagementDeleteRequestedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/users/v1/pages/user-detail:
+    get:
+      tags: [users]
+      operationId: userDetailPage
+      summary: One user
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetailPageResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -103,18 +130,29 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
-    delete:
+  /api/users/v1/pages/user-detail/actions/deleteRequested:
+    post:
       tags: [users]
-      operationId: deleteUser
-      summary: Delete a user
-      description: Soft delete. Idempotent, so deleting a deleted user is also `204`.
+      operationId: userDetailDeleteRequested
+      summary: Delete was requested on the detail page
+      description: Soft delete. Safe to repeat.
       security:
         - session: []
       parameters:
         - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserDetailDeleteRequestedRequest'
       responses:
-        '204':
-          description: The user is deleted.
+        '200':
+          description: The action was handled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetailDeleteRequestedResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -184,12 +222,11 @@ components:
   parameters:
     UserId:
       name: userId
-      in: path
+      in: query
       required: true
       description: Id of the user.
       schema:
-        type: string
-        format: uuid
+        $ref: '#/components/schemas/ImmutableIdentifier'
     CsrfToken:
       name: X-XSRF-TOKEN
       in: header
@@ -198,15 +235,54 @@ components:
       schema:
         type: string
   schemas:
-    CreateUserRequest:
+    ImmutableIdentifier:
+      type: string
+      description: Immutable opaque identifier
+    UserSummary:
+      type: object
+      required: [userId, email]
+      properties:
+        userId:
+          $ref: '#/components/schemas/ImmutableIdentifier'
+        email:
+          type: string
+        firstName:
+          type: string
+          description: Absent when not set.
+        lastName:
+          type: string
+          description: Absent when not set.
+    UserManagementPageResponse:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          description: All users that are not deleted, ordered by email. Not paged.
+          items:
+            $ref: '#/components/schemas/UserSummary'
+    UserDetailPageResponse:
+      type: object
+      required: [userId, email]
+      properties:
+        userId:
+          $ref: '#/components/schemas/ImmutableIdentifier'
+        email:
+          type: string
+        firstName:
+          type: string
+          description: Absent when not set.
+        lastName:
+          type: string
+          description: Absent when not set.
+    UserManagementUserSubmittedRequest:
       type: object
       required: [registrationId, email]
       additionalProperties: false
       properties:
         registrationId:
-          type: string
-          format: uuid
-          description: Generated by the client once per form; makes a retry safe.
+          $ref: '#/components/schemas/ImmutableIdentifier'
+          description: A UUID the client generates once per form; makes a retry safe.
         email:
           type: string
           maxLength: 254
@@ -218,36 +294,76 @@ components:
         lastName:
           type: string
           maxLength: 100
-    CreateUserResponse:
+    UserManagementUserSubmittedResponse:
+      type: object
+      required: [status, refresh, navigation]
+      properties:
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+        refresh:
+          $ref: '#/components/schemas/Refresh'
+        navigation:
+          $ref: '#/components/schemas/Navigation'
+    UserManagementDeleteRequestedRequest:
       type: object
       required: [userId]
+      additionalProperties: false
       properties:
         userId:
-          type: string
-          format: uuid
-    User:
+          $ref: '#/components/schemas/ImmutableIdentifier'
+    UserManagementDeleteRequestedResponse:
       type: object
-      required: [userId, email]
+      required: [status, refresh]
+      properties:
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+        refresh:
+          $ref: '#/components/schemas/Refresh'
+    UserDetailDeleteRequestedRequest:
+      type: object
+      required: [userId]
+      additionalProperties: false
       properties:
         userId:
-          type: string
-          format: uuid
-        email:
-          type: string
-        firstName:
-          type: string
-          description: Absent when not set.
-        lastName:
-          type: string
-          description: Absent when not set.
-    UserList:
+          $ref: '#/components/schemas/ImmutableIdentifier'
+    UserDetailDeleteRequestedResponse:
       type: object
-      required: [users]
+      required: [status, refresh, navigation]
       properties:
-        users:
-          type: array
-          items:
-            $ref: '#/components/schemas/User'
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+        refresh:
+          $ref: '#/components/schemas/Refresh'
+        navigation:
+          $ref: '#/components/schemas/Navigation'
+    ActionStatus:
+      type: string
+      enum: [COMPLETED, ACCEPTED]
+    Refresh:
+      type: string
+      description: What the client reloads.
+      enum: [NONE, PAGE, FRAGMENT]
+    Navigation:
+      type: object
+      required: [page]
+      properties:
+        page:
+          type: string
+          description: A logical page name, not a route.
+        params:
+          type: object
+          additionalProperties:
+            type: string
+    FieldError:
+      type: object
+      required: [code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
     Problem:
       type: object
       description: RFC 9457 problem details. `detail` never repeats personal data.
@@ -262,9 +378,17 @@ components:
           type: integer
         detail:
           type: string
+        code:
+          type: string
+          description: Set on a business error, for example `registrationDeleted`.
+        errors:
+          type: array
+          description: Set on a validation error.
+          items:
+            $ref: '#/components/schemas/FieldError'
   responses:
     BadRequest:
-      description: The request is malformed, for example a bad email or a `userId` that is not a UUID.
+      description: The request is malformed, for example a bad email or an id that cannot be read.
       content:
         application/problem+json:
           schema:
