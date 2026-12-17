@@ -23,3 +23,10 @@ Spring Java Format (TECHNOLOGY-020). `format` rewrites sources and never runs as
 
     ./backend/gradlew -p backend format
     ./backend/gradlew -p backend checkFormat
+
+## Scanning for secrets
+Gitleaks (TECHNOLOGY-022) scans the full history of every branch in CI with `.gitleaks.toml`; a stale branch with a finding fails every run until it is fixed or deleted. Before pushing, run the same scan from the repository root (in a git worktree, `.git` is only a file, so run it from the main checkout or use `dir` for the working tree):
+
+    docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --config /repo/.gitleaks.toml --redact
+
+A finding of a real secret means the secret is leaked: rotate it at its source first, then remove it.

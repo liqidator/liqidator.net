@@ -1,0 +1,5 @@
+# TECHNOLOGY-022: Gitleaks' default rules, used by CI (.github/workflows/build.yml) and local scans.
+# Allow only clearly fake values, by path and value, each with the reason next to it; reviewed like code.
+# A real secret is never allowed here: rotate it first.
+[extend]
+useDefault = true
