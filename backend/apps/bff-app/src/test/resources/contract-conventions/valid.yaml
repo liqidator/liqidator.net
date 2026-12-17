@@ -1,0 +1,78 @@
+openapi: 3.1.0
+info: {title: fixture, version: 1.0.0}
+paths:
+  /api/things/v1/pages/thing-list:
+    get:
+      operationId: thingListPage
+      parameters:
+        - name: ownerId
+          in: query
+          schema: {$ref: '#/components/schemas/ImmutableIdentifier'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThingListPageResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/things/v1/pages/thing-list/fragments/recent-things:
+    get:
+      operationId: thingListRecentThingsFragment
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThingListRecentThingsFragmentResponse'}
+  /api/things/v1/pages/thing-list/actions/thingAdded:
+    post:
+      operationId: thingListThingAdded
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ThingListThingAddedRequest'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThingListThingAddedResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /logout:
+    post:
+      operationId: logout
+      responses:
+        '403':
+          description: framework paths are not checked
+components:
+  responses:
+    BadRequest:
+      description: bad
+      content:
+        application/problem+json:
+          schema: {type: object}
+  schemas:
+    ImmutableIdentifier:
+      type: string
+      description: Immutable opaque identifier
+    ThingListPageResponse:
+      type: object
+      properties:
+        things:
+          type: array
+          items:
+            type: object
+            properties:
+              thingId: {$ref: '#/components/schemas/ImmutableIdentifier'}
+    ThingListRecentThingsFragmentResponse:
+      type: object
+    ThingListThingAddedRequest:
+      type: object
+      properties:
+        thingId: {$ref: '#/components/schemas/ImmutableIdentifier'}
+    ThingListThingAddedResponse:
+      type: object
+      required: [status, refresh]
+      properties:
+        status: {type: string}
+        refresh: {type: string}

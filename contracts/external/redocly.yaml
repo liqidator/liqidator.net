@@ -3,3 +3,35 @@ extends:
   - recommended-strict
 rules:
   info-license: off # internal project, no published licence
+  # ARCHITECTURE-014: the shape of the BFF page API. Names derived from paths are checked by ContractConventionTest.
+  rule/page-api-paths:
+    subject:
+      type: Paths
+    assertions:
+      pattern: '/^\/(api\/[a-z0-9]+(-[a-z0-9]+)*\/v\d+\/pages\/[a-z0-9]+(-[a-z0-9]+)*(\/fragments\/[a-z0-9]+(-[a-z0-9]+)*|\/actions\/[a-z][a-zA-Z0-9]*)?|oauth2\/authorization\/keycloak|logout)$/'
+    message: Paths are /api/{category}/v1/pages/{page-name}[/fragments/{fragment-name} or /actions/{actionName}]
+    severity: error
+  rule/page-api-methods:
+    subject:
+      type: PathItem
+    assertions:
+      disallowed: [put, patch, delete]
+    message: The BFF page API uses only GET and POST
+    severity: error
+  rule/page-get-without-body:
+    subject:
+      type: Operation
+      filterInParentKeys: [get]
+    assertions:
+      disallowed: [requestBody]
+    message: A GET has no request body
+    severity: error
+  rule/operation-id-camel-case:
+    subject:
+      type: Operation
+      property: operationId
+    assertions:
+      defined: true
+      casing: camelCase
+    message: Every operation has a camelCase operationId
+    severity: error

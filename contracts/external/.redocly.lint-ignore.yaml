@@ -1,7 +1,13 @@
 # This file instructs Redocly's linter to ignore the rules contained for specific parts of your API.
 # See https://redocly.com/docs/cli/ for more information.
-# Reviewed exception: login and logout are browser redirects (302) by design, they have no 2xx response.
 users-v1.yaml:
+  # Old resource paths, removed by the users page API change (ARCHITECTURE-014).
+  rule/page-api-paths:
+    - '#/paths/~1api~1v1~1users'
+    - '#/paths/~1api~1v1~1users~1{userId}'
+  rule/page-api-methods:
+    - '#/paths/~1api~1v1~1users~1{userId}/delete'
+  # Reviewed exception: login and logout are browser redirects (302) by design, they have no 2xx response.
   operation-2xx-response:
     - '#/paths/~1oauth2~1authorization~1keycloak/get/responses'
     - '#/paths/~1logout/post/responses'

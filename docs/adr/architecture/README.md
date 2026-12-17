@@ -13,3 +13,4 @@
 - [Architecture verification in CI](011-enforced-boundaries.md) — Accepted
 - [Client authentication and identity propagation](012-client-authentication.md) — Accepted
 - [Layered internal structure of a bounded context](013-bc-internal-structure.md) — Accepted
+- [BFF page API](014-bff-page-api.md) — Accepted
