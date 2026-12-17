@@ -1,6 +1,5 @@
 # Core deployment contract (TECHNOLOGY-021). ${LIQIDATOR_*} values are required, have no default and differ per
-# environment; a missing one stops the startup (the database keys only when the first connection fails). Every
-# change needs a restart. Plaintext gRPC exists only in the `local` profile (application-local.yml).
+# environment; a missing one stops the startup. Every change needs a restart. Plaintext gRPC exists only in the `local` profile (application-local.yml).
 spring:
   grpc:
     server:
@@ -28,20 +27,14 @@ spring:
           # infra/keycloak/realm-liqidator.json); a mismatch rejects every call. Same in every environment unless
           # the provider is set up differently. Env SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES.
           audiences: liqidator-core
-# Users BC database connection (TECHNOLOGY-014): its own role, pool and Flyway run. The whole prefix binds onto a
-# HikariDataSource (UsersPersistenceConfiguration), so any other Hikari setting may be added under it with Hikari's
-# default otherwise, e.g. maximum-pool-size (default 10, env LIQIDATOR_USERS_DATASOURCE_MAXIMUMPOOLSIZE).
-# All three are required and differ per environment: there is no default, and a missing one stops the startup.
-# Schema `users` and its role come from db/provision.sql, run once per existing database by an administrator, who
-# then sets the role's password; do this before the first start.
+# Users BC database connection (TECHNOLOGY-014): its own role, pool and Flyway run. The three keys are documented and
+# validated in UsersDataSourceProperties (and the generated metadata); the password is a secret. Any other Hikari
+# setting may be added under the prefix, with Hikari's default otherwise, e.g. maximum-pool-size (default 10, env
+# LIQIDATOR_USERS_DATASOURCE_MAXIMUMPOOLSIZE). Schema `users` and its role come from db/provision.sql, run once per
+# existing database by an administrator, who then sets the role's password; do this before the first start.
 liqidator:
   users:
     datasource:
-      # PostgreSQL JDBC URL of the database that holds schema `users`, e.g. jdbc:postgresql://db:5432/liqidator.
-      # Changing it points the BC at another database; Flyway migrates it at startup.
       jdbc-url: ${LIQIDATOR_USERS_DB_URL}
-      # The Users BC's own database role (`users` as provisioned); it owns schema `users` and has no grants on others.
       username: ${LIQIDATOR_USERS_DB_USERNAME}
-      # Password of that role. Secret: supply it from a secret store, never commit it. Rotate it together with the
-      # role's password in the database, then restart the core.
       password: ${LIQIDATOR_USERS_DB_PASSWORD}
