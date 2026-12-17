@@ -5,4 +5,6 @@ dependencies {
  implementation(libs.spring.boot.validation)
  implementation(libs.spring.boot.oauth2.client)
  implementation(libs.spring.boot.grpc.client)
+ annotationProcessor(platform(project(":platform")))
+ annotationProcessor(libs.spring.boot.configuration.processor)
 }
