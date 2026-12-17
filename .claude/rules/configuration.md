@@ -11,5 +11,5 @@ Decision: TECHNOLOGY-021 (`docs/adr/technology/021-constants-and-configuration.m
 - One `application.yml` per app. No new profiles or `application-<env>.yml`; `local` is the single developer-only exception and never runs in a deployed environment.
 - Every property is documented in the same change (record Javadoc, or a comment next to Spring keys in YAML; `.env.example` for local variables). No hand-written catalog.
 - The record's `@param` text becomes the metadata description: plain sentences, no `{@code}`. A module with its first record adds `annotationProcessor(platform(project(":platform")))` and `annotationProcessor(libs.spring.boot.configuration.processor)` and turns off incremental `compileJava` (as in `bff/gateway`; an incremental compile drops the descriptions), then relocks.
-- Secrets never in Git, images, logs or the frontend. Local secrets live in `.env`.
+- Secrets never in Git, images, logs or the frontend. Local secrets live in `.env`. A fake value a scanner flags goes into `.gitleaks.toml`; a real one is rotated first (TECHNOLOGY-022).
 - Frontend: no `environment.*.ts` per environment, no secrets, no copies of backend business rules.
