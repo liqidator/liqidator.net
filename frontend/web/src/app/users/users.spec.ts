@@ -9,6 +9,19 @@ import { UserCreateComponent } from './user-create.component';
 import { UserDetailComponent } from './user-detail.component';
 import { UsersApi } from './users.api';
 
+const LIST = '/api/users/v1/pages/user-management';
+const SUBMITTED = `${LIST}/actions/userSubmitted`;
+const LIST_DELETE = `${LIST}/actions/deleteRequested`;
+const DETAIL = '/api/users/v1/pages/user-detail';
+
+function detailUrl(id: string) {
+  return `${DETAIL}?userId=${id}`;
+}
+
+function done(refresh: string, navigation?: object) {
+  return { status: 'COMPLETED', refresh, navigation };
+}
+
 function setup() {
   const navigate = vi.fn();
   TestBed.configureTestingModule({
@@ -42,10 +55,10 @@ describe('create form', () => {
     fill(c);
 
     c.submit();
-    const first = http.expectOne('/api/v1/users');
+    const first = http.expectOne(SUBMITTED);
     first.flush({}, { status: 502, statusText: 'Bad Gateway' });
     c.submit();
-    const second = http.expectOne('/api/v1/users');
+    const second = http.expectOne(SUBMITTED);
 
     expect(second.request.body.registrationId).toBe(first.request.body.registrationId);
     expect(second.request.body.email).toBe('ada@example.com');
@@ -60,27 +73,39 @@ describe('create form', () => {
     expect(c.registrationId).not.toBe(before);
   });
 
-  it('conflictStartsAFreshForm', () => {
+  it('aDeletedRegistrationStartsAFreshForm', () => {
     const { http } = setup();
     const c = TestBed.createComponent(UserCreateComponent).componentInstance;
     fill(c);
     const before = c.registrationId;
 
     c.submit();
-    http.expectOne('/api/v1/users').flush({}, { status: 409, statusText: 'Conflict' });
+    http.expectOne(SUBMITTED).flush({ code: 'registrationDeleted' }, { status: 409, statusText: 'Conflict' });
 
     expect(c.registrationId).not.toBe(before);
     expect(c.notice()).toContain('deleted');
     expect(c.email()).toBe('ada@example.com');
   });
 
-  it('createdUserOpensItsDetail', () => {
+  it('submittingFollowsTheNavigationOfTheResponse', () => {
     const { http, routerNavigate } = setup();
     const c = TestBed.createComponent(UserCreateComponent).componentInstance;
     fill(c);
     c.submit();
-    http.expectOne('/api/v1/users').flush({ userId: 'u-1' }, { status: 201, statusText: 'Created' });
+    http.expectOne(SUBMITTED).flush(done('NONE', { page: 'user-detail', params: { userId: 'u-1' } }));
     expect(routerNavigate).toHaveBeenCalledWith(['/users', 'u-1']);
+  });
+
+  it('anUnknownPageKeepsTheFormUsable', () => {
+    const { http, routerNavigate } = setup();
+    const c = TestBed.createComponent(UserCreateComponent).componentInstance;
+    fill(c);
+    for (const page of ['somewhere-else', 'toString']) {
+      c.submit();
+      http.expectOne(SUBMITTED).flush(done('NONE', { page }));
+      expect(c.busy()).toBe(false);
+    }
+    expect(routerNavigate).not.toHaveBeenCalled();
   });
 });
 
@@ -94,21 +119,23 @@ describe('user list', () => {
   it('showsTheUsersBelowTheForm', () => {
     const { http } = setup();
     const fixture = form();
-    http.expectOne({ method: 'GET', url: '/api/v1/users' }).flush({
+    http.expectOne({ method: 'GET', url: LIST }).flush({
       users: [{ userId: 'u-1', email: 'ada@example.com', firstName: 'Ada' }],
     });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('ada@example.com');
   });
 
-  it('deleteButtonRemovesTheRowOnlyWhenTheServerAgrees', () => {
+  it('deleteReloadsThePageOnlyWhenTheServerAgrees', () => {
     const { http } = setup();
     const fixture = form();
-    http.expectOne('/api/v1/users').flush({ users: [{ userId: 'u-1', email: 'ada@example.com' }] });
+    http.expectOne(LIST).flush({ users: [{ userId: 'u-1', email: 'ada@example.com' }] });
     fixture.detectChanges();
     const click = () => {
       fixture.nativeElement.querySelector('tbody button').click();
-      return http.expectOne({ method: 'DELETE', url: '/api/v1/users/u-1' });
+      const request = http.expectOne({ method: 'POST', url: LIST_DELETE });
+      expect(request.request.body).toEqual({ userId: 'u-1' });
+      return request;
     };
 
     click().flush({}, { status: 502, statusText: 'Bad Gateway' });
@@ -116,7 +143,22 @@ describe('user list', () => {
     expect(fixture.nativeElement.textContent).toContain('Could not delete the user');
     expect(fixture.nativeElement.textContent).toContain('ada@example.com');
 
-    click().flush(null, { status: 204, statusText: 'No Content' });
+    click().flush(done('PAGE'));
+    http.expectOne(LIST).flush({ users: [] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No users yet');
+    expect(fixture.nativeElement.textContent).not.toContain('Could not delete');
+  });
+
+  it('aUserDeletedElsewhereDisappearsOnReload', () => {
+    const { http } = setup();
+    const fixture = form();
+    http.expectOne(LIST).flush({ users: [{ userId: 'u-1', email: 'ada@example.com' }] });
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('tbody button').click();
+    http.expectOne(LIST_DELETE).flush({}, { status: 404, statusText: 'Not Found' });
+    http.expectOne(LIST).flush({ users: [] });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No users yet');
     expect(fixture.nativeElement.textContent).not.toContain('Could not delete');
@@ -125,12 +167,12 @@ describe('user list', () => {
   it('saysWhenThereAreNoUsersOrTheyCannotBeLoaded', () => {
     const { http } = setup();
     const empty = form();
-    http.expectOne('/api/v1/users').flush({ users: [] });
+    http.expectOne(LIST).flush({ users: [] });
     empty.detectChanges();
     expect(empty.nativeElement.textContent).toContain('No users yet');
 
     const failed = form();
-    http.expectOne('/api/v1/users').flush({}, { status: 502, statusText: 'Bad Gateway' });
+    http.expectOne(LIST).flush({}, { status: 502, statusText: 'Bad Gateway' });
     failed.detectChanges();
     expect(failed.nativeElement.textContent).toContain('Could not load the users');
   });
@@ -148,7 +190,7 @@ describe('detail', () => {
     const { http } = setup();
     for (const status of [404, 400]) {
       const fixture = detail('nope');
-      http.expectOne('/api/v1/users/nope').flush({}, { status, statusText: 'x' });
+      http.expectOne(detailUrl('nope')).flush({}, { status, statusText: 'x' });
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain('User not found');
     }
@@ -157,13 +199,15 @@ describe('detail', () => {
   it('deleteReturnsToCreateWithValuesPrefilledAndNotice', () => {
     const { http, routerNavigate } = setup();
     const fixture = detail('u-1');
-    http.expectOne('/api/v1/users/u-1').flush({
+    http.expectOne(detailUrl('u-1')).flush({
       userId: 'u-1', email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace',
     });
     fixture.detectChanges();
 
     fixture.componentInstance.remove(fixture.componentInstance.user()!);
-    http.expectOne({ method: 'DELETE', url: '/api/v1/users/u-1' }).flush(null, { status: 204, statusText: 'No Content' });
+    const request = http.expectOne({ method: 'POST', url: `${DETAIL}/actions/deleteRequested` });
+    expect(request.request.body).toEqual({ userId: 'u-1' });
+    request.flush(done('NONE', { page: 'user-management' }));
     expect(routerNavigate).toHaveBeenCalledWith(['/']);
 
     const form = TestBed.createComponent(UserCreateComponent).componentInstance;
@@ -178,8 +222,8 @@ describe('detail', () => {
 describe('auth', () => {
   it('unauthorizedRedirectsToLogin', () => {
     const { http, navigate } = setup();
-    TestBed.inject(UsersApi).get('u-1').subscribe({ error: () => undefined });
-    http.expectOne('/api/v1/users/u-1').flush({}, { status: 401, statusText: 'Unauthorized' });
+    TestBed.inject(UsersApi).userDetailPage('u-1').subscribe({ error: () => undefined });
+    http.expectOne(detailUrl('u-1')).flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(navigate).toHaveBeenCalledWith(LOGIN_URL);
   });
 });

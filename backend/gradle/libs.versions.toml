@@ -19,6 +19,7 @@ spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-b
 spring-context = { module = "org.springframework:spring-context" }
 spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
 spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-validation = { module = "org.springframework.boot:spring-boot-starter-validation" } # request records of the BFF pages (ARCHITECTURE-014)
 spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-api" } # @NamedInterface on each BC api package (ARCHITECTURE-013)
 spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
