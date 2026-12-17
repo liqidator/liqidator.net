@@ -213,9 +213,12 @@ val verifyHttpContracts = tasks.register("verifyHttpContracts") {
                 val (code, content) = run("git", "-C", repo.path, "show", "main:$path")
                 if (code != 0) throw GradleException("git show main:$path failed:\n$content")
                 base.resolve(spec.name).apply { writeText(content); setReadable(true, false) }
+                // Reviewed exceptions for an intended break; delete the file once the change is on main.
+                val exceptions = if (external.resolve(".oasdiff-err-ignore.txt").exists())
+                    arrayOf("--err-ignore", "/spec/.oasdiff-err-ignore.txt") else emptyArray()
                 runOrFail("oasdiff breaking changes in ${spec.name}", "docker", "run", "--rm",
                     "-v", "${base.absolutePath}:/base:ro", "-v", "${external.absolutePath}:/spec:ro", oasdiffImage,
-                    "breaking", "--fail-on", "ERR", "/base/${spec.name}", "/spec/${spec.name}")
+                    "breaking", "--fail-on", "ERR", *exceptions, "/base/${spec.name}", "/spec/${spec.name}")
             } finally {
                 base.deleteRecursively()
             }
