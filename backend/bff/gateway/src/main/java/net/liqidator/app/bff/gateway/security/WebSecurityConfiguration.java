@@ -22,6 +22,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.util.StringUtils;
 
 /**
  * The browser's session with the BFF (ARCHITECTURE-012): OIDC login, tokens kept in the
@@ -33,6 +34,7 @@ class WebSecurityConfiguration {
 
 	@Bean
 	SecurityFilterChain security(HttpSecurity http, ClientRegistrationRepository registrations) throws Exception {
+		requireClientSecret(registrations);
 		// A null attribute name loads the CSRF token on every request, so the XSRF-TOKEN
 		// cookie is always set.
 		var csrf = new CsrfTokenRequestAttributeHandler();
@@ -76,6 +78,19 @@ class WebSecurityConfiguration {
 	OAuth2AuthorizedClientManager authorizedClientManager(ClientRegistrationRepository registrations,
 			OAuth2AuthorizedClientRepository clients) {
 		return new DefaultOAuth2AuthorizedClientManager(registrations, clients);
+	}
+
+	/**
+	 * TECHNOLOGY-021: fail at startup, not at the first login. Spring keeps an unset
+	 * {@code ${LIQIDATOR_BFF_CLIENT_SECRET}} as literal text, so that is rejected too.
+	 * The message never contains the value.
+	 */
+	private static void requireClientSecret(ClientRegistrationRepository registrations) {
+		var secret = registrations.findByRegistrationId("keycloak").getClientSecret();
+		if (!StringUtils.hasText(secret) || secret.startsWith("${")) {
+			throw new IllegalStateException("spring.security.oauth2.client.registration.keycloak.client-secret "
+					+ "is not set: environment variable LIQIDATOR_BFF_CLIENT_SECRET is missing or empty");
+		}
 	}
 
 	private static void problem(HttpServletResponse response, HttpStatus status, String title) throws IOException {

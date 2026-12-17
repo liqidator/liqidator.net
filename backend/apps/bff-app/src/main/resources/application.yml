@@ -1,6 +1,5 @@
 # BFF deployment contract (TECHNOLOGY-021). ${LIQIDATOR_*} values are required, have no default and differ per
-# environment. A missing issuer or core target stops the startup; a missing client secret does not (see there).
-# Every change needs a restart. The `local` profile
+# environment; a missing one stops the startup. Every change needs a restart. The `local` profile
 # (application-local.yml) relaxes TLS and the cookie for localhost only.
 server:
   http2:
@@ -36,9 +35,9 @@ spring:
             # Must match the provider's client; change it only with the provider's setup. Not secret. Env
             # SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENTID.
             client-id: liqidator-bff
-            # Secret of that client. Supply it from a secret store, never commit it. A missing value is not detected
-            # at startup: Spring keeps the literal placeholder as the secret, so logins fail at the provider. Rotating
-            # it at the provider breaks logins and token refresh until the BFF restarts with the new value.
+            # Secret of that client. Supply it from a secret store, never commit it. A missing or empty value stops
+            # the startup (WebSecurityConfiguration); it must not start with ${, which is read as an unset variable.
+            # Rotating it at the provider breaks logins and token refresh until the BFF restarts with the new value.
             # Env LIQIDATOR_BFF_CLIENT_SECRET.
             client-secret: ${LIQIDATOR_BFF_CLIENT_SECRET}
             scope: openid
