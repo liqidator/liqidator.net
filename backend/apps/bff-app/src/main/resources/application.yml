@@ -1,36 +1,65 @@
+# BFF deployment contract (TECHNOLOGY-021). ${LIQIDATOR_*} values are required, have no default and differ per
+# environment. A missing issuer or core target stops the startup; a missing client secret does not (see there).
+# Every change needs a restart. The `local` profile
+# (application-local.yml) relaxes TLS and the cookie for localhost only.
 server:
   http2:
+    # Lets the embedded server speak HTTP/2 (TECHNOLOGY-009). HTTPS and ALPN are provided by the deployment
+    # (ingress); HTTP/1.1 still works. Same in every environment.
     enabled: true
   servlet:
     session:
+      # The web session cookie (ARCHITECTURE-012). Same in every deployed environment; only `local` drops `secure`.
       cookie:
+        # Scripts in the browser cannot read the cookie.
         http-only: true
+        # Sent over HTTPS only; turning it off outside `local` would expose the session.
         secure: true
+        # Lax, not strict: the browser must send the cookie on the redirect back from the identity provider, or the
+        # login cannot complete. CSRF protection covers the rest (ARCHITECTURE-012).
         same-site: lax
-# HTTPS/TLS and ingress ALPN configuration must be provided by deployment.
 spring:
   jackson:
     deserialization:
-      # the contract's request bodies allow no other properties
+      # The contract's request bodies allow no other properties; an unknown field is a 400, not silently ignored.
       fail-on-unknown-properties: true
   security:
     oauth2:
       client:
         registration:
+          # Registration id `keycloak` is used in code (UsersClient) and in the login and callback URLs: renaming it is
+          # a code change. The login uses the OIDC authorization code flow (ARCHITECTURE-012); provider, scope and
+          # grant type are fixed by that decision and the same in every environment.
           keycloak:
             provider: keycloak
+            # Client id of the BFF at the identity provider (`liqidator-bff` in infra/keycloak/realm-liqidator.json).
+            # Must match the provider's client; change it only with the provider's setup. Not secret. Env
+            # SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENTID.
             client-id: liqidator-bff
+            # Secret of that client. Supply it from a secret store, never commit it. A missing value is not detected
+            # at startup: Spring keeps the literal placeholder as the secret, so logins fail at the provider. Rotating
+            # it at the provider breaks logins and token refresh until the BFF restarts with the new value.
+            # Env LIQIDATOR_BFF_CLIENT_SECRET.
             client-secret: ${LIQIDATOR_BFF_CLIENT_SECRET}
             scope: openid
             authorization-grant-type: authorization_code
+            # Spring fills in {baseUrl} from the request. The provider's client must allow
+            # <public origin>/login/oauth2/code/keycloak, and behind a proxy the BFF must see the public origin.
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
         provider:
           keycloak:
+            # OIDC issuer for the login, e.g. https://idp.example/realms/liqidator; the core reads the same variable
+            # and must be given the same issuer. The BFF reads the provider's discovery document at startup, so the
+            # provider must be reachable then. Not secret. Env LIQIDATOR_OIDC_ISSUER_URI.
             issuer-uri: ${LIQIDATOR_OIDC_ISSUER_URI}
   grpc:
     client:
       channel:
+        # The only channel to the core (ARCHITECTURE-006); every Users call goes through it.
         core:
+          # gRPC target of the core, e.g. static://core:9090 (the `local` profile uses static://localhost:9090).
+          # Not secret. Env LIQIDATOR_CORE_GRPC_TARGET.
           target: ${LIQIDATOR_CORE_GRPC_TARGET}
           ssl:
+            # TLS to the core (TECHNOLOGY-018); the BFF must trust the core's certificate. Off only in `local`.
             enabled: true

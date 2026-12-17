@@ -1,11 +1,16 @@
-# Unresolved ${...} placeholders stop the startup on purpose: the issuer and the TLS bundle must be configured
-# (TECHNOLOGY-018). Plaintext gRPC is only for the `local` profile.
+# Core deployment contract (TECHNOLOGY-021). ${LIQIDATOR_*} values are required, have no default and differ per
+# environment; a missing one stops the startup (the database keys only when the first connection fails). Every
+# change needs a restart. Plaintext gRPC exists only in the `local` profile (application-local.yml).
 spring:
   grpc:
     server:
       ssl:
+        # Name of the Spring Boot SSL bundle (spring.ssl.bundle.*, supplied by the deployment) with the core's gRPC
+        # server certificate and key; TECHNOLOGY-018. The name is not secret, the bundle's key is. The BFF must trust
+        # the certificate. Env LIQIDATOR_GRPC_SSL_BUNDLE.
         bundle: ${LIQIDATOR_GRPC_SSL_BUNDLE}
-      # ARCHITECTURE-012: no unauthenticated gRPC service. Health probes are decided in Phase 7.
+      # ARCHITECTURE-012: no unauthenticated gRPC service. Health probes are decided in Phase 7. Both stay off in
+      # every environment; turning one on exposes an unauthenticated service and needs an architecture decision.
       reflection:
         enabled: false
       health:
@@ -14,7 +19,14 @@ spring:
     oauth2:
       resourceserver:
         jwt:
+          # OIDC issuer whose access tokens the core accepts, e.g. https://idp.example/realms/liqidator; a token's
+          # `iss` must match exactly. The BFF reads the same variable for its login and must be given the same
+          # issuer. Not secret. Env LIQIDATOR_OIDC_ISSUER_URI.
           issuer-uri: ${LIQIDATOR_OIDC_ISSUER_URI}
+          # Audience an access token must contain (ARCHITECTURE-012: it must include the core). It must match what
+          # the identity provider adds to the BFF client's tokens (the `audience-liqidator-core` mapper in
+          # infra/keycloak/realm-liqidator.json); a mismatch rejects every call. Same in every environment unless
+          # the provider is set up differently. Env SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES.
           audiences: liqidator-core
 # Users BC database connection (TECHNOLOGY-014): its own role, pool and Flyway run. The whole prefix binds onto a
 # HikariDataSource (UsersPersistenceConfiguration), so any other Hikari setting may be added under it with Hikari's

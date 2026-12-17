@@ -1,9 +1,15 @@
-# Local development only (docker compose, see the README): plain gRPC and a cookie the browser accepts over http.
+# Local development only (docker compose, see the README): plain gRPC and a session cookie without Secure for http.
+# TECHNOLOGY-021 Section 5: the single developer profile. Never activate it in a deployed environment, and add no
+# other profile for environment values. The keys are documented in application.yml; this file only says why the
+# local value differs. LIQIDATOR_BFF_CLIENT_SECRET still comes from .env (loaded by run.sh).
 server:
+  # The web app's dev server (localhost:4200) proxies /api, /oauth2, /login and /logout here (proxy.conf.json).
   port: 8080
   servlet:
     session:
       cookie:
+        # Local runs use plain http, where not every browser keeps a Secure cookie. Insecure by design and
+        # acceptable only here.
         secure: false
 spring:
   security:
@@ -11,11 +17,14 @@ spring:
       client:
         provider:
           keycloak:
+            # The Keycloak container from compose.yaml (port 8180) with the realm imported from infra/keycloak.
             issuer-uri: http://localhost:8180/realms/liqidator
   grpc:
     client:
       channel:
         core:
+          # The core started by run.sh, on its default gRPC port.
           target: static://localhost:9090
           ssl:
+            # Plaintext, matching the core's `local` profile. Insecure by design and acceptable only here.
             enabled: false
