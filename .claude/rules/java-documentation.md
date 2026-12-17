@@ -9,6 +9,7 @@ Javadoc and comments describe intent, contracts and guarantees. Never invent bus
 - SHOULD document transaction boundaries, concurrency assumptions and important exceptions.
 - Use `@param`, `@return`, `@throws` only when they add information.
 - MAY omit it on trivial accessors and self-explanatory record components.
+- `@ConfigurationProperties` records: the class and every property, per TECHNOLOGY-021 Section 10 (`configuration.md`).
 
 ## Domain types
 - Entities and aggregates: purpose, identity semantics, invariants, valid state transitions, relationships to other aggregates.

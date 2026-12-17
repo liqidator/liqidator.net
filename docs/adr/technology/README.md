@@ -20,3 +20,4 @@
 - [Spring gRPC and Spring Security for internal calls and login](018-spring-grpc-security.md) — Accepted
 - [Lombok for selected boilerplate](019-lombok.md) — Accepted
 - [Spring Java Format for Java source formatting](020-spring-java-format.md) — Accepted
+- [Centralized constants and externalized configuration](021-constants-and-configuration.md) — Accepted
