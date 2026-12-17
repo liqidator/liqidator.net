@@ -8,10 +8,13 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import java.util.Arrays;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -22,7 +25,9 @@ import org.springframework.modulith.core.ApplicationModules;
  * Spring Modulith checks the boundaries between BCs; the rules here check the layers
  * inside each BC. Package patterns use {@code core.*}, so a new BC is covered without
  * changes here. ArchUnit fails a rule that matches no class, so no rule passes by
- * accident.
+ * accident. TECHNOLOGY-021 Section 4: production code reads configuration only through
+ * typed {@code @ConfigurationProperties}, never through {@code @Value} or the process
+ * environment; the BFF checks the same in its own {@code ArchitectureTest}.
  */
 class ArchitectureTest {
 
@@ -45,6 +50,32 @@ class ArchitectureTest {
 			"javax.sql.." };
 
 	private static final String[] TRANSPORT = { "io.grpc..", "com.google.protobuf..", "net.liqidator.app.contracts.." };
+
+	/**
+	 * JDK methods that read the process environment or system properties, any overload.
+	 */
+	private static final Set<String> CONFIGURATION_READS = Set.of("java.lang.System.getenv",
+			"java.lang.System.getProperty", "java.lang.System.getProperties", "java.lang.Integer.getInteger",
+			"java.lang.Long.getLong", "java.lang.Boolean.getBoolean");
+
+	@Test
+	void configurationIsReadThroughTypedProperties() {
+		// Properties records need Spring, which the rules below keep out of domain and
+		// api.
+		noClasses().should()
+			.dependOnClassesThat()
+			.haveFullyQualifiedName("org.springframework.beans.factory.annotation.Value")
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void noDirectEnvironmentAccess() {
+		noClasses().should()
+			.callMethodWhere(DescribedPredicate.describe("read the environment or system properties",
+					(JavaMethodCall call) -> CONFIGURATION_READS
+						.contains(call.getTargetOwner().getName() + "." + call.getName())))
+			.check(PRODUCTION);
+	}
 
 	@Test
 	void everyBcClassIsInALayer() {

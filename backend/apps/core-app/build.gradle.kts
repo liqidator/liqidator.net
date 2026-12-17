@@ -15,6 +15,7 @@ dependencies {
  runtimeOnly(libs.postgresql)
  testImplementation(libs.spring.boot.test)
  testImplementation(libs.spring.modulith.test)
+ testImplementation(libs.archunit)
  testImplementation(libs.spring.jdbc)
  testImplementation(libs.testcontainers.postgresql)
  testImplementation(libs.grpc.inprocess)
