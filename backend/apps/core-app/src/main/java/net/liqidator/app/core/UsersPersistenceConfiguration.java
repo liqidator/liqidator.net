@@ -24,8 +24,10 @@ class UsersPersistenceConfiguration {
 
 	static final String PERSISTENCE_PACKAGE = "net.liqidator.app.core.users.infrastructure.persistence.jpa";
 
+	// The keys and the Hikari settings allowed under this prefix are documented in
+	// application.yml.
 	@Bean
-	@ConfigurationProperties("liqidator.users.datasource") // jdbc-url, username, password
+	@ConfigurationProperties("liqidator.users.datasource")
 	HikariDataSource usersDataSource() {
 		return new HikariDataSource();
 	}
