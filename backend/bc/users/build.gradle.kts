@@ -1,5 +1,5 @@
 dependencies {
- implementation(project(":contracts:users-v1"))
+ implementation(project(":shared:contracts:users-v1"))
  implementation(libs.spring.context)
  implementation(libs.spring.modulith.api)
  implementation(libs.spring.data.jpa)
