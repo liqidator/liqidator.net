@@ -63,7 +63,7 @@ sequenceDiagram
 - Messages carry ids rather than personal data where the consumer can ask for the rest.
 
 **Consumers.**
-- Every handler has an explicit, stable id. Without one, Namastack derives it from class and method names, and a refactoring would orphan stored messages.
+- Every handler has an explicit, stable id. Without one, Namastack derives it from class and method names, and a refactoring would orphan stored messages. An instance that meets a message whose handler or class it does not know pauses its polling, which delays all BCs. A test therefore compares handler ids and message class names with a committed list.
 - Namastack stores one record per handler when the message is published. A handler added later does not receive earlier messages, and a message without a handler is not stored. If someone must react to a message, a test proves its handler exists.
 
 **Order.** Messages with the same key, normally the aggregate id, are processed in order. A failing message holds back later ones with that key. Each consuming BC therefore has its own processing group, so that one BC's failure does not hold back another BC. There is no order across keys.
@@ -76,7 +76,7 @@ sequenceDiagram
 
 **Failures.**
 - A technical failure is retried with exponential backoff and jitter.
-- After the last attempt the message stays as `FAILED`, raises an alert and waits for a person. It is never deleted automatically.
+- After the last attempt the message stays as `FAILED`, raises an alert and waits for a person. It is never deleted automatically. Until then it holds back later messages with the same key in its processing group. Namastack has no retry for it, so an operator retries or skips it with documented SQL.
 - A business rejection is a result, not a failure: the consumer records it, publishes an event if someone needs to know, and completes normally.
 
 **Database.** `provision.sql` creates the role and schema `outbox`. The core app owns the migrations of this schema, copied from Namastack's SQL, and they contain the grants. Namastack's schema creation is off.
