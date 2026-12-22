@@ -5,7 +5,7 @@ Decision: TECHNOLOGY-021 (`docs/adr/technology/021-constants-and-configuration.m
 - Classify each value: domain constant, technical constant, application configuration or secret (Section 1).
 - No magic literals whose meaning is not obvious; no constants that only rename a value (`ONE = 1`). Trivial literals stay literals.
 - Constants live with their owner: a domain type first, then the single class that uses them. No global constants class or module. Cross-BC or BFF/core values only through published contracts (`api`, protobuf, OpenAPI).
-- Own configuration: an immutable `@ConfigurationProperties` record under `liqidator.<bc|bff>.*`, validated with Bean Validation, in `application` or `infrastructure`, never in `domain` or `api`.
+- Own configuration: an immutable `@ConfigurationProperties` record under `liqidator.<bc|bff>.*` (shared library: `liqidator.<library group>.*`), validated with Bean Validation, in `application` or `infrastructure`, never in `domain` or `api`.
 - Never `@Value` for configuration or `System.getenv`/`System.getProperty` in production code.
 - No defaults for secrets or environment endpoints: leave `${LIQIDATOR_<NAME>}` without a default so startup fails.
 - One `application.yml` per app. No new profiles or `application-<env>.yml`; `local` is the single developer-only exception and never runs in a deployed environment.

@@ -14,3 +14,5 @@
 - [Client authentication and identity propagation](012-client-authentication.md) — Accepted
 - [Layered internal structure of a bounded context](013-bc-internal-structure.md) — Accepted
 - [BFF page API](014-bff-page-api.md) — Accepted
+- [Shared contracts and libraries](015-shared-projects.md) — Accepted
+- [Idempotency keys for BFF actions](016-idempotency-keys.md) — Accepted

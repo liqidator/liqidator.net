@@ -3,6 +3,7 @@
 **Status:** Accepted  
 **Date:** 2026-12-16  
 **Amends:** TECHNOLOGY-004 and ARCHITECTURE-005 (where the public API and the private implementation of a BC live)  
+**Amended:** 2026-12-22: `api` may use `MessageMetadata` of the messaging starter (ARCHITECTURE-015).  
 
 ## Context
 TECHNOLOGY-004 and ARCHITECTURE-005 put a BC's public API in its root package and everything else under `internal`. They did not say how `internal` is organised. The Users BC grew `internal.domain`, `internal.application`, `internal.persistence` and `internal.grpc` with ad-hoc names, and its persistence types became hard to tell apart (`JpaUserRepository` next to `UserJpaRepository`). The other three BCs had only a facade. Only part of the layering was checked automatically.
@@ -23,6 +24,7 @@ Every Java BC (`net.liqidator.app.core.<bc>`, one Gradle project each, ARCHITECT
     - `<Aggregate>JpaEntity`: the JPA mapping.
     - `<Aggregate>JpaRepository`: the Spring Data interface.
     - `<Aggregate>RepositoryAdapter`: implements the domain port and maps between aggregate and entity.
+  - `infrastructure.messaging`: consumers of other BCs' messages (TECHNOLOGY-023).
   - Further subpackages only for a real integration.
 
 ## Rules and responsibilities
@@ -41,7 +43,7 @@ Forbidden:
 Framework use per layer:
 - **domain:** no Spring, JPA, Hibernate, JDBC, gRPC, Protobuf or generated contract classes.
 - **application:** Spring is allowed (`@Service`, `@Transactional`); persistence frameworks, gRPC, Protobuf and contract classes are not.
-- **api:** technology-independent; the only framework type is the `@NamedInterface` annotation.
+- **api:** technology-independent; the only framework type is the `@NamedInterface` annotation. Published messages also use `MessageMetadata` from `liqidator-messaging-spring-boot-starter`, whose package uses the JDK only (ARCHITECTURE-015, TECHNOLOGY-023).
 - **infrastructure:** any framework it adapts.
 
 Further rules:

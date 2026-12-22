@@ -2,6 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-17  
+**Amended:** 2026-12-22: selected actions may require an `Idempotency-Key` header (ARCHITECTURE-016); before, the header was excluded.  
 
 ## Context
 ARCHITECTURE-002 and ARCHITECTURE-008 give the frontends one BFF and its public contract, but not the shape of that API. The first contract mirrors resources (`/api/v1/users/{userId}`, verbs on entities), so the API follows the backend's data rather than what a user does on a screen.
@@ -34,9 +35,16 @@ Category, page and fragment names are kebab-case; action names are camelCase and
 - `fragment`: the fragment name, only with `FRAGMENT`
 - `data` (optional): a typed object, omitted when empty
 
-**Errors** are RFC 9457 problem details with a meaningful status, never 200. A business error adds a top-level `code` (409 `registrationDeleted`). A validation error (400) adds `errors: [{ field?, code, message }]`. 401, 403, 404, 502 and 504 need neither. `message` never repeats personal data.
+**Errors** are RFC 9457 problem details with a meaningful status, never 200. A business error adds a top-level `code` (409 `userDeleted`). A validation error (400) adds `errors: [{ field?, code, message }]`. 401, 403, 404, 502 and 504 need neither. `message` never repeats personal data.
 
-**Duplicates.** No `Idempotency-Key` header. Angular disables a submit while it is in flight and never retries a POST by itself. An action whose repetition would do harm names its protection in the contract description. Without a request identity, duplicates cannot always be prevented.
+**Duplicates.** Angular disables a submit while it is in flight and never retries a POST by itself. An action whose repetition would do harm names its protection in the contract description: natural idempotency, a business id in the body, or the `Idempotency-Key` header. Creating a user moves from `registrationId` to the header. ARCHITECTURE-016 says which one to use and how keys are stored.
+
+The header is not part of every POST and never part of a GET. An action that needs it declares it in the contract as a required header with a UUID value; other actions do not declare it. For an action that requires it:
+- The client creates one key per user intention, sends the same key when the user submits the unchanged form again, and creates a new one when the form changes.
+- A missing or malformed key is a 400 with an `errors` entry (`idempotencyKeyMissing`, `idempotencyKeyInvalid`).
+- The same key with a different request is a 422 with code `idempotencyKeyReused`.
+- The same key while the first request is still running is a 409 with code `requestInProgress`.
+- After a 502 or 504 the outcome is unknown; submitting again with the same key is safe.
 
 **Spring.** One controller per page in the BFF gateway, one explicit method per GET and per action, no reflective or string-based dispatch. Controllers validate (Bean Validation), call the core and map to response records; business rules stay in the BCs.
 
@@ -51,4 +59,4 @@ Category, page and fragment names are kebab-case; action names are camelCase and
 - The existing users contract is replaced once; the breaking-change check gets a reviewed exception for it.
 
 ## Verification
-`verifyHttpContracts` lints every contract with the rules in `contracts/external/redocly.yaml`. `ContractConventionTest` in the BFF app checks what the linter cannot express (names derived from paths, identifier and action response shapes). BFF tests validate requests and responses against the contract. GET safety is tested and reviewed.
+`verifyHttpContracts` lints every contract with the rules in `contracts/external/redocly.yaml`. `ContractConventionTest` in the BFF app checks what the linter cannot express (names derived from paths, identifier and action response shapes). BFF tests validate requests and responses against the contract. GET safety is tested and reviewed. When the first action requires `Idempotency-Key`, `ContractConventionTest` also checks that the header appears only on POST actions, is required and is a UUID.

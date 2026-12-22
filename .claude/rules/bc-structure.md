@@ -15,7 +15,7 @@ net.liqidator.app.core.<bc>
 ```
 
 - Create a package only when its first class appears.
-- Dependencies point inward. Infrastructure uses everything; application uses api and domain; domain uses nothing else; api uses nothing else.
+- Dependencies point inward. Infrastructure uses everything; application uses api and domain; domain uses nothing else; api uses nothing else (except `MessageMetadata` from the messaging starter, ARCHITECTURE-015).
 - gRPC services call the `api` facade, never repositories or persistence.
 - Domain is plain Java. Application may use Spring (`@Service`, `@Transactional`), but no persistence or gRPC types.
 - Mapping stays in the adapter until it is big enough for its own class. A facade is split into `<UseCase>Service` classes only once it mixes unrelated work.

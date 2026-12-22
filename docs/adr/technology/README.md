@@ -22,3 +22,5 @@
 - [Spring Java Format for Java source formatting](020-spring-java-format.md) — Accepted
 - [Centralized constants and externalized configuration](021-constants-and-configuration.md) — Accepted
 - [Secret scanning with GitHub push protection and Gitleaks](022-secret-scanning.md) — Accepted
+- [Outbox and inbox for messages between BCs](023-outbox-and-inbox.md) — Accepted
+- [Resilience of remote calls](024-remote-call-resilience.md) — Accepted
