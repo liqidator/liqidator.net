@@ -79,4 +79,4 @@ The native SQL is justified under TECHNOLOGY-016 point 6: a plain insert that vi
 - The contract, BFF, web app and Users BC change together for registration.
 
 ## Verification
-PostgreSQL tests with Testcontainers for each operation with a key: repeated request, concurrent requests, different request with the same key, another caller with the same key, rollback after a rejection, crash before commit, expiry. For registration also: a key older than the retention still returns the first user, and the existing concurrency test keeps passing. BFF tests cover the header and the status codes. Not implemented yet.
+PostgreSQL tests with Testcontainers for each operation with a key: repeated request, concurrent requests, different request with the same key, another caller with the same key, rollback after a rejection, crash before commit, expiry. For registration also: a key older than the retention still returns the first user, and the existing concurrency test keeps passing. BFF tests cover the header and the status codes. Implemented for creating a user; expiry is not built yet (`docs/implementation-gaps.md`).
