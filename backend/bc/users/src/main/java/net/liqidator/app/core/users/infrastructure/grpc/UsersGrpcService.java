@@ -17,6 +17,11 @@ import net.liqidator.app.contracts.users.v1.UsersServiceGrpc;
 import net.liqidator.app.core.users.api.UserNotFoundException;
 import net.liqidator.app.core.users.api.UserProfile;
 import net.liqidator.app.core.users.api.UsersFacade;
+import net.liqidator.app.shared.idempotency.IdempotencyKeyReusedException;
+import net.liqidator.app.shared.idempotency.RequestInProgressException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,7 +41,7 @@ class UsersGrpcService extends UsersServiceGrpc.UsersServiceImplBase {
 	@Override
 	public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
 		reply(out, () -> {
-			var id = users.register("grpc", uuid(request.getRegistrationId(), "registration_id"), request.getEmail(),
+			var id = users.register(caller(), uuid(request.getIdempotencyKey(), "idempotency_key"), request.getEmail(),
 					request.getFirstName(), request.getLastName());
 			if (users.find(id).isEmpty()) { // a retried registration whose user was
 											// deleted since (USERS-004)
@@ -100,8 +105,33 @@ class UsersGrpcService extends UsersServiceGrpc.UsersServiceImplBase {
 			out.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
 			return;
 		}
+		catch (IdempotencyKeyReusedException e) {
+			out.onError(Status.ALREADY_EXISTS.withDescription("the idempotency key was used for a different request")
+				.asRuntimeException());
+			return;
+		}
+		catch (RequestInProgressException e) {
+			out.onError(Status.ABORTED.withDescription("the first request is still running").asRuntimeException());
+			return;
+		}
 		out.onNext(response);
 		out.onCompleted();
+	}
+
+	/**
+	 * Issuer and subject of the validated access token. Without both, different people
+	 * would share their idempotency keys, so the call is refused.
+	 */
+	private static String caller() {
+		var authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication != null && authentication.getPrincipal() instanceof Jwt token) {
+			var issuer = token.getClaimAsString(JwtClaimNames.ISS);
+			var subject = token.getSubject();
+			if (issuer != null && !issuer.isBlank() && subject != null && !subject.isBlank()) {
+				return issuer + "|" + subject;
+			}
+		}
+		throw Status.UNAUTHENTICATED.withDescription("the access token names no user").asRuntimeException();
 	}
 
 	private static StatusRuntimeException notFound() {

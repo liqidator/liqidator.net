@@ -8,8 +8,10 @@ service UsersService {
   // All users that are not deleted (BUSINESS/USERS-004), ordered by email.
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
   rpc GetUser(GetUserRequest) returns (GetUserResponse);
-  // INVALID_ARGUMENT for a bad email or name; FAILED_PRECONDITION when the registration_id already created a user
-  // that has since been deleted (BUSINESS/USERS-004).
+  // Safe to repeat per user of the access token and idempotency_key (ARCHITECTURE-016): a repeated request returns the
+  // first user_id and changes nothing. INVALID_ARGUMENT for a missing or malformed key, a bad email or name;
+  // ALREADY_EXISTS when the key was used with other data; ABORTED while the first request is still running, safe to
+  // repeat; FAILED_PRECONDITION when the created user has since been deleted (BUSINESS/USERS-004).
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
   // Idempotent: deleting a deleted user is OK. NOT_FOUND only for an id that never existed.
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
@@ -22,8 +24,15 @@ message GetUserRequest { string user_id = 1; }
 // NOT_FOUND when the user is unknown or deleted.
 message GetUserResponse { string user_id = 1; string email = 2; string first_name = 3; string last_name = 4; }
 
-// Idempotent per registration_id: a repeated call returns the first user_id and changes nothing.
-message CreateUserRequest { string registration_id = 1; string email = 2; string first_name = 3; string last_name = 4; }
+message CreateUserRequest {
+  // Ignored; replaced by idempotency_key.
+  string registration_id = 1 [deprecated = true];
+  string email = 2;
+  string first_name = 3;
+  string last_name = 4;
+  // Required. A UUID the caller creates once per intended user.
+  string idempotency_key = 5;
+}
 message CreateUserResponse { string user_id = 1; }
 
 message DeleteUserRequest { string user_id = 1; }

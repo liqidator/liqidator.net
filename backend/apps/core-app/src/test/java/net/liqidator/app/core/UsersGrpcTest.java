@@ -41,6 +41,10 @@ import net.liqidator.app.contracts.users.v1.ListUsersRequest;
 import net.liqidator.app.contracts.users.v1.UsersServiceGrpc;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -84,15 +88,15 @@ class UsersGrpcTest extends UsersDatabaseTest {
 	@Test
 	void createGetDeleteRoundTrip() throws Exception {
 		var users = asUser();
-		var registrationId = UUID.randomUUID().toString();
+		var key = UUID.randomUUID().toString();
 
-		var created = users.createUser(create(registrationId, " ada@example.com ", "Ada", "")).getUserId();
+		var created = users.createUser(create(key, " ada@example.com ", "Ada", "")).getUserId();
 
 		var found = users.getUser(GetUserRequest.newBuilder().setUserId(created).build());
 		assertThat(found.getEmail()).isEqualTo("ada@example.com");
 		assertThat(found.getFirstName()).isEqualTo("Ada");
 		assertThat(found.getLastName()).isEmpty();
-		assertThat(users.createUser(create(registrationId, "ada@example.com", "Ada", "")).getUserId())
+		assertThat(users.createUser(create(key, "ada@example.com", "Ada", "")).getUserId())
 			.as("a retry returns the first user")
 			.isEqualTo(created);
 
@@ -134,12 +138,80 @@ class UsersGrpcTest extends UsersDatabaseTest {
 	@Test
 	void recreatingARegistrationOfADeletedUserIsAFailedPrecondition() throws Exception {
 		var users = asUser();
-		var registrationId = UUID.randomUUID().toString();
-		var id = users.createUser(create(registrationId, "gone@example.com", "", "")).getUserId();
+		var key = UUID.randomUUID().toString();
+		var id = users.createUser(create(key, "gone@example.com", "", "")).getUserId();
 		users.deleteUser(DeleteUserRequest.newBuilder().setUserId(id).build());
 
-		assertThat(code(() -> users.createUser(create(registrationId, "gone@example.com", "", ""))))
+		assertThat(code(() -> users.createUser(create(key, "gone@example.com", "", ""))))
 			.isEqualTo(Status.Code.FAILED_PRECONDITION);
+	}
+
+	@Test
+	void theSameKeyWithOtherDataAlreadyExists() throws Exception {
+		var users = asUser();
+		var key = UUID.randomUUID().toString();
+		users.createUser(create(key, "one-grpc@example.com", "", ""));
+
+		assertThatThrownBy(() -> users.createUser(create(key, "two-grpc@example.com", "", "")))
+			.isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+				assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.ALREADY_EXISTS);
+				assertThat(String.valueOf(e.getStatus().getDescription())).doesNotContain("example.com");
+			});
+	}
+
+	@Test
+	void aRequestThatIsStillRunningIsAborted() throws Exception {
+		var key = UUID.randomUUID();
+		var transactions = new TransactionTemplate(
+				new JdbcTransactionManager(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), "users", "users-test")));
+		var running = JdbcClient
+			.create(((JdbcTransactionManager) transactions.getTransactionManager()).getDataSource());
+
+		transactions.executeWithoutResult(status -> {
+			running.sql("INSERT INTO users.idempotency_key VALUES (?, 'users.register', ?, 'x', NULL, now())")
+				.params(ISSUER + "|tester", key)
+				.update();
+			assertThat(code(() -> {
+				try {
+					asUser().createUser(create(key.toString(), "running@example.com", "", ""));
+				}
+				catch (JOSEException e) {
+					throw new IllegalStateException(e);
+				}
+			})).isEqualTo(Status.Code.ABORTED);
+			status.setRollbackOnly();
+		});
+	}
+
+	@Test
+	void anotherSubjectWithTheSameKeyGetsAnotherUser() throws Exception {
+		var request = create(UUID.randomUUID().toString(), "subject@example.com", "", "");
+
+		assertThat(asUser("other").createUser(request).getUserId())
+			.isNotEqualTo(asUser("tester").createUser(request).getUserId());
+	}
+
+	@Test
+	@SuppressWarnings("deprecation")
+	void aMissingKeyIsInvalid() throws Exception {
+		var users = asUser();
+		var request = CreateUserRequest.newBuilder()
+			.setRegistrationId(UUID.randomUUID().toString())
+			.setEmail("no-key@example.com")
+			.build();
+
+		assertThat(code(() -> users.createUser(request))).isEqualTo(Status.Code.INVALID_ARGUMENT);
+	}
+
+	@Test
+	void aTokenWithoutSubjectCannotCreateAUser() throws Exception {
+		var users = asUser(null);
+
+		assertThat(code(() -> users.createUser(create(UUID.randomUUID().toString(), "no-subject@example.com", "", ""))))
+			.isEqualTo(Status.Code.UNAUTHENTICATED);
+		assertThat(admin().sql("SELECT count(*) FROM users.app_user WHERE email = 'no-subject@example.com'")
+			.query(Long.class)
+			.single()).isZero();
 	}
 
 	@Test
@@ -202,7 +274,11 @@ class UsersGrpcTest extends UsersDatabaseTest {
 	// --- helpers
 
 	private UsersServiceGrpc.UsersServiceBlockingStub asUser() throws JOSEException {
-		return stub(token(KEY, ISSUER, AUDIENCE, Instant.now().plusSeconds(300)));
+		return asUser("tester");
+	}
+
+	private UsersServiceGrpc.UsersServiceBlockingStub asUser(String subject) throws JOSEException {
+		return stub(token(KEY, ISSUER, AUDIENCE, Instant.now().plusSeconds(300), subject));
 	}
 
 	private UsersServiceGrpc.UsersServiceBlockingStub stub(String token) {
@@ -220,9 +296,9 @@ class UsersGrpcTest extends UsersDatabaseTest {
 																	// closed at exit
 	}
 
-	private static CreateUserRequest create(String registrationId, String email, String first, String last) {
+	private static CreateUserRequest create(String key, String email, String first, String last) {
 		return CreateUserRequest.newBuilder()
-			.setRegistrationId(registrationId)
+			.setIdempotencyKey(key)
 			.setEmail(email)
 			.setFirstName(first)
 			.setLastName(last)
@@ -240,8 +316,13 @@ class UsersGrpcTest extends UsersDatabaseTest {
 	}
 
 	private static String token(RSAKey key, String issuer, String audience, Instant expires) throws JOSEException {
+		return token(key, issuer, audience, expires, "tester");
+	}
+
+	private static String token(RSAKey key, String issuer, String audience, Instant expires, String subject)
+			throws JOSEException {
 		var claims = new JWTClaimsSet.Builder().issuer(issuer)
-			.subject("tester")
+			.subject(subject)
 			.audience(audience)
 			.issueTime(Date.from(Instant.now().minusSeconds(600)))
 			.expirationTime(Date.from(expires))
