@@ -142,6 +142,8 @@ CREATE TABLE idempotency_key (
     PRIMARY KEY (caller, operation, key)
 );
 ```
+**First version.** Expiry (`expires_at`, `retention`, `Expiry`, the cleanup job) is built with the first operation whose keys expire; registration keys never do. `execute` takes and returns the result as a `String`, because the only result is an id.
+
 The flow is in ARCHITECTURE-016. Details that are easy to get wrong:
 - **Waiting:** a second request waits inside `INSERT ... ON CONFLICT DO NOTHING`. The wait is limited by `lock_timeout`, set for this statement only and then restored, so business statements keep their own limits. When it is reached, the transaction ends and the caller gets `RequestInProgressException`.
 - **Isolation:** the design relies on PostgreSQL's default `READ COMMITTED`, where the following `SELECT` sees the row the first transaction just committed.
