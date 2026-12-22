@@ -9,7 +9,7 @@ buildscript {
 plugins {
     base
     alias(libs.plugins.spring.boot) apply false
-    alias(libs.plugins.protobuf) apply false // on the locked, verified root classpath; applied by :contracts:*
+    alias(libs.plugins.protobuf) apply false // on the locked, verified root classpath; applied by :shared:contracts:*
     alias(libs.plugins.spring.javaformat) apply false // TECHNOLOGY-020; applied to every Java subproject below
 }
 allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
@@ -70,16 +70,25 @@ tasks.named("check") { dependsOn(verifyLocksMatchCatalog) }
 
 // Allowed Gradle project edges, encoding only what the ADRs state.
 val forbiddenBcEdges = setOf(":bc:users" to ":bc:identity")              // IDENTITY-005
+// ARCHITECTURE-015: the BFF has no database, so it may not use the starters that need one.
+val databaseStarters = setOf(":shared:libs:liqidator-outbox-spring-boot-starter", ":shared:libs:liqidator-idempotency-spring-boot-starter")
+fun isBff(project: String) = project.startsWith(":bff:") || project == ":apps:bff-app"
 fun edgeAllowed(from: String, to: String) = when {
-    to == ":platform" || to.startsWith(":contracts:") -> true            // TECHNOLOGY-002, -008
+    to == ":platform" -> true                                            // TECHNOLOGY-002
     to.startsWith(":apps:") -> false                                     // deployables are never libraries
+    from.startsWith(":shared:contracts:") -> false                       // ARCHITECTURE-015
+    from.startsWith(":shared:libs:") -> to.startsWith(":shared:libs:")   // ARCHITECTURE-015
+    isBff(from) && to in databaseStarters -> false                       // ARCHITECTURE-015
+    to.startsWith(":shared:contracts:") || to.startsWith(":shared:libs:") ->
+        from.startsWith(":bc:") || isBff(from) || from == ":apps:core-app" // ARCHITECTURE-015
     from.startsWith(":bc:") -> to.startsWith(":bc:") && (from to to) !in forbiddenBcEdges // ARCHITECTURE-006
-    from.startsWith(":bff:") || from == ":apps:bff-app" -> to.startsWith(":bff:")         // ARCHITECTURE-006
+    isBff(from) -> to.startsWith(":bff:")                                // ARCHITECTURE-006
     from == ":apps:core-app" -> to.startsWith(":bc:")                    // ARCHITECTURE-007
     else -> false                                                        // new project kinds need a rule first
 }
 fun edgeAdr(from: String, to: String) = when {
     (from to to) in forbiddenBcEdges -> "IDENTITY-005"
+    from.startsWith(":shared:") || to.startsWith(":shared:") -> "ARCHITECTURE-015"
     from == ":apps:core-app" || to.startsWith(":apps:") -> "ARCHITECTURE-007"
     else -> "ARCHITECTURE-006"
 }
@@ -98,11 +107,13 @@ val verifyProjectGraph = tasks.register("verifyProjectGraph") {
 }
 tasks.named("check") { dependsOn(verifyProjectGraph) }
 
-// ARCHITECTURE-004: each project's Java sources stay in its own package root.
+// ARCHITECTURE-004, -015: each project's Java sources stay in its own package root.
+val starterName = Regex(":shared:libs:liqidator-([a-z]+)-spring-boot-starter")
 fun packageAllowed(project: String, file: String, bcs: List<String>) = when {
     project.startsWith(":bc:") -> file.startsWith("net/liqidator/app/core/${project.removePrefix(":bc:")}/")
     project.startsWith(":bff:") || project == ":apps:bff-app" -> file.startsWith("net/liqidator/app/bff/")
     project == ":apps:core-app" -> file.startsWith("net/liqidator/app/core/") && bcs.none { file.startsWith("net/liqidator/app/core/$it/") }
+    starterName.matches(project) -> file.startsWith("net/liqidator/app/shared/${starterName.matchEntire(project)!!.groupValues[1]}/")
     else -> false                                                        // no Java sources expected elsewhere
 }
 val verifyPackageLayout = tasks.register("verifyPackageLayout") {

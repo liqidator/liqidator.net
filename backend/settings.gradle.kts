@@ -3,4 +3,4 @@ dependencyResolutionManagement { repositories { mavenCentral() } }
 rootProject.name = "liqidator-app-backend"
 include(":platform", ":apps:bff-app", ":apps:core-app", ":bff:gateway")
 include(":bc:users", ":bc:identity", ":bc:authorization", ":bc:notifications")
-include(":contracts:users-v1")
+include(":shared:contracts:users-v1")
