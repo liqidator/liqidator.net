@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.UUID;
 import net.liqidator.app.core.users.domain.repository.UserRepository;
 import net.liqidator.app.core.users.domain.model.User;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -24,15 +23,8 @@ class UserRepositoryAdapter implements UserRepository {
 	}
 
 	@Override
-	public UUID insertOrFind(UUID registrationId, User user) {
-		// Insert first: the unique constraint, not a prior lookup, decides a race
-		// (TECHNOLOGY-016 point 8).
-		try {
-			return users.saveAndFlush(new UserJpaEntity(registrationId, user)).getId();
-		}
-		catch (DataIntegrityViolationException e) {
-			return users.findByRegistrationId(registrationId).map(UserJpaEntity::getId).orElseThrow(() -> e);
-		}
+	public void insert(User user) {
+		users.saveAndFlush(new UserJpaEntity(user));
 	}
 
 	@Override

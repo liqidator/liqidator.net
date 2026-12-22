@@ -8,7 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -16,13 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link UserRepositoryAdapter}; nothing outside this package sees entities.
  */
 interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
-
-	// Own transaction: a unique violation must not poison a caller's transaction.
-	@Override
-	@Transactional(propagation = Propagation.REQUIRES_NEW)
-	<S extends UserJpaEntity> S saveAndFlush(S entity);
-
-	Optional<UserJpaEntity> findByRegistrationId(UUID registrationId);
 
 	Optional<UserJpaEntity> findByIdAndDeletedAtIsNull(UUID id);
 

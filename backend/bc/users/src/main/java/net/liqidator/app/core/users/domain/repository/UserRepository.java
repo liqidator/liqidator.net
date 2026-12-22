@@ -12,11 +12,8 @@ import net.liqidator.app.core.users.domain.model.User;
  */
 public interface UserRepository {
 
-	/**
-	 * Stores the user unless the registration already has one; returns the id that is
-	 * stored.
-	 */
-	UUID insertOrFind(UUID registrationId, User user);
+	/** Stores a new user in the caller's transaction, or in its own if none is open. */
+	void insert(User user);
 
 	/** The user, unless the id is unknown or the user has been deleted. */
 	Optional<User> findActive(UUID id);

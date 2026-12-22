@@ -36,7 +36,7 @@ class UsersGrpcService extends UsersServiceGrpc.UsersServiceImplBase {
 	@Override
 	public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
 		reply(out, () -> {
-			var id = users.register(uuid(request.getRegistrationId(), "registration_id"), request.getEmail(),
+			var id = users.register("grpc", uuid(request.getRegistrationId(), "registration_id"), request.getEmail(),
 					request.getFirstName(), request.getLastName());
 			if (users.find(id).isEmpty()) { // a retried registration whose user was
 											// deleted since (USERS-004)

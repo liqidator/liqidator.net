@@ -20,9 +20,6 @@ class UserJpaEntity implements Persistable<UUID> {
 	@Id
 	private UUID id;
 
-	@Column(name = "registration_id", nullable = false, updatable = false)
-	private UUID registrationId;
-
 	@Column(nullable = false, length = 254)
 	private String email;
 
@@ -44,9 +41,8 @@ class UserJpaEntity implements Persistable<UUID> {
 	protected UserJpaEntity() {
 	}
 
-	UserJpaEntity(UUID registrationId, User user) {
+	UserJpaEntity(User user) {
 		this.id = user.id();
-		this.registrationId = registrationId;
 		this.email = user.email();
 		this.firstName = user.firstName();
 		this.lastName = user.lastName();

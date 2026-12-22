@@ -3,6 +3,8 @@ package net.liqidator.app.core;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.Map;
+import net.liqidator.app.shared.idempotency.IdempotentOperations;
+import net.liqidator.app.shared.idempotency.IdempotentOperationsFactory;
 import org.flywaydb.core.Flyway;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -70,6 +72,14 @@ class UsersPersistenceConfiguration {
 	JpaTransactionManager usersTransactionManager(
 			@Qualifier("usersEntityManagerFactory") EntityManagerFactory factory) {
 		return new JpaTransactionManager(factory);
+	}
+
+	@Bean
+	@DependsOn("usersFlyway") // the factory checks that the table exists
+	IdempotentOperations usersIdempotentOperations(IdempotentOperationsFactory factory,
+			HikariDataSource usersDataSource,
+			@Qualifier("usersTransactionManager") JpaTransactionManager transactionManager) {
+		return factory.create("users", usersDataSource, transactionManager);
 	}
 
 }

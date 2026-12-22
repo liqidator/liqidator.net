@@ -1,5 +1,6 @@
 plugins { id("org.springframework.boot") }
 dependencies {
+ implementation(project(":shared:libs:liqidator-idempotency-spring-boot-starter"))
  implementation(project(":bc:users"))
  implementation(project(":bc:identity"))
  implementation(project(":bc:authorization"))

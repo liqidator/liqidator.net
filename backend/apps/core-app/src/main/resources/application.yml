@@ -38,3 +38,6 @@ liqidator:
       jdbc-url: ${LIQIDATOR_USERS_DB_URL}
       username: ${LIQIDATOR_USERS_DB_USERNAME}
       password: ${LIQIDATOR_USERS_DB_PASSWORD}
+  # Idempotency keys (ARCHITECTURE-016): liqidator.reliability.idempotency.* is documented and validated in
+  # IdempotencyProperties of the idempotency starter; its defaults apply. wait-limit (default 2s) must stay below the
+  # BFF's liqidator.bff.core.deadline (default 5s). Env LIQIDATOR_RELIABILITY_IDEMPOTENCY_WAITLIMIT.

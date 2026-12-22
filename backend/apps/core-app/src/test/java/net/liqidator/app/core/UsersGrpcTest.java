@@ -92,7 +92,7 @@ class UsersGrpcTest extends UsersDatabaseTest {
 		assertThat(found.getEmail()).isEqualTo("ada@example.com");
 		assertThat(found.getFirstName()).isEqualTo("Ada");
 		assertThat(found.getLastName()).isEmpty();
-		assertThat(users.createUser(create(registrationId, "other@example.com", "", "")).getUserId())
+		assertThat(users.createUser(create(registrationId, "ada@example.com", "Ada", "")).getUserId())
 			.as("a retry returns the first user")
 			.isEqualTo(created);
 

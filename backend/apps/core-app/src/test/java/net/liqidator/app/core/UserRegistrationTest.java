@@ -10,6 +10,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import net.liqidator.app.core.users.api.UsersFacade;
 import net.liqidator.app.core.users.domain.repository.UserRepository;
+import net.liqidator.app.shared.idempotency.IdempotencyKeyReusedException;
 import net.liqidator.app.core.users.domain.model.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 @SpringBootTest
 class UserRegistrationTest extends UsersDatabaseTest {
 
+	private static final String CALLER = "test";
+
 	@Autowired
 	UsersFacade users;
 
@@ -30,29 +33,24 @@ class UserRegistrationTest extends UsersDatabaseTest {
 
 	@Test
 	void theAdapterMapsEveryField() {
-		var registrationId = UUID.randomUUID();
 		var user = User.register("map@example.com", null, "Lovelace");
 
-		assertThat(repository.insertOrFind(registrationId, user)).isEqualTo(user.id());
+		repository.insert(user);
+
 		var row = admin().sql("SELECT * FROM users.app_user WHERE id = ?").param(user.id()).query().singleRow();
-		assertThat(row).containsEntry("registration_id", registrationId)
-			.containsEntry("email", "map@example.com")
+		assertThat(row).containsEntry("email", "map@example.com")
 			.containsEntry("first_name", null)
 			.containsEntry("last_name", "Lovelace")
 			.containsEntry("deleted_at", null);
 	}
 
 	@Test
-	void anIntegrityErrorThatIsNotARetryIsRethrown() {
-		var user = User.register("twice@example.com", null, null);
-		repository.insertOrFind(UUID.randomUUID(), user);
+	void insertingTheSameIdTwiceFails() {
+		var user = User.register("same-id@example.com", null, null);
+		repository.insert(user);
 
-		assertThatThrownBy(() -> repository.insertOrFind(UUID.randomUUID(), user)) // same
-																					// userId,
-																					// new
-																					// registration
-			.isInstanceOf(DataIntegrityViolationException.class);
-		assertThat(countByEmail("twice@example.com")).isOne();
+		assertThatThrownBy(() -> repository.insert(user)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThat(countByEmail("same-id@example.com")).isOne();
 	}
 
 	@Test
@@ -72,7 +70,7 @@ class UserRegistrationTest extends UsersDatabaseTest {
 
 	@Test
 	void storesTheProfileUnderAGeneratedUserId() {
-		var userId = users.register(UUID.randomUUID(), " ada@example.com ", "Ada", null);
+		var userId = users.register(CALLER, UUID.randomUUID(), " ada@example.com ", "Ada", null);
 
 		var row = admin().sql("SELECT email, first_name, last_name FROM users.app_user WHERE id = ?")
 			.param(userId)
@@ -85,27 +83,69 @@ class UserRegistrationTest extends UsersDatabaseTest {
 
 	@Test
 	void usersMayShareAnEmail() {
-		var first = users.register(UUID.randomUUID(), "shared@example.com", null, null);
-		var second = users.register(UUID.randomUUID(), "shared@example.com", null, null);
+		var first = users.register(CALLER, UUID.randomUUID(), "shared@example.com", null, null);
+		var second = users.register(CALLER, UUID.randomUUID(), "shared@example.com", null, null);
 
 		assertThat(second).isNotEqualTo(first);
 		assertThat(countByEmail("shared@example.com")).isEqualTo(2);
 	}
 
 	@Test
-	void aRetryReturnsTheFirstUserUnchanged() {
-		var registrationId = UUID.randomUUID();
-		var first = users.register(registrationId, "retry@example.com", "First", null);
+	void aRepeatedRegistrationReturnsTheFirstUser() {
+		var key = UUID.randomUUID();
+		var first = users.register(CALLER, key, "retry@example.com", "First", null);
 
-		assertThat(users.register(registrationId, "changed@example.com", "Second", null)).isEqualTo(first);
+		assertThat(users.register(CALLER, key, " retry@example.com ", "First ", "")).isEqualTo(first);
 		assertThat(countByEmail("retry@example.com")).isOne();
-		assertThat(countByEmail("changed@example.com")).isZero();
+	}
+
+	@Test
+	void theSameKeyWithOtherDataIsRejected() {
+		var key = UUID.randomUUID();
+		users.register(CALLER, key, "one@example.com", null, null);
+
+		assertThatThrownBy(() -> users.register(CALLER, key, "two@example.com", null, null))
+			.isInstanceOf(IdempotencyKeyReusedException.class);
+		assertThat(countByEmail("two@example.com")).isZero();
+	}
+
+	@Test
+	void anotherCallerWithTheSameKeyCreatesAnotherUser() {
+		var key = UUID.randomUUID();
+
+		assertThat(users.register("a", key, "caller@example.com", null, null))
+			.isNotEqualTo(users.register("b", key, "caller@example.com", null, null));
+	}
+
+	@Test
+	void aLateRepetitionStillReturnsTheFirstUser() {
+		var key = UUID.randomUUID();
+		var first = users.register(CALLER, key, "late@example.com", null, null);
+		admin().sql("UPDATE users.idempotency_key SET created_at = now() - interval '5 years' WHERE key = ?")
+			.param(key)
+			.update();
+
+		assertThat(users.register(CALLER, key, "late@example.com", null, null)).isEqualTo(first);
+	}
+
+	@Test
+	void theUserIsNotStoredWithoutItsKey() {
+		admin().sql("ALTER TABLE users.idempotency_key ADD CONSTRAINT no_result CHECK (result IS NULL) NOT VALID")
+			.update();
+		try {
+			assertThatThrownBy(() -> users.register(CALLER, UUID.randomUUID(), "atomic@example.com", null, null))
+				.isInstanceOf(DataIntegrityViolationException.class);
+		}
+		finally {
+			admin().sql("ALTER TABLE users.idempotency_key DROP CONSTRAINT no_result").update();
+		}
+		assertThat(countByEmail("atomic@example.com")).isZero();
 	}
 
 	@Test
 	void concurrentRegistrationsCreateOneUser() throws Exception {
-		var registrationId = UUID.randomUUID();
-		Callable<UUID> register = () -> users.register(registrationId, "race@example.com", null, null);
+		var key = UUID.randomUUID();
+		Callable<UUID> register = () -> users.register(CALLER, key, "race@example.com", null, null);
 		var ids = new ArrayList<UUID>();
 		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 			for (var result : executor.invokeAll(java.util.Collections.nCopies(20, register))) {
@@ -121,9 +161,9 @@ class UserRegistrationTest extends UsersDatabaseTest {
 	void invalidInputStoresNothing() {
 		var before = count();
 
-		assertThatThrownBy(() -> users.register(UUID.randomUUID(), "not-an-address", null, null))
+		assertThatThrownBy(() -> users.register(CALLER, UUID.randomUUID(), "not-an-address", null, null))
 			.isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> users.register(null, "a@example.com", null, null))
+		assertThatThrownBy(() -> users.register(CALLER, null, "a@example.com", null, null))
 			.isInstanceOf(NullPointerException.class);
 		assertThat(count()).isEqualTo(before);
 	}
