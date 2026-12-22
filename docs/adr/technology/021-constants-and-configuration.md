@@ -2,6 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-17  
+**Amended:** 2026-12-22: configuration prefix of shared libraries (ARCHITECTURE-015).  
 **Scope:** Backend applications (`core-app`, `bff-app`), BC and BFF Gradle projects, the web frontend, local development and future Kubernetes/Helm deployment  
 **Supersedes:** none  
 **Related:** ARCHITECTURE-001, -005, -007, -011, -012, -013, -014; TECHNOLOGY-007, -013, -014, -017, -018, -020  
@@ -50,7 +51,7 @@ Rules:
 
 ### 4. Configuration ownership and binding (Java)
 - Each deployable owns its configuration entry point: one `application.yml` per app (Section 6).
-- Each module owns its configuration contract under its own prefix: `liqidator.<bc>.*` for a BC (even when, like the datasource, the BC's configuration is wired in `core-app` per TECHNOLOGY-014), `liqidator.bff.*` for the BFF. No module reads another module's prefix.
+- Each module owns its configuration contract under its own prefix: `liqidator.<bc>.*` for a BC (even when, like the datasource, the BC's configuration is wired in `core-app` per TECHNOLOGY-014), `liqidator.bff.*` for the BFF, `liqidator.<library group>.*` for a shared library (`liqidator.reliability.*`, ARCHITECTURE-015). No module reads another module's prefix.
 - New application configuration MUST be bound to a typed, immutable `@ConfigurationProperties` record with constructor binding, validated with Bean Validation (`@Validated`, `@NotNull`, `@Positive`, `@DurationMin` and the like), so invalid or missing values stop startup.
 - Properties records MUST NOT live in `domain` or `api`. They live in the layer of the adapter that consumes them (`infrastructure.*`), or in `application` when a use case needs an operational value; ARCHITECTURE-013 is unchanged. Domain code receives plain values or value objects through constructors or method parameters.
 - Production code MUST NOT use `@Value` for application configuration and MUST NOT read `System.getenv` or `System.getProperty`. Spring's externalized configuration is the only access path. Tests MAY use `@Value` to read test-context values.

@@ -37,4 +37,4 @@ Decisions: TECHNOLOGY-005, -006, -012, -014, -016; ARCHITECTURE-001, -009. Flywa
 - Generic soft delete or audit columns. Soft delete is a per-BC business rule today (USERS-004).
 - CQRS read models or a separate read database.
 - Distributed transactions or XA.
-- A schema shared between BCs, or any grant across schemas.
+- A schema shared between BCs, or any grant across schemas. Already decided: the insert-only grant on `outbox.outbox_record` (TECHNOLOGY-023).
