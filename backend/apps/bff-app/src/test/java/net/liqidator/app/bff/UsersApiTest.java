@@ -308,11 +308,23 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void malformedKeyIs400() throws Exception {
-		submit("not-a-uuid", body("ada@example.com")).andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.errors[0].field").value("Idempotency-Key"))
-			.andExpect(jsonPath("$.errors[0].code").value("idempotencyKeyInvalid"))
-			.andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("not-a-uuid"))));
+		// UUID.fromString would accept the shortened ones
+		for (var malformed : List.of("not-a-uuid", "1-1-1-1-1", "100000001-0-0-0-1")) {
+			submit(malformed, body("ada@example.com")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].field").value("Idempotency-Key"))
+				.andExpect(jsonPath("$.errors[0].code").value("idempotencyKeyInvalid"))
+				.andExpect(
+						content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(malformed))));
+		}
 		assertThat(CORE.authorizations).isEmpty();
+	}
+
+	@Test
+	void upperCaseKeyIsTheSameKey() throws Exception {
+		var key = UUID.randomUUID();
+		var first = userId(create(key).andExpect(status().isOk()));
+		var again = submit(key.toString().toUpperCase(java.util.Locale.ROOT), body("ada@example.com"));
+		assertThat(userId(again.andExpect(status().isOk()))).isEqualTo(first);
 	}
 
 	@Test

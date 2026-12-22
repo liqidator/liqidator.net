@@ -63,9 +63,9 @@ class UserManagementPageController {
 	}
 
 	@PostMapping("/actions/userSubmitted")
-	UserManagementUserSubmittedResponse userSubmitted(@RequestHeader(IDEMPOTENCY_KEY) UUID idempotencyKey,
+	UserManagementUserSubmittedResponse userSubmitted(@RequestHeader(IDEMPOTENCY_KEY) String idempotencyKey,
 			@Valid @RequestBody UserManagementUserSubmittedRequest request) {
-		var id = users.create(idempotencyKey, request.email(), orEmpty(request.firstName()),
+		var id = users.create(uuid(idempotencyKey), request.email(), orEmpty(request.firstName()),
 				orEmpty(request.lastName()));
 		return new UserManagementUserSubmittedResponse(ActionStatus.COMPLETED, Refresh.NONE,
 				new Navigation("user-detail", Map.of("userId", id.toString())));
@@ -76,6 +76,22 @@ class UserManagementPageController {
 			@Valid @RequestBody UserManagementDeleteRequestedRequest request) {
 		users.delete(UUID.fromString(request.userId()));
 		return new UserManagementDeleteRequestedResponse(ActionStatus.COMPLETED, Refresh.PAGE);
+	}
+
+	/**
+	 * Only the full 36-character form: UUID.fromString alone also accepts "1-1-1-1-1".
+	 */
+	private static UUID uuid(String key) {
+		try {
+			var uuid = UUID.fromString(key);
+			if (uuid.toString().equalsIgnoreCase(key)) {
+				return uuid;
+			}
+		}
+		catch (IllegalArgumentException e) {
+			// reported below like every other malformed key
+		}
+		throw new InvalidIdempotencyKeyException();
 	}
 
 	private static UserSummary summary(GetUserResponse user) {

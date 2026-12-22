@@ -10,7 +10,6 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * One place that turns the core's gRPC status and the session state into the HTTP errors
@@ -61,19 +60,19 @@ class GrpcErrorMapping {
 
 	@ExceptionHandler(MissingRequestHeaderException.class)
 	ProblemDetail missingHeader(MissingRequestHeaderException e) {
-		return header(e, e.getHeaderName(), "idempotencyKeyMissing", "is required");
+		return idempotencyKey("idempotencyKeyMissing", "is required"); // the only
+																		// required header
 	}
 
-	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
-	ProblemDetail malformedArgument(MethodArgumentTypeMismatchException e) {
-		return header(e, e.getName(), "idempotencyKeyInvalid", "must be a UUID");
+	@ExceptionHandler(InvalidIdempotencyKeyException.class)
+	ProblemDetail invalidIdempotencyKey(InvalidIdempotencyKeyException e) {
+		return idempotencyKey("idempotencyKeyInvalid", "must be a UUID");
 	}
 
-	private ProblemDetail header(Exception e, String name, String code, String message) {
-		var problem = badRequest(e);
-		if (UserManagementPageController.IDEMPOTENCY_KEY.equals(name)) {
-			problem.setProperty("errors", List.of(new FieldProblem(name, code, message)));
-		}
+	private static ProblemDetail idempotencyKey(String code, String message) {
+		var problem = problem(HttpStatus.BAD_REQUEST, "The request is malformed");
+		problem.setProperty("errors",
+				List.of(new FieldProblem(UserManagementPageController.IDEMPOTENCY_KEY, code, message)));
 		return problem;
 	}
 
