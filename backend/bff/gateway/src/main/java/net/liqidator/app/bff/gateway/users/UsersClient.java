@@ -50,9 +50,9 @@ class UsersClient {
 		this.deadline = core.deadline();
 	}
 
-	UUID create(UUID registrationId, String email, String firstName, String lastName) {
+	UUID create(UUID idempotencyKey, String email, String firstName, String lastName) {
 		var request = CreateUserRequest.newBuilder()
-			.setRegistrationId(registrationId.toString())
+			.setIdempotencyKey(idempotencyKey.toString())
 			.setEmail(email)
 			.setFirstName(firstName)
 			.setLastName(lastName)

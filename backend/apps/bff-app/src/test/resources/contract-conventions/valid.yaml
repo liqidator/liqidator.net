@@ -27,6 +27,8 @@ paths:
   /api/things/v1/pages/thing-list/actions/thingAdded:
     post:
       operationId: thingListThingAdded
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         content:
           application/json:
@@ -45,6 +47,12 @@ paths:
         '403':
           description: framework paths are not checked
 components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
   responses:
     BadRequest:
       description: bad

@@ -39,11 +39,15 @@ paths:
       tags: [users]
       operationId: userManagementUserSubmitted
       summary: The create form was submitted
-      description: Safe to repeat per `registrationId`, which returns the first user. If that user has since been deleted the answer is `409` with code `registrationDeleted`.
+      description: |
+        Safe to repeat with the same `Idempotency-Key`, which returns the first user (ARCHITECTURE-016). The client creates
+        one key per user it wants to create, keeps it when it sends the unchanged form again, and creates a new one when
+        the form changes. After a `502` or `504` the outcome is unknown; repeat the request with the same key.
       security:
         - session: []
       parameters:
         - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -64,7 +68,9 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          $ref: '#/components/responses/RegistrationDeleted'
+          $ref: '#/components/responses/UserSubmittedConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
         '502':
           $ref: '#/components/responses/BadGateway'
         '504':
@@ -234,6 +240,14 @@ components:
       description: The value of the `XSRF-TOKEN` cookie (Angular's HttpClient sends it).
       schema:
         type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A UUID that identifies one intended action. A missing or malformed key is a `400` with code `idempotencyKeyMissing` or `idempotencyKeyInvalid` in `errors`.
+      schema:
+        type: string
+        format: uuid
   schemas:
     ImmutableIdentifier:
       type: string
@@ -277,12 +291,9 @@ components:
           description: Absent when not set.
     UserManagementUserSubmittedRequest:
       type: object
-      required: [registrationId, email]
+      required: [email]
       additionalProperties: false
       properties:
-        registrationId:
-          $ref: '#/components/schemas/ImmutableIdentifier'
-          description: A UUID the client generates once per form; makes a retry safe.
         email:
           type: string
           maxLength: 254
@@ -380,7 +391,7 @@ components:
           type: string
         code:
           type: string
-          description: Set on a business error, for example `registrationDeleted`.
+          description: Set on a business error, for example `userDeleted`.
         errors:
           type: array
           description: Set on a validation error.
@@ -411,8 +422,16 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    RegistrationDeleted:
-      description: The user created by this `registrationId` has been deleted.
+    IdempotencyKeyReused:
+      description: Code `idempotencyKeyReused`. The key was already used for a request with other data.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UserSubmittedConflict:
+      description: |
+        Code `userDeleted`: the user created with this key has been deleted since; a new key creates a new user.
+        Code `requestInProgress`: the first request with this key is still running; repeat it with the same key.
       content:
         application/problem+json:
           schema:

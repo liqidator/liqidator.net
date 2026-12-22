@@ -1,13 +1,16 @@
 package net.liqidator.app.bff.gateway.users;
 
 import io.grpc.StatusRuntimeException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * One place that turns the core's gRPC status and the session state into the HTTP errors
@@ -21,7 +24,10 @@ class GrpcErrorMapping {
 		return switch (e.getStatus().getCode()) {
 			case INVALID_ARGUMENT -> problem(HttpStatus.BAD_REQUEST, "The core rejected the request");
 			case NOT_FOUND -> problem(HttpStatus.NOT_FOUND, "No such user");
-			case FAILED_PRECONDITION -> registrationDeleted();
+			case FAILED_PRECONDITION -> business(HttpStatus.CONFLICT, "The created user was deleted", "userDeleted");
+			case ALREADY_EXISTS -> business(HttpStatus.UNPROCESSABLE_CONTENT,
+					"The idempotency key was used for a different request", "idempotencyKeyReused");
+			case ABORTED -> business(HttpStatus.CONFLICT, "The first request is still running", "requestInProgress");
 			case DEADLINE_EXCEEDED -> problem(HttpStatus.GATEWAY_TIMEOUT, "The core did not answer in time");
 			// UNAUTHENTICATED included: the session is valid, so the BFF-core link is at
 			// fault; a 401 would loop the login.
@@ -53,9 +59,27 @@ class GrpcErrorMapping {
 		return problem(HttpStatus.BAD_REQUEST, "The request is malformed");
 	}
 
-	private static ProblemDetail registrationDeleted() {
-		var problem = problem(HttpStatus.CONFLICT, "The user of this registration was deleted");
-		problem.setProperty("code", "registrationDeleted");
+	@ExceptionHandler(MissingRequestHeaderException.class)
+	ProblemDetail missingHeader(MissingRequestHeaderException e) {
+		return header(e, e.getHeaderName(), "idempotencyKeyMissing", "is required");
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	ProblemDetail malformedArgument(MethodArgumentTypeMismatchException e) {
+		return header(e, e.getName(), "idempotencyKeyInvalid", "must be a UUID");
+	}
+
+	private ProblemDetail header(Exception e, String name, String code, String message) {
+		var problem = badRequest(e);
+		if (UserManagementPageController.IDEMPOTENCY_KEY.equals(name)) {
+			problem.setProperty("errors", List.of(new FieldProblem(name, code, message)));
+		}
+		return problem;
+	}
+
+	private static ProblemDetail business(HttpStatus status, String title, String code) {
+		var problem = problem(status, title);
+		problem.setProperty("code", code);
 		return problem;
 	}
 

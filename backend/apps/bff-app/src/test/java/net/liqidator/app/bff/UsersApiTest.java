@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,18 +110,23 @@ class UsersApiTest extends BffTestSupport {
 
 	private static final String DETAIL_DELETE = DETAIL + "/actions/deleteRequested";
 
-	private static String body(Object registration, String email) {
+	private static String body(String email) {
 		return """
-				{"registrationId":"%s","email":"%s","firstName":"Ada","lastName":"Lovelace"}""".formatted(registration,
-				email);
+				{"email":"%s","firstName":"Ada","lastName":"Lovelace"}""".formatted(email);
+	}
+
+	private ResultActions submit(Object key, String json) throws Exception {
+		return mvc.perform(as(writing(post(SUBMITTED)), false).header("Idempotency-Key", key)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(json));
 	}
 
 	private ResultActions act(String url, String json) throws Exception {
 		return mvc.perform(as(writing(post(url)), false).contentType(MediaType.APPLICATION_JSON).content(json));
 	}
 
-	private ResultActions create(UUID registration) throws Exception {
-		return act(SUBMITTED, body(registration, "ada@example.com"));
+	private ResultActions create(UUID key) throws Exception {
+		return submit(key, body("ada@example.com"));
 	}
 
 	private ResultActions delete(String url, Object userId) throws Exception {
@@ -152,13 +158,13 @@ class UsersApiTest extends BffTestSupport {
 		// outside the contract: a first call has no XSRF cookie to copy
 		mvc.perform(post(SUBMITTED).cookie(SESSION_COOKIE)
 			.contentType(MediaType.APPLICATION_JSON)
-			.content(body(UUID.randomUUID(), "ada@example.com"))).andExpect(status().isUnauthorized());
+			.content(body("ada@example.com"))).andExpect(status().isUnauthorized());
 	}
 
 	@Test
 	void postWithoutCsrfIs403() throws Exception {
-		mvc.perform(as(post(SUBMITTED), false).contentType(MediaType.APPLICATION_JSON)
-			.content(body(UUID.randomUUID(), "ada@example.com"))).andExpect(status().isForbidden());
+		mvc.perform(as(post(SUBMITTED), false).contentType(MediaType.APPLICATION_JSON).content(body("ada@example.com")))
+			.andExpect(status().isForbidden());
 		assertThat(CORE.authorizations).isEmpty();
 	}
 
@@ -179,9 +185,7 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void userWithoutNamesOmitsThemInTheResponse() throws Exception {
-		var created = act(SUBMITTED,
-				"{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"bare@example.com\"}")
-			.andExpect(status().isOk());
+		var created = submit(UUID.randomUUID(), "{\"email\":\"bare@example.com\"}").andExpect(status().isOk());
 		detail(userId(created)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.firstName").doesNotExist())
 			.andExpect(jsonPath("$.lastName").doesNotExist())
@@ -189,10 +193,10 @@ class UsersApiTest extends BffTestSupport {
 	}
 
 	@Test
-	void doubleSubmitWithSameRegistrationIdReturnsSameUserId() throws Exception {
-		var registration = UUID.randomUUID();
-		assertThat(userId(create(registration).andExpect(status().isOk())))
-			.isEqualTo(userId(create(registration).andExpect(status().isOk())));
+	void doubleSubmitWithSameKeyReturnsSameUserId() throws Exception {
+		var key = UUID.randomUUID();
+		assertThat(userId(create(key).andExpect(status().isOk())))
+			.isEqualTo(userId(create(key).andExpect(status().isOk())));
 	}
 
 	@Test
@@ -251,7 +255,7 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void invalidEmailNamesTheField() throws Exception {
-		act(SUBMITTED, body(UUID.randomUUID(), "not-an-address")).andExpect(status().isBadRequest())
+		submit(UUID.randomUUID(), body("not-an-address")).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors.length()").value(1))
 			.andExpect(jsonPath("$.errors[0].field").value("email"))
 			.andExpect(jsonPath("$.errors[0].code").value("emailAddress"))
@@ -261,10 +265,9 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void unreadableBodyIs400() throws Exception {
-		act(SUBMITTED, "{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"a@b\",\"admin\":true}")
-			.andExpect(status().isBadRequest())
+		submit(UUID.randomUUID(), "{\"email\":\"a@b\",\"admin\":true}").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors").doesNotExist());
-		act(SUBMITTED, "{").andExpect(status().isBadRequest());
+		submit(UUID.randomUUID(), "{").andExpect(status().isBadRequest());
 		assertThat(CORE.authorizations).isEmpty();
 	}
 
@@ -286,12 +289,54 @@ class UsersApiTest extends BffTestSupport {
 	}
 
 	@Test
-	void deletedRegistrationRetryIs409WithItsCode() throws Exception {
-		var registration = UUID.randomUUID();
-		delete(LIST_DELETE, userId(create(registration))).andExpect(status().isOk());
-		create(registration).andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value("registrationDeleted"))
+	void repeatingAfterDeletionIs409WithItsCode() throws Exception {
+		var key = UUID.randomUUID();
+		delete(LIST_DELETE, userId(create(key))).andExpect(status().isOk());
+		create(key).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("userDeleted"))
 			.andExpect(openApi().isValid(SPEC));
+	}
+
+	@Test
+	void missingKeyIs400() throws Exception {
+		act(SUBMITTED, body("ada@example.com")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.length()").value(1))
+			.andExpect(jsonPath("$.errors[0].field").value("Idempotency-Key"))
+			.andExpect(jsonPath("$.errors[0].code").value("idempotencyKeyMissing"));
+		assertThat(CORE.authorizations).isEmpty();
+	}
+
+	@Test
+	void malformedKeyIs400() throws Exception {
+		submit("not-a-uuid", body("ada@example.com")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors[0].field").value("Idempotency-Key"))
+			.andExpect(jsonPath("$.errors[0].code").value("idempotencyKeyInvalid"))
+			.andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("not-a-uuid"))));
+		assertThat(CORE.authorizations).isEmpty();
+	}
+
+	@Test
+	void reusedKeyIs422() throws Exception {
+		var key = UUID.randomUUID();
+		create(key).andExpect(status().isOk());
+		submit(key, body("other@example.com")).andExpect(status().is(422))
+			.andExpect(jsonPath("$.code").value("idempotencyKeyReused"))
+			.andExpect(openApi().isValid(SPEC));
+	}
+
+	@Test
+	void requestInProgressIs409() throws Exception {
+		CORE.failure = Status.ABORTED;
+		create(UUID.randomUUID()).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("requestInProgress"))
+			.andExpect(openApi().isValid(SPEC));
+	}
+
+	@Test
+	void registrationIdInTheBodyIs400() throws Exception {
+		submit(UUID.randomUUID(), "{\"registrationId\":\"" + UUID.randomUUID() + "\",\"email\":\"a@b\"}")
+			.andExpect(status().isBadRequest());
+		assertThat(CORE.authorizations).isEmpty();
 	}
 
 	@Test
