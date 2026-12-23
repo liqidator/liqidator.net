@@ -87,7 +87,7 @@ class RegistrationApiTest extends BffTestSupport {
 
 	@ParameterizedTest
 	@CsvSource({ "ABORTED, 409, requestInProgress", "DEADLINE_EXCEEDED, 504,", "UNAVAILABLE, 502,",
-			"UNAUTHENTICATED, 502," })
+			"UNAUTHENTICATED, 502,", "INVALID_ARGUMENT, 502," })
 	void failuresOfTheCore(Status.Code code, int http, String problemCode) throws Exception {
 		CORE.failure = code.toStatus();
 

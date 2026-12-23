@@ -8,7 +8,7 @@ Links accounts of the identity provider (issuer and subject) to users (IDENTITY-
 | `NOT_STARTED` | the login has a verified email | `completeLogin` creates the user |
 | `EMAIL_REQUIRED` | no verified email | `submitEmail` sends a code |
 | `CODE_SENT` | a code was sent | `submitCode`, or `submitEmail` for a new code |
-| `COMPLETING` | interrupted | `completeLogin` continues with the saved data |
+| `COMPLETING` | interrupted, or the login got a verified email while a code was pending | `completeLogin` continues with the saved data, or in the second case with the login's |
 | `REGISTERED` | linked | |
 | `USER_DELETED` | the linked user was deleted | nothing; no new user |
 

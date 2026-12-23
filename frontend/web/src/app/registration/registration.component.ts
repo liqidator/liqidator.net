@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ActionResponse, navigateTo } from '../page-navigation';
 import { problemCode } from '../problem';
@@ -19,13 +19,12 @@ const REFUSALS = new Map([
   selector: 'app-registration',
   template: `
     <h1>Welcome</h1>
+    <!-- Always there, so that screen readers announce a new text. -->
+    <p role="status">{{ view() === 'CODE_SENT' ? notice() : '' }}</p>
     @if (failed()) {
       <p role="alert" class="error">Could not finish your registration.</p>
       <button type="button" (click)="load()">Try again</button>
     } @else {
-      @if (notice()) {
-        <p role="status" class="notice">{{ notice() }}</p>
-      }
       @if (error()) {
         <p role="alert" class="error">{{ error() }}</p>
       }
@@ -39,6 +38,9 @@ const REFUSALS = new Map([
             </label>
             <button type="submit" [disabled]="busy()">Send code</button>
           </form>
+          @if (state() === 'CODE_SENT') {
+            <button type="button" [disabled]="busy()" (click)="keepEmail()">Back to the code</button>
+          }
         }
         @case ('CODE_SENT') {
           <p>
@@ -74,6 +76,8 @@ const REFUSALS = new Map([
 export class RegistrationComponent implements OnInit {
   private readonly api = inject(RegistrationApi);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly state = signal<RegistrationState | null>(null);
   /** The page or the last step could not be loaded; there is nothing to correct in the form. */
@@ -91,7 +95,7 @@ export class RegistrationComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
+  load(nextStep = false): void {
     this.failed.set(false);
     this.api.registrationPage().subscribe({
       next: ({ state, email }) => {
@@ -100,7 +104,8 @@ export class RegistrationComponent implements OnInit {
         this.state.set(state);
         this.email.set(email ?? '');
         this.sentTo.set(email ?? '');
-        if (state === 'REGISTERED') navigateTo(this.router, { page: 'user-management' });
+        if (nextStep) this.focusField();
+        if (state === 'REGISTERED') navigateTo(this.router, { page: 'user-management' }, { replaceUrl: true });
         else if (state === 'NOT_STARTED' || state === 'COMPLETING') this.complete();
       },
       error: (e: HttpErrorResponse) => this.fail(e),
@@ -114,6 +119,14 @@ export class RegistrationComponent implements OnInit {
   changeEmail(): void {
     this.clearMessages();
     this.changingEmail.set(true);
+    this.focusField();
+  }
+
+  keepEmail(): void {
+    this.clearMessages();
+    this.email.set(this.sentTo());
+    this.changingEmail.set(false);
+    this.focusField();
   }
 
   submitEmail(): void {
@@ -121,8 +134,9 @@ export class RegistrationComponent implements OnInit {
     this.api.registrationEmailSubmitted({ email: this.email().trim() }).subscribe({
       next: () => {
         this.code.set('');
-        this.notice.set('Check your inbox. Only the newest code works.');
-        this.load();
+        // Within a minute the core sends no second code, and its answer does not tell.
+        this.notice.set('Check your inbox and use the newest code. We send at most one code a minute.');
+        this.load(true);
       },
       error: (e: HttpErrorResponse) => this.refuse(e, 'Enter a valid email address, such as name@example.com.'),
     });
@@ -145,7 +159,12 @@ export class RegistrationComponent implements OnInit {
 
   private proceed(response: ActionResponse): void {
     if (response.refresh === 'PAGE') this.load();
-    else if (!navigateTo(this.router, response.navigation)) this.failed.set(true);
+    else if (!navigateTo(this.router, response.navigation, { replaceUrl: true })) this.failed.set(true);
+  }
+
+  /** The button that had the focus is gone with its step. */
+  private focusField(): void {
+    afterNextRender(() => this.host.nativeElement.querySelector('input')?.focus(), { injector: this.injector });
   }
 
   private start(): void {

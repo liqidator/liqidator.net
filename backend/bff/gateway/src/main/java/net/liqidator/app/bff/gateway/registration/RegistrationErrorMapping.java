@@ -17,7 +17,6 @@ class RegistrationErrorMapping {
 	@ExceptionHandler(StatusRuntimeException.class)
 	ProblemDetail grpc(StatusRuntimeException e) {
 		return switch (e.getStatus().getCode()) {
-			case INVALID_ARGUMENT -> ValidationProblem.malformed();
 			case ABORTED -> business("The registration is still running", "requestInProgress");
 			case DEADLINE_EXCEEDED -> problem(HttpStatus.GATEWAY_TIMEOUT, "The core did not answer in time");
 			// UNAUTHENTICATED included, as for the users pages: a 401 would loop the
@@ -44,8 +43,8 @@ class RegistrationErrorMapping {
 		return ValidationProblem.of(e);
 	}
 
-	@ExceptionHandler(HttpMessageNotReadableException.class)
-	ProblemDetail unreadable(HttpMessageNotReadableException e) {
+	@ExceptionHandler({ HttpMessageNotReadableException.class, InvalidInputException.class })
+	ProblemDetail malformed(Exception e) {
 		return ValidationProblem.malformed();
 	}
 

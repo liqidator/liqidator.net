@@ -88,6 +88,7 @@ describe('first login', () => {
     email.flush({ status: 'ACCEPTED', refresh: 'PAGE' }, { status: 202, statusText: 'Accepted' });
     (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
     expect(text()).toContain('ada@example.com');
+    await vi.waitFor(() => expect(document.activeElement).toBe(element().querySelector('input[name=code]')));
 
     type('code', ' 012 345 ');
     submit();
@@ -128,7 +129,7 @@ describe('first login', () => {
     click('Send a new code');
     (await request(EMAIL_SUBMITTED)).flush({ status: 'ACCEPTED', refresh: 'PAGE' });
     (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
-    expect(text()).toContain('Only the newest code works');
+    expect(text()).toContain('at most one code a minute');
     expect(text()).not.toContain('Try again tomorrow');
   });
 
@@ -151,6 +152,53 @@ describe('first login', () => {
     (await request(EMAIL_SUBMITTED)).flush({ status: 'ACCEPTED', refresh: 'PAGE' });
     (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
     expect(text()).toContain('We sent a 6-digit code to ada@example.com');
+  });
+
+  it('thePersonCanGoBackToAValidCode', async () => {
+    const { router, request, element, text, type, click, submit } = await open('/registration');
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+
+    click('Use another address');
+    await vi.waitFor(() => expect(document.activeElement).toBe(element().querySelector('input[name=email]')));
+    type('email', 'other@example.com');
+    submit();
+    (await request(EMAIL_SUBMITTED)).flush({ code: 'tooManyCodes' }, { status: 409, statusText: 'Conflict' });
+    click('Back to the code');
+
+    expect(text()).not.toContain('Try again tomorrow');
+    type('code', '012345');
+    submit();
+    (await request(CODE_SUBMITTED)).flush({}, { status: 504, statusText: 'Gateway Timeout' });
+    expect(text()).toContain('did not work');
+
+    // The answer was lost, but the code was accepted.
+    submit();
+    const again = await request(CODE_SUBMITTED);
+    expect(again.request.body).toEqual({ code: '012345' });
+    again.flush({ status: 'COMPLETED', refresh: 'NONE', navigation: { page: 'user-management' } });
+    (await request(PAGE)).flush({ state: 'REGISTERED' });
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+  });
+
+  it('withoutASessionASubmitStartsTheLogin', async () => {
+    const { login, request, element, type, submit } = await open('/registration');
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+    type('code', '012345');
+    submit();
+    (await request(CODE_SUBMITTED)).flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(login).toHaveBeenCalledWith(LOGIN_URL);
+    expect(element().querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('aFailedReloadAfterASentCodeOffersAnotherTry', async () => {
+    const { request, text, click } = await open('/registration');
+    (await request(PAGE)).flush({ state: 'EMAIL_REQUIRED', email: 'ada@example.com' });
+    click('Send code');
+    (await request(EMAIL_SUBMITTED)).flush({ status: 'ACCEPTED', refresh: 'PAGE' });
+    (await request(PAGE)).flush({}, { status: 502, statusText: 'Bad Gateway' });
+    click('Try again');
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+    expect(text()).toContain('We sent a 6-digit code');
   });
 
   it('aDeletedUserIsToldSo', async () => {

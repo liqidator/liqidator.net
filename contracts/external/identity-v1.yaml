@@ -300,7 +300,7 @@ components:
             $ref: '#/components/schemas/Problem'
     CodeSubmittedConflict:
       description: |
-        Code `codeWrong`: another attempt is possible. Codes `codeExpired` (after 15 minutes) and `tooManyAttempts` (after
+        Code `codeWrong`: the code does not match; after the fifth time only `tooManyAttempts` follows. Codes `codeExpired` (after 15 minutes) and `tooManyAttempts` (after
         5): a new code is needed. Code `requestInProgress`: repeat the request.
       content:
         application/problem+json:
