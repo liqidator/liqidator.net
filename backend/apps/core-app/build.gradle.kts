@@ -1,6 +1,7 @@
 plugins { id("org.springframework.boot") }
 dependencies {
  implementation(project(":shared:libs:liqidator-idempotency-spring-boot-starter"))
+ implementation(project(":shared:libs:liqidator-outbox-spring-boot-starter"))
  implementation(project(":bc:users"))
  implementation(project(":bc:identity"))
  implementation(project(":bc:authorization"))
@@ -22,6 +23,8 @@ dependencies {
  testImplementation(libs.archunit)
  testImplementation(libs.spring.jdbc)
  testImplementation(libs.testcontainers.postgresql)
+ testImplementation(libs.testcontainers)
+ testImplementation(libs.spring.boot.mail)
  testImplementation(libs.grpc.inprocess)
  testImplementation(project(":shared:contracts:users-v1"))
  testImplementation(project(":shared:contracts:identity-v1"))

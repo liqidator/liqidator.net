@@ -12,6 +12,7 @@ grpc = "1.84.1"
 protobuf-gradle-plugin = "0.10.1" # latest on the plugin portal 2026-12-15; advisories not yet checked
 spring-javaformat = "0.0.48" # latest on Maven Central 2026-12-16; advisories not yet checked
 openapi-validator = "3.0.0" # test only, validates BFF responses against contracts/external; latest 2026-12-15, advisories not yet checked
+namastack-outbox = "2.1.0" # TECHNOLOGY-023; built on Boot 4.2.0; advisories checked 2026-12-23; every upgrade must pass OutboxTest
 archunit = "1.5.1" # test only, architecture rules (TECHNOLOGY-021); same version spring-modulith 2.2.0 brings in
 
 [libraries]
@@ -28,6 +29,11 @@ spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 spring-security-oauth2-jose = { module = "org.springframework.security:spring-security-oauth2-jose" } # the caller in the validated token (ARCHITECTURE-016)
+spring-boot-mail = { module = "org.springframework.boot:spring-boot-starter-mail" } # SMTP, only in Notifications (TECHNOLOGY-025); advisories checked 2026-12-23
+angus-mail = { module = "org.eclipse.angus:angus-mail" } # the mail starter's SMTP library, for its error codes
+namastack-outbox-api = { module = "io.namastack:namastack-outbox-api", version.ref = "namastack-outbox" }
+namastack-outbox-starter-jdbc = { module = "io.namastack:namastack-outbox-starter-jdbc", version.ref = "namastack-outbox" }
+testcontainers = { module = "org.testcontainers:testcontainers" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
 lombok = { module = "org.projectlombok:lombok" } # version from the Boot BOM; compile-time only (TECHNOLOGY-019)
 hikari = { module = "com.zaxxer:HikariCP" }

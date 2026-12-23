@@ -9,9 +9,10 @@ import java.util.concurrent.Executors;
 import net.liqidator.app.core.identity.api.ExternalLogin;
 import net.liqidator.app.core.identity.api.IdentityFacade;
 import net.liqidator.app.core.identity.api.RegistrationState;
+import net.liqidator.app.core.identity.domain.exception.ConcurrentRegistrationException;
 import net.liqidator.app.core.identity.domain.model.ExternalAccount;
 import net.liqidator.app.core.identity.domain.model.PendingRegistration;
-import net.liqidator.app.core.identity.domain.model.VerifiedProfile;
+import net.liqidator.app.core.identity.domain.model.Profile;
 import net.liqidator.app.core.identity.domain.repository.RegistrationRepository;
 import net.liqidator.app.core.users.api.UserProfile;
 import net.liqidator.app.core.users.api.UsersFacade;
@@ -45,11 +46,11 @@ class FirstLoginTest extends UsersDatabaseTest {
 
 	@Test
 	void aVerifiedEmailCreatesAndLinksTheUser() {
-		assertThat(identity.registration(login("Ada"))).isEqualTo(RegistrationState.NOT_STARTED);
+		assertThat(identity.registration(login("Ada")).state()).isEqualTo(RegistrationState.NOT_STARTED);
 
 		assertThat(identity.completeLogin(login("Ada"))).isEqualTo(RegistrationState.REGISTERED);
 
-		assertThat(identity.registration(login("Ada"))).isEqualTo(RegistrationState.REGISTERED);
+		assertThat(identity.registration(login("Ada")).state()).isEqualTo(RegistrationState.REGISTERED);
 		assertThat(users.find(linkedUser())).contains(new UserProfile(linkedUser(), email, "Ada", "Lovelace"));
 		assertThat(pendingRows()).isZero();
 	}
@@ -73,7 +74,7 @@ class FirstLoginTest extends UsersDatabaseTest {
 				new ExternalLogin(ISSUER, subject, null, true, "Ada", null),
 				new ExternalLogin(ISSUER, subject, " ", true, "Ada", null),
 				new ExternalLogin(ISSUER, subject, "not-an-address", true, "Ada", null) }) {
-			assertThat(identity.registration(login)).isEqualTo(RegistrationState.EMAIL_REQUIRED);
+			assertThat(identity.registration(login).state()).isEqualTo(RegistrationState.EMAIL_REQUIRED);
 			assertThat(identity.completeLogin(login)).isEqualTo(RegistrationState.EMAIL_REQUIRED);
 		}
 		assertThat(pendingRows()).isZero();
@@ -104,7 +105,7 @@ class FirstLoginTest extends UsersDatabaseTest {
 	@Test
 	void aStopBeforeTheUserIsCreatedContinuesWithTheStoredData() {
 		registrations.insertPending(pending());
-		assertThat(identity.registration(login("Augusta"))).isEqualTo(RegistrationState.COMPLETING);
+		assertThat(identity.registration(login("Augusta")).state()).isEqualTo(RegistrationState.COMPLETING);
 
 		assertThat(identity.completeLogin(login("Augusta"))).isEqualTo(RegistrationState.REGISTERED);
 
@@ -126,15 +127,29 @@ class FirstLoginTest extends UsersDatabaseTest {
 
 	@Test
 	void linkingAndRemovingThePendingRegistrationAreOneTransaction() {
-		identity.completeLogin(login("Ada"));
 		var pending = pending();
 		registrations.insertPending(pending);
+		admin()
+			.sql("INSERT INTO identity.external_account (issuer, subject, user_id, linked_at) VALUES (?, ?, ?, now())")
+			.params(ISSUER, subject, UUID.randomUUID())
+			.update();
 
 		// The account is already linked, so the insert of the link fails.
 		assertThatThrownBy(() -> registrations.complete(pending, UUID.randomUUID(), java.time.Instant.now()))
 			.isInstanceOf(DataIntegrityViolationException.class);
 
 		assertThat(pendingRows()).isOne();
+	}
+
+	@Test
+	void aLinkedAccountGetsNoSecondRegistration() {
+		// What a parallel request saves when the first has just finished.
+		identity.completeLogin(login("Ada"));
+
+		assertThatThrownBy(() -> registrations.insertPending(pending()))
+			.isInstanceOf(ConcurrentRegistrationException.class);
+
+		assertThat(pendingRows()).isZero();
 	}
 
 	@Test
@@ -159,7 +174,7 @@ class FirstLoginTest extends UsersDatabaseTest {
 		identity.completeLogin(login("Ada"));
 		users.delete(linkedUser());
 
-		assertThat(identity.registration(login("Ada"))).isEqualTo(RegistrationState.USER_DELETED);
+		assertThat(identity.registration(login("Ada")).state()).isEqualTo(RegistrationState.USER_DELETED);
 		assertThat(identity.completeLogin(login("Ada"))).isEqualTo(RegistrationState.USER_DELETED);
 		assertThat(usersWithEmail()).isOne(); // the deleted row
 	}
@@ -190,8 +205,8 @@ class FirstLoginTest extends UsersDatabaseTest {
 	}
 
 	private PendingRegistration pending() {
-		return PendingRegistration.start(new ExternalAccount(ISSUER, subject),
-				new VerifiedProfile(email, "Ada", "Lovelace"), java.time.Instant.now());
+		return PendingRegistration.verified(new ExternalAccount(ISSUER, subject), new Profile(email, "Ada", "Lovelace"),
+				java.time.Instant.now());
 	}
 
 	private UUID linkedUser() {

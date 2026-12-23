@@ -8,6 +8,7 @@ services:
       POSTGRES_PASSWORD: ${LIQIDATOR_POSTGRES_ADMIN_PASSWORD:?copy .env.example to .env}
       LIQIDATOR_USERS_DB_PASSWORD: ${LIQIDATOR_USERS_DB_PASSWORD:?copy .env.example to .env}
       LIQIDATOR_IDENTITY_DB_PASSWORD: ${LIQIDATOR_IDENTITY_DB_PASSWORD:?add it to .env, see .env.example}
+      LIQIDATOR_OUTBOX_DB_PASSWORD: ${LIQIDATOR_OUTBOX_DB_PASSWORD:?add it to .env, see .env.example}
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       # TECHNOLOGY-014: roles and schemas are provisioned by an administrator, not by the application.
@@ -17,6 +18,10 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d liqidator"]
       interval: 3s
       retries: 20
+
+  mailpit: # catches every email the core sends; nothing leaves this machine
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 # v1.35.1
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
   keycloak:
     image: quay.io/keycloak/keycloak@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222 # 26.8.3

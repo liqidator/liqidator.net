@@ -10,9 +10,16 @@ import net.liqidator.app.contracts.identity.v1.CompleteLoginResponse;
 import net.liqidator.app.contracts.identity.v1.GetRegistrationRequest;
 import net.liqidator.app.contracts.identity.v1.GetRegistrationResponse;
 import net.liqidator.app.contracts.identity.v1.IdentityServiceGrpc;
+import net.liqidator.app.contracts.identity.v1.RegistrationRefusal;
 import net.liqidator.app.contracts.identity.v1.RegistrationState;
+import net.liqidator.app.contracts.identity.v1.SubmitCodeRequest;
+import net.liqidator.app.contracts.identity.v1.SubmitCodeResponse;
+import net.liqidator.app.contracts.identity.v1.SubmitEmailRequest;
+import net.liqidator.app.contracts.identity.v1.SubmitEmailResponse;
 import net.liqidator.app.core.identity.api.ExternalLogin;
 import net.liqidator.app.core.identity.api.IdentityFacade;
+import net.liqidator.app.core.identity.api.RegistrationBusyException;
+import net.liqidator.app.core.identity.api.RegistrationRefusedException;
 import net.liqidator.app.shared.idempotency.RequestInProgressException;
 
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,7 +42,13 @@ class IdentityGrpcService extends IdentityServiceGrpc.IdentityServiceImplBase {
 
 	@Override
 	public void getRegistration(GetRegistrationRequest request, StreamObserver<GetRegistrationResponse> out) {
-		reply(out, login -> GetRegistrationResponse.newBuilder().setState(state(identity.registration(login))).build());
+		reply(out, login -> {
+			var registration = identity.registration(login);
+			return GetRegistrationResponse.newBuilder()
+				.setState(state(registration.state()))
+				.setEmail(registration.email() == null ? "" : registration.email())
+				.build();
+		});
 	}
 
 	@Override
@@ -43,10 +56,51 @@ class IdentityGrpcService extends IdentityServiceGrpc.IdentityServiceImplBase {
 		reply(out, login -> CompleteLoginResponse.newBuilder().setState(state(identity.completeLogin(login))).build());
 	}
 
+	@Override
+	public void submitEmail(SubmitEmailRequest request, StreamObserver<SubmitEmailResponse> out) {
+		reply(out, login -> {
+			var response = SubmitEmailResponse.newBuilder();
+			try {
+				return response.setState(state(identity.submitEmail(login, request.getEmail()))).build();
+			}
+			catch (RegistrationRefusedException e) {
+				return response.setState(state(identity.registration(login).state()))
+					.setRefusal(refusal(e.reason()))
+					.build();
+			}
+		});
+	}
+
+	@Override
+	public void submitCode(SubmitCodeRequest request, StreamObserver<SubmitCodeResponse> out) {
+		reply(out, login -> {
+			var response = SubmitCodeResponse.newBuilder();
+			try {
+				return response.setState(state(identity.submitCode(login, request.getCode()))).build();
+			}
+			catch (RegistrationRefusedException e) {
+				return response.setState(state(identity.registration(login).state()))
+					.setRefusal(refusal(e.reason()))
+					.build();
+			}
+		});
+	}
+
+	private static RegistrationRefusal refusal(RegistrationRefusedException.Reason reason) {
+		return switch (reason) {
+			case CODE_WRONG -> RegistrationRefusal.REGISTRATION_REFUSAL_CODE_WRONG;
+			case CODE_EXPIRED -> RegistrationRefusal.REGISTRATION_REFUSAL_CODE_EXPIRED;
+			case TOO_MANY_ATTEMPTS -> RegistrationRefusal.REGISTRATION_REFUSAL_TOO_MANY_ATTEMPTS;
+			case RESEND_TOO_SOON -> RegistrationRefusal.REGISTRATION_REFUSAL_RESEND_TOO_SOON;
+			case TOO_MANY_CODES -> RegistrationRefusal.REGISTRATION_REFUSAL_TOO_MANY_CODES;
+		};
+	}
+
 	private static RegistrationState state(net.liqidator.app.core.identity.api.RegistrationState state) {
 		return switch (state) {
 			case NOT_STARTED -> RegistrationState.REGISTRATION_STATE_NOT_STARTED;
 			case EMAIL_REQUIRED -> RegistrationState.REGISTRATION_STATE_EMAIL_REQUIRED;
+			case CODE_SENT -> RegistrationState.REGISTRATION_STATE_CODE_SENT;
 			case COMPLETING -> RegistrationState.REGISTRATION_STATE_COMPLETING;
 			case REGISTERED -> RegistrationState.REGISTRATION_STATE_REGISTERED;
 			case USER_DELETED -> RegistrationState.REGISTRATION_STATE_USER_DELETED;
@@ -62,7 +116,11 @@ class IdentityGrpcService extends IdentityServiceGrpc.IdentityServiceImplBase {
 			out.onError(e);
 			return;
 		}
-		catch (RequestInProgressException e) {
+		catch (IllegalArgumentException e) { // the messages never repeat personal data
+			out.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
+			return;
+		}
+		catch (RequestInProgressException | RegistrationBusyException e) {
 			out.onError(Status.ABORTED.withDescription("the registration is still running").asRuntimeException());
 			return;
 		}

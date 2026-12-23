@@ -31,7 +31,9 @@ class RegistrationPageController {
 		static State of(RegistrationState state) {
 			return switch (state) {
 				case REGISTRATION_STATE_NOT_STARTED -> NOT_STARTED;
-				case REGISTRATION_STATE_EMAIL_REQUIRED -> EMAIL_REQUIRED;
+				// shortcut: no form for the code yet, so nobody reaches CODE_SENT here;
+				// replace it with a state of its own when the form comes
+				case REGISTRATION_STATE_EMAIL_REQUIRED, REGISTRATION_STATE_CODE_SENT -> EMAIL_REQUIRED;
 				case REGISTRATION_STATE_COMPLETING -> COMPLETING;
 				case REGISTRATION_STATE_REGISTERED -> REGISTERED;
 				case REGISTRATION_STATE_USER_DELETED -> USER_DELETED;

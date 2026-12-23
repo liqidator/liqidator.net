@@ -13,7 +13,7 @@ public interface IdentityFacade {
 	String name();
 
 	/** How far the registration of this account is. Changes nothing. */
-	RegistrationState registration(ExternalLogin login);
+	Registration registration(ExternalLogin login);
 
 	/**
 	 * Finishes the first login: creates the user through Users and links the account to
@@ -29,10 +29,39 @@ public interface IdentityFacade {
 	 *
 	 * <p>
 	 * Fails with the idempotency starter's {@code RequestInProgressException} if a
-	 * parallel call is still creating the user after its wait limit; repeat the call.
+	 * parallel call is still creating the user after its wait limit, or with
+	 * {@link RegistrationBusyException}; repeat the call.
 	 * @return the state afterwards
 	 * @throws IllegalArgumentException if issuer or subject is missing or too long
 	 */
 	RegistrationState completeLogin(ExternalLogin login);
+
+	/**
+	 * Sends a code to the address the person entered, or a new one, which replaces the
+	 * old. The code and the request to send it are saved together; the email itself
+	 * follows later, and its failure is not reported here.
+	 *
+	 * <p>
+	 * Repeating it with the same address within a minute sends nothing more. If the login
+	 * has a verified email, or the registration is further already, no code is sent and
+	 * the state says so.
+	 * @return the state afterwards, normally {@link RegistrationState#CODE_SENT}
+	 * @throws IllegalArgumentException if this is not an email address
+	 * @throws RegistrationRefusedException if it is too soon for another code, or the
+	 * daily limit is reached
+	 * @throws RegistrationBusyException as above
+	 */
+	RegistrationState submitEmail(ExternalLogin login, String email);
+
+	/**
+	 * Checks the code and, if it is right, creates and links the user as
+	 * {@link #completeLogin} does. Safe to repeat with the right code. Every other
+	 * attempt counts, also when many arrive at once.
+	 * @return the state afterwards
+	 * @throws IllegalArgumentException if this is not six digits; not counted
+	 * @throws RegistrationRefusedException if the code is wrong, expired or used up
+	 * @throws RegistrationBusyException as above
+	 */
+	RegistrationState submitCode(ExternalLogin login, String code);
 
 }

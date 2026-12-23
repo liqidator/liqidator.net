@@ -5,7 +5,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import net.liqidator.app.core.identity.domain.model.ExternalAccount;
+import net.liqidator.app.core.identity.domain.exception.ConcurrentRegistrationException;
 import net.liqidator.app.core.identity.domain.model.PendingRegistration;
+import net.liqidator.app.core.identity.domain.model.SentCode;
 import net.liqidator.app.core.identity.domain.repository.RegistrationRepository;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,15 +39,43 @@ class RegistrationRepositoryAdapter implements RegistrationRepository {
 	}
 
 	@Override
-	public boolean insertPending(PendingRegistration registration) {
+	@Transactional(transactionManager = "identityTransactionManager")
+	public void insertPending(PendingRegistration registration) {
 		// Insert first: the unique constraint, not a prior lookup, decides a race
 		// (TECHNOLOGY-016 point 8). The domain types exclude every other violation.
 		try {
 			pending.saveAndFlush(new PendingRegistrationJpaEntity(registration));
-			return true;
 		}
 		catch (DataIntegrityViolationException e) {
-			return false;
+			throw new ConcurrentRegistrationException();
+		}
+		// The insert also succeeds if a parallel request has just completed and removed
+		// its own row. Its link was committed with that, so it is visible here. A second
+		// registration would create a second user.
+		if (findUserId(registration.account()).isPresent()) {
+			throw new ConcurrentRegistrationException();
+		}
+	}
+
+	@Override
+	public void replaceCode(PendingRegistration registration) {
+		requireChanged(pending.replaceCode(registration.id(), registration.version(), registration.profile(),
+				registration.sentCode()));
+	}
+
+	@Override
+	public void countAttempt(PendingRegistration registration) {
+		requireChanged(pending.countAttempt(registration.id(), registration.sentCode().hash(), SentCode.MAX_ATTEMPTS));
+	}
+
+	@Override
+	public void markVerified(PendingRegistration before, PendingRegistration verified) {
+		requireChanged(pending.markVerified(before.id(), before.sentCode().hash(), verified.profile()));
+	}
+
+	private static void requireChanged(int rows) {
+		if (rows == 0) {
+			throw new ConcurrentRegistrationException();
 		}
 	}
 
@@ -55,11 +85,6 @@ class RegistrationRepositoryAdapter implements RegistrationRepository {
 		if (pending.remove(registration.id()) == 1) {
 			accounts.save(new ExternalAccountJpaEntity(ExternalAccountId.of(registration.account()), userId, now));
 		}
-	}
-
-	@Override
-	public void discard(PendingRegistration registration) {
-		pending.remove(registration.id());
 	}
 
 }

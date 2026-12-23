@@ -1,6 +1,32 @@
 # Core deployment contract (TECHNOLOGY-021). ${LIQIDATOR_*} values are required, have no default and differ per
 # environment; a missing one stops the startup. Every change needs a restart. Plaintext gRPC exists only in the `local` profile (application-local.yml).
 spring:
+  # Mail server for all emails (TECHNOLOGY-025), used by Notifications. Startup fails without host or port; it does not
+  # connect, so an unreachable server shows up as retried messages, not as a failed start.
+  mail:
+    # Host name, checked against the server's certificate. Not secret. Env LIQIDATOR_SMTP_HOST.
+    host: ${LIQIDATOR_SMTP_HOST}
+    # Submission port with STARTTLS, normally 587. Not secret. Env LIQIDATOR_SMTP_PORT.
+    port: ${LIQIDATOR_SMTP_PORT}
+    # Account at the mail provider. Not secret. Env LIQIDATOR_SMTP_USERNAME.
+    username: ${LIQIDATOR_SMTP_USERNAME}
+    # Secret: supply it from a secret store; rotate it at the provider, then restart. Env LIQIDATOR_SMTP_PASSWORD.
+    password: ${LIQIDATOR_SMTP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          # Never send the password or an email unencrypted, or to a server with another certificate.
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            checkserveridentity: true
+          # Milliseconds to connect, to wait for an answer and to send. Without them the library waits forever and
+          # blocks the delivery of other messages.
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
   grpc:
     server:
       ssl:
@@ -27,6 +53,30 @@ spring:
           # infra/keycloak/realm-liqidator.json); a mismatch rejects every call. Same in every environment unless
           # the provider is set up differently. Env SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES.
           audiences: liqidator-core
+# Message delivery (TECHNOLOGY-023). The first four settings are required by the outbox starter or by the migrations in
+# db/migration/outbox; do not change them per environment.
+namastack:
+  outbox:
+    jdbc:
+      schema-name: outbox
+      schema-initialization:
+        enabled: false # Flyway creates the tables
+    multicaster:
+      enabled: false # messages are sent only through MessagePublisher, never as Spring events
+    processing-groups:
+      enabled: true # a failing message holds back only its own BC
+    processing:
+      delete-completed-records: true # a delivered message, with its personal data, is gone at once
+    # 20 retries: 2 s, doubling up to 10 minutes, together about 2 hours. Then the message stays as FAILED, with a
+    # warning in the log, until an operator acts (META-INF/liqidator/outbox-*.sql in the outbox starter).
+    retry:
+      max-retries: 20
+      policy: exponential
+      exponential:
+        initial-delay: 2s
+        multiplier: 2
+        max-delay: 10m
+      jitter: 500ms
 # Users BC database connection (TECHNOLOGY-014): its own role, pool and Flyway run. The three keys are documented and
 # validated in UsersDataSourceProperties (and the generated metadata); the password is a secret. Any other Hikari
 # setting may be added under the prefix, with Hikari's default otherwise, e.g. maximum-pool-size (default 10, env
@@ -44,6 +94,18 @@ liqidator:
       jdbc-url: ${LIQIDATOR_IDENTITY_DB_URL}
       username: ${LIQIDATOR_IDENTITY_DB_USERNAME}
       password: ${LIQIDATOR_IDENTITY_DB_PASSWORD}
+  # Sender of all emails: EmailProperties of the Notifications BC.
+  notifications:
+    email:
+      from: ${LIQIDATOR_EMAIL_FROM}
+  # Role and schema `outbox` from db/provision.sql, in the same database as the BCs: OutboxDataSourceProperties of the
+  # outbox starter.
+  reliability:
+    outbox:
+      datasource:
+        jdbc-url: ${LIQIDATOR_OUTBOX_DB_URL}
+        username: ${LIQIDATOR_OUTBOX_DB_USERNAME}
+        password: ${LIQIDATOR_OUTBOX_DB_PASSWORD}
   # Idempotency keys (ARCHITECTURE-016): liqidator.reliability.idempotency.* is documented and validated in
   # IdempotencyProperties of the idempotency starter; its defaults apply. wait-limit (default 2s) must stay below the
   # BFF's liqidator.bff.core.deadline (default 5s). Env LIQIDATOR_RELIABILITY_IDEMPOTENCY_WAITLIMIT.

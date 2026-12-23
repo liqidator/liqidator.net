@@ -2,6 +2,7 @@ package net.liqidator.app.core;
 
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
+import net.liqidator.app.shared.outbox.PublishingBc;
 import org.flywaydb.core.Flyway;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -47,6 +48,12 @@ class IdentityPersistenceConfiguration {
 	JpaTransactionManager identityTransactionManager(
 			@Qualifier("identityEntityManagerFactory") EntityManagerFactory factory) {
 		return new JpaTransactionManager(factory);
+	}
+
+	/** Identity publishes messages in its own transactions (TECHNOLOGY-023). */
+	@Bean
+	PublishingBc identityPublishing(HikariDataSource identityDataSource) {
+		return new PublishingBc("identity", identityDataSource);
 	}
 
 }

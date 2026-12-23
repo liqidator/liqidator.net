@@ -1,5 +1,6 @@
 dependencies {
  implementation(project(":bc:users"))
+ implementation(project(":bc:notifications"))
  implementation(project(":shared:contracts:identity-v1"))
  implementation(project(":shared:libs:liqidator-idempotency-spring-boot-starter"))
  implementation(libs.spring.context)

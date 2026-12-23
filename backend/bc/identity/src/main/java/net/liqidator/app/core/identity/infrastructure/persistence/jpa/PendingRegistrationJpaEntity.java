@@ -10,10 +10,12 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import jakarta.persistence.Version;
 
 import net.liqidator.app.core.identity.domain.model.ExternalAccount;
 import net.liqidator.app.core.identity.domain.model.PendingRegistration;
-import net.liqidator.app.core.identity.domain.model.VerifiedProfile;
+import net.liqidator.app.core.identity.domain.model.Profile;
+import net.liqidator.app.core.identity.domain.model.SentCode;
 
 import org.springframework.data.domain.Persistable;
 
@@ -45,6 +47,29 @@ class PendingRegistrationJpaEntity implements Persistable<UUID> {
 	@Column(name = "last_name", length = 100)
 	private String lastName;
 
+	/** Null, like the other columns of the code, once the email is verified. */
+	@Column(name = "code_hash", length = 64)
+	private String codeHash;
+
+	@Column(name = "code_valid_until")
+	private Instant codeValidUntil;
+
+	@Column(name = "code_attempts", nullable = false)
+	private int codeAttempts;
+
+	@Column(name = "codes_sent", nullable = false)
+	private int codesSent;
+
+	@Column(name = "codes_counted_since")
+	private Instant codesCountedSince;
+
+	@Column(name = "code_sent_at")
+	private Instant codeSentAt;
+
+	@Version
+	@Column(nullable = false)
+	private long version;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -63,12 +88,26 @@ class PendingRegistrationJpaEntity implements Persistable<UUID> {
 		this.email = registration.profile().email();
 		this.firstName = registration.profile().firstName();
 		this.lastName = registration.profile().lastName();
+		var code = registration.sentCode();
+		if (code != null) {
+			this.codeHash = code.hash();
+			this.codeValidUntil = code.validUntil();
+			this.codeAttempts = code.attempts();
+			this.codesSent = code.codesSent();
+			this.codesCountedSince = code.countedSince();
+			this.codeSentAt = code.sentAt();
+		}
 		this.createdAt = registration.createdAt();
 	}
 
 	PendingRegistration toPendingRegistration() {
 		return new PendingRegistration(id, new ExternalAccount(issuer, subject), idempotencyKey,
-				new VerifiedProfile(email, firstName, lastName), createdAt);
+				new Profile(email, firstName, lastName), sentCode(), createdAt, version);
+	}
+
+	private SentCode sentCode() {
+		return codeHash == null ? null
+				: new SentCode(codeHash, codeValidUntil, codeAttempts, codesSent, codesCountedSince, codeSentAt);
 	}
 
 	@Override

@@ -45,7 +45,8 @@ class RegistrationApiTest extends BffTestSupport {
 	}
 
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = { "REGISTRATION_STATE_UNSPECIFIED", "UNRECOGNIZED" })
+	@EnumSource(mode = EnumSource.Mode.EXCLUDE,
+			names = { "REGISTRATION_STATE_UNSPECIFIED", "REGISTRATION_STATE_CODE_SENT", "UNRECOGNIZED" })
 	void thePageShowsEveryStateAndChangesNothing(RegistrationState state) throws Exception {
 		CORE.registration = state;
 
