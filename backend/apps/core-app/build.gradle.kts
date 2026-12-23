@@ -33,7 +33,7 @@ dependencies {
  testImplementation(project(":shared:contracts:identity-v1"))
  testRuntimeOnly(libs.junit.launcher)
 }
+tasks.named<Test>("test") { inputs.dir(rootDir.resolve("../infra/monitoring")) } // MetricsTest runs the alert rules
 // The configuration processor reads descriptions from Javadoc in the source. An incremental compile hands it an
 // unchanged properties record as bytecode, which drops the descriptions (ConfigurationMetadataTest), so compile fully.
-tasks.named<Test>("test") { inputs.dir(rootDir.resolve("../infra/monitoring")) } // MetricsTest runs the alert rules
 tasks.named<JavaCompile>("compileJava") { options.isIncremental = false }

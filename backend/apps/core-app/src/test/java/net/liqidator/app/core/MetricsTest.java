@@ -16,7 +16,6 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
-import io.micrometer.registry.otlp.OtlpConfig;
 import net.liqidator.app.core.identity.api.ExternalLogin;
 import net.liqidator.app.core.identity.api.IdentityFacade;
 import net.liqidator.app.core.notifications.api.NotificationsFacade;
@@ -24,6 +23,7 @@ import net.liqidator.app.core.notifications.api.SendEmailVerificationCodeV1;
 import net.liqidator.app.shared.messaging.MessageMetadata;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
@@ -32,6 +32,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -46,6 +48,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * rules use, and nothing else does. The rules' thresholds and timing are tested by the
  * Gradle task verifyAlertRules.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class MetricsTest {
 
 	private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -110,7 +113,7 @@ class MetricsTest {
 			// Both, because their order decides which one waits.
 			admin().sql("UPDATE outbox.outbox_record SET created_at = created_at - interval '6 minutes'").update();
 
-			await(() -> alerts().equals(Map.of("OutboxMessageFailed", "pending", "OutboxDeliveryDelayed", "firing",
+			await(() -> alerts().equals(Map.of("OutboxMessageFailed", "pending", "OutboxDeliveryDelayed", "pending",
 					"EmailsExpired", "firing", "EmailsRejected", "firing")));
 			assertThat(sent()).isEqualTo(Map.of( //
 					"outbox_records", "instance, job, outbox_channel, outbox_record_status", //
@@ -128,63 +131,47 @@ class MetricsTest {
 	}
 
 	@Test
-	void anUnreachableMetricsServerDoesNotStopDelivery() throws Exception {
+	void anUnreachableMetricsServerDoesNotStopDelivery(CapturedOutput output) throws Exception {
+		var email = UUID.randomUUID() + "@example.com";
 		try (var core = start("http://localhost:1/v1/metrics")) {
-			var before = count("true");
+			await(() -> output.toString().contains("Failed to publish metrics"));
 			core.getBean(IdentityFacade.class)
 				.submitEmail(new ExternalLogin("https://issuer.test/realms/liqidator", UUID.randomUUID().toString(),
-						null, false, "Ada", "Lovelace"), UUID.randomUUID() + "@example.com");
-			await(() -> count("true") == before);
+						null, false, "Ada", "Lovelace"), email);
+			await(() -> http(UsersDatabaseTest.MAILPIT, 8025, "GET",
+					"/api/v1/search?query=" + encode("to:\"" + email + "\""), "")
+				.contains(email));
 		}
+		assertThat(output).doesNotContain("secret-token");
 	}
 
+	/** Set but empty is what a blank secret or a compose file without a value gives. */
 	@Test
-	void withoutAnAddressTheCoreDoesNotStart() {
-		assertThatThrownBy(() -> start(null)).hasStackTraceContaining("${LIQIDATOR_METRICS_URL}");
-	}
-
-	@Test
-	void metricsAreSentOnlyWithATokenAndEncrypted() {
-		MetricsConfiguration.requireSafe(config("https://metrics.example/v1/metrics", "Bearer secret"));
-		MetricsConfiguration.requireSafe(config("http://localhost:9090/v1/metrics", "Bearer secret"));
-
-		for (var missing : new String[] { "", "${LIQIDATOR_METRICS_AUTHORIZATION}" }) {
-			assertThatThrownBy(
-					() -> MetricsConfiguration.requireSafe(config("https://metrics.example/v1/metrics", missing)))
-				.hasMessage("LIQIDATOR_METRICS_AUTHORIZATION is not set");
+	void theCoreStartsOnlyIfMetricsCanBeSentSafely() {
+		assertThatThrownBy(() -> start(null)).hasStackTraceContaining("LIQIDATOR_METRICS_URL");
+		assertThatThrownBy(() -> start("")).hasStackTraceContaining("LIQIDATOR_METRICS_URL is not set");
+		assertThatThrownBy(() -> start("http://metrics.example/v1/metrics"))
+			.hasStackTraceContaining("LIQIDATOR_METRICS_URL must use https");
+		for (var token : new String[] { null, "" }) {
+			assertThatThrownBy(() -> start("https://metrics.example/v1/metrics", token))
+				.hasStackTraceContaining("LIQIDATOR_METRICS_AUTHORIZATION is not set");
 		}
-		assertThatThrownBy(
-				() -> MetricsConfiguration.requireSafe(config("http://metrics.example/v1/metrics", "Bearer secret")))
-			.hasMessage("LIQIDATOR_METRICS_URL must use https");
-	}
-
-	private static OtlpConfig config(String url, String authorization) {
-		return new OtlpConfig() {
-			@Override
-			public String get(String key) {
-				return null;
-			}
-
-			@Override
-			public String url() {
-				return url;
-			}
-
-			@Override
-			public Map<String, String> headers() {
-				return Map.of("Authorization", authorization);
-			}
-		};
 	}
 
 	private static ConfigurableApplicationContext start(String url) {
+		return start(url, "Bearer secret-token");
+	}
+
+	private static ConfigurableApplicationContext start(String url, String authorization) {
 		var settings = new HashMap<>(UsersDatabaseTest.settings());
 		settings.replaceAll((name, value) -> name.endsWith("jdbc-url") ? jdbcUrl() : value);
 		settings.put("management.otlp.metrics.export.enabled", "true");
 		if (url != null) {
 			settings.put("management.otlp.metrics.export.url", url);
 		}
-		settings.put("management.otlp.metrics.export.headers.Authorization", "Bearer test");
+		if (authorization != null) {
+			settings.put("management.otlp.metrics.export.headers.Authorization", authorization);
+		}
 		settings.put("management.otlp.metrics.export.step", "1s");
 		settings.put("namastack.outbox.observability.metrics.refresh-interval", "500ms");
 		settings.put("namastack.outbox.retry.max-retries", "1");
@@ -217,7 +204,8 @@ class MetricsTest {
 			.forEach(series -> {
 				var labels = new TreeSet<>(series.propertyNames());
 				labels.remove("__name__");
-				sent.put(series.path("__name__").asString(), String.join(", ", labels));
+				sent.merge(series.path("__name__").asString(), String.join(", ", labels),
+						(known, more) -> known.equals(more) ? known : known + " or " + more);
 			});
 		return sent;
 	}

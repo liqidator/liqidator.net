@@ -37,8 +37,8 @@ class DefaultNotificationsFacade implements NotificationsFacade {
 	}
 
 	/**
-	 * Created at the start, so that the first event is an increase from 0. The alerts in
-	 * infra/monitoring use the name and the reasons (TECHNOLOGY-026).
+	 * Created at the start, so that the metrics server sees 0 instead of nothing. The
+	 * alerts in infra/monitoring use the name and the reasons (TECHNOLOGY-026).
 	 */
 	private static Counter givenUp(MeterRegistry metrics, String reason) {
 		return Counter.builder("liqidator.notifications.email.given.up")

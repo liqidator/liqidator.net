@@ -1,6 +1,9 @@
 # Alerts for messages that are not delivered (TECHNOLOGY-026). Prometheus rule file for the metrics server.
 # Severity: now = look at it at once, today = within the working day. Tests: outbox-alerts-test.yml (verifyAlertRules)
 # and MetricsTest in core-app.
+# Given-up emails are counted per start of the core (each has its own instance label): the highest value of the last hour
+# minus the value before, or minus 0 if the core started within the hour. increase() would miss what happens before the
+# first value arrives, for example codes that expired while the core was down.
 groups:
   - name: outbox
     rules:
@@ -12,21 +15,29 @@ groups:
           summary: "A message between BCs failed for good and waits for a person."
           runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxmessagefailed
       # Below the 15 minutes a code is valid: then its message completes without an email and this alert ends.
+      # A minute of patience, because a message that an operator retries is old at once.
       - alert: OutboxDeliveryDelayed
-        expr: max(outbox_instance_records_oldest_age_seconds) > 300
+        expr: max(outbox_instance_records_oldest_age_seconds) > 240
+        for: 1m
         labels: { severity: now }
         annotations:
           summary: "A message between BCs has waited for more than 5 minutes."
           runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxdeliverydelayed
       - alert: EmailsExpired
-        expr: sum(increase(liqidator_notifications_email_given_up_total{reason="expired"}[1h])) > 0
+        expr: >-
+          sum(max_over_time(liqidator_notifications_email_given_up_total{reason="expired"}[1h])
+          - (last_over_time(liqidator_notifications_email_given_up_total{reason="expired"}[1h] offset 1h)
+          or max_over_time(liqidator_notifications_email_given_up_total{reason="expired"}[1h]) * 0)) > 0
         labels: { severity: today }
         annotations:
           summary: "In the last hour an email was not sent in time."
           runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsexpired
       # One or two are typing errors.
       - alert: EmailsRejected
-        expr: sum(increase(liqidator_notifications_email_given_up_total{reason="rejected"}[1h])) >= 5
+        expr: >-
+          sum(max_over_time(liqidator_notifications_email_given_up_total{reason="rejected"}[1h])
+          - (last_over_time(liqidator_notifications_email_given_up_total{reason="rejected"}[1h] offset 1h)
+          or max_over_time(liqidator_notifications_email_given_up_total{reason="rejected"}[1h]) * 0)) >= 5
         labels: { severity: today }
         annotations:
           summary: "In the last hour the mail server rejected at least 5 addresses."

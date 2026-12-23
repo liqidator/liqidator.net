@@ -28,13 +28,13 @@ Now. A message has waited for more than 5 minutes; normal is a few seconds. Run 
 **If this alert ends by itself, that is not always good:** after 15 minutes a verification code expires and its message is removed without an email. `EmailsExpired` then follows.
 
 ### EmailsExpired
-Today. In the last hour at least one person did not get their code in time. They can ask for a new one on the registration page, so only the cause needs fixing: see `OutboxDeliveryDelayed`. The log has a warning per email, without the address.
+Today. In the last hour at least one person did not get their code in time. They can ask for a new one on the registration page, so only the cause needs fixing: see `OutboxDeliveryDelayed`. Retrying an old failed message by hand also ends here. The log has a warning per email, without the address.
 
 ### EmailsRejected
 Today. In the last hour the mail server refused at least 5 addresses for good. The log shows its answer code. One or two are typing errors; a series usually means that the server refuses us, for example a blocked account or a sender address that is not allowed. Look into the mail provider's console. These emails are not sent again; the persons must ask for a new code.
 
 ### OutboxNotMeasured
-Now. For 5 minutes nobody has been able to tell whether messages are delivered. Check in this order: does the core run, does it reach its database, does it reach the metrics server (warning `Failed to publish metrics` in its log), is `LIQIDATOR_METRICS_AUTHORIZATION` still valid?
+Now. For 5 minutes, or since a start more than a minute ago, nobody has been able to tell whether messages are delivered. Check in this order: does the core run, does it reach its database, does it reach the metrics server (warning `Failed to publish metrics` in its log), is `LIQIDATOR_METRICS_AUTHORIZATION` still valid?
 
 ## A failed message
 1. Read `failure_reason`, and fix the cause, for example the mail server's address or password.

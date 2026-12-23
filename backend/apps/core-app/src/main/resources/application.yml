@@ -96,6 +96,9 @@ management:
           Authorization: ${LIQIDATOR_METRICS_AUTHORIZATION}
         step: 30s
   opentelemetry:
+    # Otherwise OTEL_* variables, which some platforms set for every container, override the address or switch the metrics
+    # off without a word.
+    map-environment-variables: false
     resource-attributes:
       service.name: liqidator-core
       # Each instance measures only its share of the messages, so their numbers must not overwrite each other.
