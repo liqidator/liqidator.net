@@ -25,3 +25,4 @@
 - [Outbox and inbox for messages between BCs](023-outbox-and-inbox.md) — Accepted
 - [Resilience of remote calls](024-remote-call-resilience.md) — Accepted
 - [Email delivery by SMTP](025-email-delivery.md) — Accepted
+- [Metrics and alerts](026-metrics-and-alerts.md) — Accepted
