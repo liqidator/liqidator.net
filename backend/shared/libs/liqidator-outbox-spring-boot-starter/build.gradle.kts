@@ -2,6 +2,7 @@ dependencies {
  api(project(":shared:libs:liqidator-messaging-spring-boot-starter"))
  api(libs.namastack.outbox.api) // @OutboxHandler, for the adapters in infrastructure.messaging
  implementation(libs.namastack.outbox.starter.jdbc)
+ runtimeOnly(libs.namastack.outbox.observability) // the numbers behind the alerts (TECHNOLOGY-026)
  implementation(libs.spring.boot.starter)
  implementation(libs.spring.boot.validation)
  implementation(libs.spring.jdbc)

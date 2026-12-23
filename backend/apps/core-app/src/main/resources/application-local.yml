@@ -30,6 +30,12 @@ spring:
         jwt:
           # The Keycloak container from compose.yaml (port 8180) with the realm imported from infra/keycloak.
           issuer-uri: http://localhost:8180/realms/liqidator
+# No metrics server for development.
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
 # The PostgreSQL container from compose.yaml with the role provisioned there; the keys are documented in application.yml.
 liqidator:
   users:

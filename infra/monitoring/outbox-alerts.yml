@@ -1,0 +1,43 @@
+# Alerts for messages that are not delivered (TECHNOLOGY-026). Prometheus rule file for the metrics server.
+# Severity: now = look at it at once, today = within the working day. Tests: outbox-alerts-test.yml (verifyAlertRules)
+# and MetricsTest in core-app.
+groups:
+  - name: outbox
+    rules:
+      - alert: OutboxMessageFailed
+        expr: max(outbox_records{outbox_record_status="failed"}) > 0
+        for: 1m
+        labels: { severity: today }
+        annotations:
+          summary: "A message between BCs failed for good and waits for a person."
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxmessagefailed
+      # Below the 15 minutes a code is valid: then its message completes without an email and this alert ends.
+      - alert: OutboxDeliveryDelayed
+        expr: max(outbox_instance_records_oldest_age_seconds) > 300
+        labels: { severity: now }
+        annotations:
+          summary: "A message between BCs has waited for more than 5 minutes."
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxdeliverydelayed
+      - alert: EmailsExpired
+        expr: sum(increase(liqidator_notifications_email_given_up_total{reason="expired"}[1h])) > 0
+        labels: { severity: today }
+        annotations:
+          summary: "In the last hour an email was not sent in time."
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsexpired
+      # One or two are typing errors.
+      - alert: EmailsRejected
+        expr: sum(increase(liqidator_notifications_email_given_up_total{reason="rejected"}[1h])) >= 5
+        labels: { severity: today }
+        annotations:
+          summary: "In the last hour the mail server rejected at least 5 addresses."
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsrejected
+      # The second half: no data at all, or never one successful measurement (NaN).
+      - alert: OutboxNotMeasured
+        expr: >-
+          (time() - max(outbox_metrics_collection_last_success_timestamp_seconds) > 240)
+          or absent(outbox_metrics_collection_last_success_timestamp_seconds > 0)
+        for: 1m
+        labels: { severity: now }
+        annotations:
+          summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes."
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured

@@ -1,0 +1,463 @@
+# Made-up histories for outbox-alerts.yml, one value every 30 seconds. Every case names all alerts, so none fires unnoticed.
+rule_files: [outbox-alerts.yml]
+evaluation_interval: 30s
+tests:
+  - name: "normal operation"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x300' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0 5 0 20 0x296' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x300' }
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+  - name: "a failed message, on two instances"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x9 1x290' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0x300' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x300' }
+      - { series: 'outbox_records{instance="b",outbox_record_status="failed"}', values: '0x9 1x290' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="b"}', values: '0x300' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="b"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="rejected"}', values: '0x300' }
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: OutboxMessageFailed
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "A message between BCs failed for good and waits for a person.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxmessagefailed" } }]
+      - eval_time: 7m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+  - name: "a message that waits, seen by one of two instances"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x300' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0+30x300' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x300' }
+      - { series: 'outbox_records{instance="b",outbox_record_status="failed"}', values: '0x300' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="b"}', values: '0x300' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="b"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="rejected"}', values: '0x300' }
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 5m30s
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 5m30s
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "A message between BCs has waited for more than 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxdeliverydelayed" } }]
+      - eval_time: 5m30s
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 5m30s
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 5m30s
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+  - name: "one expired email, over after an hour"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x300' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0x300' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x20 1x280' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x300' }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: EmailsExpired
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour an email was not sent in time.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsexpired" } }]
+      - eval_time: 11m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+  - name: "four rejected addresses are typing errors, five are not"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x300' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0x300' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x59 4x60 5x180' }
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: EmailsRejected
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour the mail server rejected at least 5 addresses.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsrejected" } }]
+      - eval_time: 61m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+  - name: "restart: a gap of 3 minutes, counters back at 0, a new instance name"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x20' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0x20' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x20' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '3x20' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '9x20' }
+      - { series: 'outbox_records{instance="b",outbox_record_status="failed"}', values: '_x26 0x200' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="b"}', values: '_x26 0x200' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="b"}', values: '_x26 NaN 810+30x200' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="expired"}', values: '_x26 0x200' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="rejected"}', values: '_x26 0x200' }
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 13m30s
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 13m30s
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 13m30s
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 13m30s
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 13m30s
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+  - name: "measuring stops while the core still sends"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x20 NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0x20 NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x20 600x40' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x300' }
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: OutboxNotMeasured
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
+  - name: "never one successful measurement"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x300' }
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: OutboxNotMeasured
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
+  - name: "the core stops"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x20' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0x20' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x20' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x20' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x20' }
+    alert_rule_test:
+      - eval_time: 13m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 15m30s
+        alertname: OutboxNotMeasured
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
+      - eval_time: 1h
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: OutboxNotMeasured
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
+  - name: "one of two instances stops"
+    interval: 30s
+    input_series:
+      - { series: 'outbox_records{instance="a",outbox_record_status="failed"}', values: '0x20' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="a"}', values: '0x20' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="a"}', values: '0+30x20' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="expired"}', values: '0x20' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="a",reason="rejected"}', values: '0x20' }
+      - { series: 'outbox_records{instance="b",outbox_record_status="failed"}', values: '0x300' }
+      - { series: 'outbox_instance_records_oldest_age_seconds{instance="b"}', values: '0x300' }
+      - { series: 'outbox_metrics_collection_last_success_timestamp_seconds{instance="b"}', values: '0+30x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="expired"}', values: '0x300' }
+      - { series: 'liqidator_notifications_email_given_up_total{instance="b",reason="rejected"}', values: '0x300' }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: OutboxNotMeasured
+        exp_alerts: []
+  - name: "no data at all"
+    interval: 30s
+    input_series: []
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OutboxMessageFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: OutboxDeliveryDelayed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EmailsExpired
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: EmailsRejected
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: OutboxNotMeasured
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]

@@ -182,6 +182,16 @@ val verifyProtoContracts = tasks.register("verifyProtoContracts") {
 }
 tasks.named("check") { dependsOn(verifyProtoContracts) }
 
+// TECHNOLOGY-026: the alert rules against made-up histories. Prometheus v3.17.0, pinned by digest like buf; same image as MetricsTest.
+val prometheusImage = "prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
+val verifyAlertRules = tasks.register<Exec>("verifyAlertRules") {
+    group = "verification"
+    description = "promtool tests of infra/monitoring"
+    commandLine("docker", "run", "--rm", "-v", "${rootDir.parentFile.resolve("infra/monitoring").absolutePath}:/rules:ro", "-w", "/rules",
+        "--entrypoint", "promtool", prometheusImage, "test", "rules", "outbox-alerts-test.yml")
+}
+tasks.named("check") { dependsOn(verifyAlertRules) }
+
 // ARCHITECTURE-011: lint and breaking-change check of the public HTTP contracts in contracts/external against main.
 // Redocly CLI 2.93.0 (MIT) and oasdiff v1.45.0 (Apache-2.0), pinned by digest; need Docker and git (like buf above).
 val redoclyImage = "redocly/cli@sha256:2c27fb71165caf9d6d5ccbe85e04b25369da51adc44f41759f9e11259e8f6667"

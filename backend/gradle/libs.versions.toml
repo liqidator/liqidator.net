@@ -33,6 +33,11 @@ spring-boot-mail = { module = "org.springframework.boot:spring-boot-starter-mail
 angus-mail = { module = "org.eclipse.angus:angus-mail" } # the mail starter's SMTP library, for its error codes
 namastack-outbox-api = { module = "io.namastack:namastack-outbox-api", version.ref = "namastack-outbox" }
 namastack-outbox-starter-jdbc = { module = "io.namastack:namastack-outbox-starter-jdbc", version.ref = "namastack-outbox" }
+namastack-outbox-observability = { module = "io.namastack:namastack-outbox-observability", version.ref = "namastack-outbox" }
+spring-boot-micrometer-metrics = { module = "org.springframework.boot:spring-boot-micrometer-metrics" } # TECHNOLOGY-026; advisories of these four checked 2026-12-23
+spring-boot-opentelemetry = { module = "org.springframework.boot:spring-boot-opentelemetry" } # without it Spring Boot silently sends no metrics
+micrometer-registry-otlp = { module = "io.micrometer:micrometer-registry-otlp" }
+micrometer-core = { module = "io.micrometer:micrometer-core" }
 testcontainers = { module = "org.testcontainers:testcontainers" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
 lombok = { module = "org.projectlombok:lombok" } # version from the Boot BOM; compile-time only (TECHNOLOGY-019)
