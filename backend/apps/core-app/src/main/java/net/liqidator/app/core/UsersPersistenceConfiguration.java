@@ -40,6 +40,9 @@ class UsersPersistenceConfiguration {
 		dataSource.setJdbcUrl(properties.jdbcUrl());
 		dataSource.setUsername(properties.username());
 		dataSource.setPassword(properties.password());
+		// PostgreSQL's error detail quotes the failing row, which holds personal data;
+		// without this the driver puts it into exception messages and logs.
+		dataSource.addDataSourceProperty("logServerErrorDetail", "false");
 		return dataSource;
 	}
 

@@ -13,6 +13,7 @@ import net.liqidator.app.core.users.domain.repository.UserRepository;
 import net.liqidator.app.shared.idempotency.IdempotencyKeyReusedException;
 import net.liqidator.app.core.users.domain.model.User;
 import org.junit.jupiter.api.Test;
+import org.junit.platform.commons.util.ExceptionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -166,6 +167,21 @@ class UserRegistrationTest extends UsersDatabaseTest {
 		assertThatThrownBy(() -> users.register(CALLER, null, "a@example.com", null, null))
 			.isInstanceOf(NullPointerException.class);
 		assertThat(count()).isEqualTo(before);
+	}
+
+	@Test
+	void aDatabaseErrorDoesNotRevealTheRow() {
+		admin().sql("ALTER TABLE users.app_user ADD CONSTRAINT no_ada CHECK (first_name <> 'Ada') NOT VALID").update();
+		try {
+			assertThatThrownBy(
+					() -> users.register("secret-caller", UUID.randomUUID(), "private@example.com", "Ada", null))
+				.isInstanceOf(DataIntegrityViolationException.class)
+				.satisfies(e -> assertThat(ExceptionUtils.readStackTrace(e)).contains("no_ada")
+					.doesNotContain("private@example.com", "secret-caller"));
+		}
+		finally {
+			admin().sql("ALTER TABLE users.app_user DROP CONSTRAINT no_ada").update();
+		}
 	}
 
 	@Test
