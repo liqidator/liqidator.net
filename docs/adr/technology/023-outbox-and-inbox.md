@@ -2,7 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-22  
-**Amended:** 2026-12-23: consumers that only call an external system; a build test, not the startup, finds a publishing BC that is not registered.  
+**Amended:** 2026-12-23: consumers that only call an external system; a build test, not the startup, finds a publishing BC that is not registered; monitoring also covers given-up work and missing measurements (TECHNOLOGY-026).  
 **Amends:** TECHNOLOGY-011 (the Modulith event publication registry is not used), TECHNOLOGY-014 (one insert-only grant on the outbox table)  
 **Related:** ARCHITECTURE-001, -009, -013, -015; TECHNOLOGY-004, -006, -016, -021  
 
@@ -88,7 +88,7 @@ sequenceDiagram
 
 **Configuration.** Namastack's own keys (`namastack.outbox.*`) are set in `application.yml` and documented there, not duplicated. `liqidator.reliability.outbox.*` holds what is ours: the outbox role's connection and the inbox retention. Startup fails when the outbox is disabled while a handler exists or when a table or grant is missing. A BC that publishes without being registered with the starter is found by a test in the build, because the starter cannot know at startup which BC will publish; publishing from it fails.
 
-**Monitoring.** Number of failed messages and age of the oldest undelivered one.
+**Monitoring.** Alerts on the number of failed messages, the age of the oldest undelivered one, work a consumer gave up without a failure, and missing measurements (TECHNOLOGY-026).
 
 **Spring Modulith** keeps checking module boundaries (TECHNOLOGY-004). Its event registry and event externalization are not added.
 
