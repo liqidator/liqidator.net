@@ -1,2 +1,0 @@
-POST /api/users/v1/pages/user-management/actions/userSubmitted added the new required `header` request parameter `Idempotency-Key`
-POST /api/users/v1/pages/user-management/actions/userSubmitted removed the request property `registrationId`
