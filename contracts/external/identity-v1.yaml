@@ -61,6 +61,81 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+  /api/identity/v1/pages/registration/actions/emailSubmitted:
+    post:
+      tags: [registration]
+      operationId: registrationEmailSubmitted
+      summary: The person entered an email address, or wants a new code
+      description: |
+        Sends a 6-digit code to the address; a new code replaces the old one. Whether the email arrives is not known here.
+        Then the page is reloaded. Safe to repeat: the same address within a minute sends nothing more. It therefore needs
+        no `Idempotency-Key`.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationEmailSubmittedRequest'
+      responses:
+        '202':
+          description: The action was accepted; the email follows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationEmailSubmittedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/EmailSubmittedConflict'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/identity/v1/pages/registration/actions/codeSubmitted:
+    post:
+      tags: [registration]
+      operationId: registrationCodeSubmitted
+      summary: The person entered the code from the email
+      description: |
+        If the code is right, creates the user of this account. Then `navigation` names the next page; otherwise `refresh`
+        is `PAGE`. Safe to repeat with the right code, also after a `502` or `504`; every wrong code counts.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationCodeSubmittedRequest'
+      responses:
+        '200':
+          description: The action was handled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationCodeSubmittedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/CodeSubmittedConflict'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
 components:
   securitySchemes:
     session:
@@ -80,15 +155,56 @@ components:
     RegistrationState:
       type: string
       description: |
-        `NOT_STARTED` and `COMPLETING`: send `loginCompleted`. `EMAIL_REQUIRED`: the login has no verified email.
+        `NOT_STARTED` and `COMPLETING`: send `loginCompleted`. `EMAIL_REQUIRED`: the login has no verified email, so the
+        person enters one. `CODE_SENT`: the person enters the code from the email, or asks for a new one.
         `REGISTERED`: done. `USER_DELETED`: the user of this account was deleted, and no new one is created.
-      enum: [NOT_STARTED, EMAIL_REQUIRED, COMPLETING, REGISTERED, USER_DELETED]
+      enum: [NOT_STARTED, EMAIL_REQUIRED, CODE_SENT, COMPLETING, REGISTERED, USER_DELETED]
     RegistrationPageResponse:
       type: object
       required: [state]
       properties:
         state:
           $ref: '#/components/schemas/RegistrationState'
+        email:
+          type: string
+          description: |
+            To fill the form: the address the code went to, or the unverified one of the login. Absent if there is none or
+            it is no longer needed.
+    RegistrationEmailSubmittedRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          description: A bare address, without a name or comment.
+          examples: ['ada@example.com']
+    RegistrationEmailSubmittedResponse:
+      type: object
+      required: [status, refresh]
+      properties:
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+        refresh:
+          $ref: '#/components/schemas/Refresh'
+    RegistrationCodeSubmittedRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          examples: ['012345']
+    RegistrationCodeSubmittedResponse:
+      type: object
+      required: [status, refresh]
+      properties:
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+        refresh:
+          $ref: '#/components/schemas/Refresh'
+        navigation:
+          $ref: '#/components/schemas/Navigation'
     RegistrationLoginCompletedResponse:
       type: object
       required: [status, refresh]
@@ -134,7 +250,28 @@ components:
         code:
           type: string
           description: Set on a business error, for example `requestInProgress`.
+        errors:
+          type: array
+          description: Set on a validation error.
+          items:
+            $ref: '#/components/schemas/FieldError'
+    FieldError:
+      type: object
+      required: [code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
   responses:
+    BadRequest:
+      description: The request is malformed, for example not an email address or not six digits.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unauthenticated:
       description: No valid session. The SPA navigates to `/oauth2/authorization/keycloak`.
       content:
@@ -149,6 +286,22 @@ components:
             $ref: '#/components/schemas/Problem'
     LoginCompletedConflict:
       description: 'Code `requestInProgress`: the same registration is still running elsewhere; repeat the request.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    EmailSubmittedConflict:
+      description: |
+        Code `resendTooSoon`: a code was sent less than a minute ago. Code `tooManyCodes`: 5 codes were sent; more are
+        possible 24 hours after the first. Code `requestInProgress`: repeat the request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    CodeSubmittedConflict:
+      description: |
+        Code `codeWrong`: another attempt is possible. Codes `codeExpired` (after 15 minutes) and `tooManyAttempts` (after
+        5): a new code is needed. Code `requestInProgress`: repeat the request.
       content:
         application/problem+json:
           schema:

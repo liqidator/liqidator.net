@@ -8,6 +8,8 @@ import { routes } from '../app.routes';
 import { LOGIN_URL, NAVIGATE, authInterceptor } from '../auth.interceptor';
 
 const PAGE = '/api/identity/v1/pages/registration';
+const EMAIL_SUBMITTED = `${PAGE}/actions/emailSubmitted`;
+const CODE_SUBMITTED = `${PAGE}/actions/codeSubmitted`;
 const LOGIN_COMPLETED = `${PAGE}/actions/loginCompleted`;
 
 async function open(url: string) {
@@ -29,7 +31,22 @@ async function open(url: string) {
     harness.detectChanges();
     return harness.routeNativeElement?.textContent ?? '';
   };
-  return { http, router, login, request, text };
+  const element = () => {
+    harness.detectChanges();
+    return harness.routeNativeElement!;
+  };
+  const type = (name: string, value: string) => {
+    const input = element().querySelector<HTMLInputElement>(`input[name=${name}]`)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  };
+  const click = (label: string) => {
+    const button = [...element().querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!;
+    expect(button.disabled).toBe(false);
+    button.click();
+  };
+  const submit = () => element().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  return { http, router, login, request, text, element, type, click, submit };
 }
 
 describe('first login', () => {
@@ -57,11 +74,83 @@ describe('first login', () => {
     http.expectNone(PAGE);
   });
 
-  it('withoutAVerifiedEmailThePageSaysSo', async () => {
-    const { http, request, text } = await open('/registration');
-    (await request(PAGE)).flush({ state: 'EMAIL_REQUIRED' });
-    expect(text()).toContain('no verified email address');
+  it('anEnteredEmailIsVerifiedWithTheCode', async () => {
+    const { http, router, request, text, element, type, submit } = await open('/registration');
+    (await request(PAGE)).flush({ state: 'EMAIL_REQUIRED', email: 'token@example.com' });
     http.expectNone(LOGIN_COMPLETED);
+    expect(element().querySelector<HTMLInputElement>('input[name=email]')!.value).toBe('token@example.com');
+
+    type('email', ' ada@example.com ');
+    submit();
+    const email = await request(EMAIL_SUBMITTED);
+    expect(email.request.body).toEqual({ email: 'ada@example.com' });
+    expect(element().querySelector('button')!.disabled).toBe(true);
+    email.flush({ status: 'ACCEPTED', refresh: 'PAGE' }, { status: 202, statusText: 'Accepted' });
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+    expect(text()).toContain('ada@example.com');
+
+    type('code', ' 012 345 ');
+    submit();
+    const code = await request(CODE_SUBMITTED);
+    expect(code.request.body).toEqual({ code: '012345' });
+    code.flush({ status: 'COMPLETED', refresh: 'NONE', navigation: { page: 'user-management' } });
+    (await request(PAGE)).flush({ state: 'REGISTERED' });
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+  });
+
+  it.each([
+    ['codeWrong', 'not right'],
+    ['codeExpired', 'has expired'],
+    ['tooManyAttempts', 'wrong too often'],
+    ['requestInProgress', 'still being processed'],
+    ['somethingNew', 'did not work'],
+  ])('aRefusedCodeKeepsTheFormAndSaysWhy: %s', async (code, message) => {
+    const { request, element, type, submit } = await open('/registration');
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+    type('code', '111111');
+    submit();
+    (await request(CODE_SUBMITTED)).flush({ code }, { status: 409, statusText: 'Conflict' });
+
+    expect(element().querySelector('[role=alert]')!.textContent).toContain(message);
+    expect(element().querySelector<HTMLInputElement>('input[name=code]')!.value).toBe('111111');
+  });
+
+  it('aNewCodeGoesToTheSameAddress', async () => {
+    const { request, text, click } = await open('/registration');
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+
+    click('Send a new code');
+    const first = await request(EMAIL_SUBMITTED);
+    expect(first.request.body).toEqual({ email: 'ada@example.com' });
+    first.flush({ code: 'tooManyCodes' }, { status: 409, statusText: 'Conflict' });
+    expect(text()).toContain('Try again tomorrow');
+
+    click('Send a new code');
+    (await request(EMAIL_SUBMITTED)).flush({ status: 'ACCEPTED', refresh: 'PAGE' });
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+    expect(text()).toContain('Only the newest code works');
+    expect(text()).not.toContain('Try again tomorrow');
+  });
+
+  it('aWrongAddressCanBeCorrected', async () => {
+    const { request, text, type, click, submit } = await open('/registration');
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'typo@example.com' });
+
+    click('Use another address');
+    type('email', 'nonsense');
+    submit();
+    (await request(EMAIL_SUBMITTED)).flush({}, { status: 400, statusText: 'Bad Request' });
+    expect(text()).toContain('valid email address');
+
+    type('email', 'ada@example.com');
+    submit();
+    (await request(EMAIL_SUBMITTED)).flush({ code: 'resendTooSoon' }, { status: 409, statusText: 'Conflict' });
+    expect(text()).toContain('less than a minute ago');
+
+    submit();
+    (await request(EMAIL_SUBMITTED)).flush({ status: 'ACCEPTED', refresh: 'PAGE' });
+    (await request(PAGE)).flush({ state: 'CODE_SENT', email: 'ada@example.com' });
+    expect(text()).toContain('We sent a 6-digit code to ada@example.com');
   });
 
   it('aDeletedUserIsToldSo', async () => {
@@ -76,7 +165,7 @@ describe('first login', () => {
     (await request(PAGE)).flush({ state: 'NOT_STARTED' });
     (await request(LOGIN_COMPLETED)).flush({ status: 'COMPLETED', refresh: 'PAGE' });
     (await request(PAGE)).flush({ state: 'EMAIL_REQUIRED' });
-    expect(text()).toContain('no verified email address');
+    expect(text()).toContain('we need an email address');
   });
 
   it('aFailureOffersAnotherTry', async () => {

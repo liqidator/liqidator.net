@@ -2,7 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-22  
-**Amended:** 2026-12-23: consumers that only call an external system.  
+**Amended:** 2026-12-23: consumers that only call an external system; a build test, not the startup, finds a publishing BC that is not registered.  
 **Amends:** TECHNOLOGY-011 (the Modulith event publication registry is not used), TECHNOLOGY-014 (one insert-only grant on the outbox table)  
 **Related:** ARCHITECTURE-001, -009, -013, -015; TECHNOLOGY-004, -006, -016, -021  
 
@@ -86,7 +86,7 @@ sequenceDiagram
 
 **Cleanup.** Completed messages are deleted, which also limits how long personal data stays. Inbox rows are kept longer than a message can still be delivered again.
 
-**Configuration.** Namastack's own keys (`namastack.outbox.*`) are set in `application.yml` and documented there, not duplicated. `liqidator.reliability.outbox.*` holds what is ours: the outbox role's connection and the inbox retention. Startup fails when the outbox is disabled while a handler exists, when a table or grant is missing, or when a BC's data source is not registered with the starter.
+**Configuration.** Namastack's own keys (`namastack.outbox.*`) are set in `application.yml` and documented there, not duplicated. `liqidator.reliability.outbox.*` holds what is ours: the outbox role's connection and the inbox retention. Startup fails when the outbox is disabled while a handler exists or when a table or grant is missing. A BC that publishes without being registered with the starter is found by a test in the build, because the starter cannot know at startup which BC will publish; publishing from it fails.
 
 **Monitoring.** Number of failed messages and age of the oldest undelivered one.
 
