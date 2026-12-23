@@ -2,6 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-22  
+**Amended:** 2026-12-23: consumers that only call an external system.  
 **Amends:** TECHNOLOGY-011 (the Modulith event publication registry is not used), TECHNOLOGY-014 (one insert-only grant on the outbox table)  
 **Related:** ARCHITECTURE-001, -009, -013, -015; TECHNOLOGY-004, -006, -016, -021  
 
@@ -60,7 +61,7 @@ sequenceDiagram
 
 - Type and major version are part of the class name (`UserRegisteredV1`) and are not repeated as fields. Adding an optional field is compatible. Anything else is a new class, published beside the old one until no consumer needs it.
 - A message class is not renamed or moved while undelivered messages exist, because its name is stored.
-- Messages carry ids rather than personal data where the consumer can ask for the rest.
+- Messages carry ids rather than personal data where the consumer can ask for the rest. Where that would make two BCs depend on each other, the message carries the data, and its `toString()` leaves out personal data and secrets.
 
 **Consumers.**
 - Every handler has an explicit, stable id. Without one, Namastack derives it from class and method names, and a refactoring would orphan stored messages. An instance that meets a message whose handler or class it does not know pauses its polling, which delays all BCs. A test therefore compares handler ids and message class names with a committed list.
@@ -70,6 +71,8 @@ sequenceDiagram
 
 **Inbox.** Table `processed_message` with primary key `(consumer_id, message_id)` in the consumer's schema, created by the consumer's own migration and written with `INSERT ... ON CONFLICT DO NOTHING`. If no row was inserted, the message is skipped. A concurrent duplicate waits for the first transaction. The SQL has the justification given in ARCHITECTURE-016.
 - The inbox is not needed when the consumer only calls an operation that is already idempotent.
+- A consumer that only calls an external system, such as a mail server, has no inbox. The system cannot join our transaction, so an inbox could not prevent a repeated call after a crash. The call is made outside any database transaction, and the consumer's design states why a repetition does no harm.
+- The inbox is built with the first consumer that needs it.
 - It detects repeated delivery only. Business uniqueness stays a constraint of the BC.
 
 **Transactions.** Publishing without an open BC transaction fails. So does publishing while transactions of two BCs are open, because the right one would be a guess. No transaction spans two BCs.
