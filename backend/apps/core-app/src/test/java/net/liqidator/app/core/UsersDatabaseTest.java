@@ -26,6 +26,7 @@ abstract class UsersDatabaseTest {
 			var admin = admin();
 			admin.sql(new ClassPathResource("db/provision.sql").getContentAsString(StandardCharsets.UTF_8)).update();
 			admin.sql("ALTER ROLE users PASSWORD 'users-test'").update();
+			admin.sql("ALTER ROLE identity PASSWORD 'identity-test'").update();
 		}
 		catch (IOException e) {
 			throw new UncheckedIOException(e);
@@ -37,6 +38,9 @@ abstract class UsersDatabaseTest {
 		registry.add("liqidator.users.datasource.jdbc-url", POSTGRES::getJdbcUrl);
 		registry.add("liqidator.users.datasource.username", () -> "users");
 		registry.add("liqidator.users.datasource.password", () -> "users-test");
+		registry.add("liqidator.identity.datasource.jdbc-url", POSTGRES::getJdbcUrl);
+		registry.add("liqidator.identity.datasource.username", () -> "identity");
+		registry.add("liqidator.identity.datasource.password", () -> "identity-test");
 	}
 
 	static JdbcClient admin() {

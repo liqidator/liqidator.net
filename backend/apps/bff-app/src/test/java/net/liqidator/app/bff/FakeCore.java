@@ -16,6 +16,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import net.liqidator.app.contracts.identity.v1.CompleteLoginRequest;
+import net.liqidator.app.contracts.identity.v1.CompleteLoginResponse;
+import net.liqidator.app.contracts.identity.v1.GetRegistrationRequest;
+import net.liqidator.app.contracts.identity.v1.GetRegistrationResponse;
+import net.liqidator.app.contracts.identity.v1.IdentityServiceGrpc;
+import net.liqidator.app.contracts.identity.v1.RegistrationState;
 import net.liqidator.app.contracts.users.v1.CreateUserRequest;
 import net.liqidator.app.contracts.users.v1.CreateUserResponse;
 import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
@@ -27,8 +33,7 @@ import net.liqidator.app.contracts.users.v1.ListUsersResponse;
 import net.liqidator.app.contracts.users.v1.UsersServiceGrpc;
 
 /**
- * The core's Users service as the BFF sees it: the gRPC contract, with the rules of
- * docs/ADR 004 in memory.
+ * The core as the BFF sees it: its gRPC contracts, with their rules in memory.
  */
 final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 
@@ -62,6 +67,11 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 	 */
 	volatile Status failure;
 
+	/** The state of the caller's registration, before and after CompleteLogin. */
+	volatile RegistrationState registration;
+
+	volatile RegistrationState afterLogin;
+
 	/** Every call takes this long. */
 	volatile long delayMillis;
 
@@ -75,7 +85,11 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 			}
 		};
 		try {
-			server = ServerBuilder.forPort(0).addService(ServerInterceptors.intercept(this, recorder)).build().start();
+			server = ServerBuilder.forPort(0)
+				.addService(ServerInterceptors.intercept(this, recorder))
+				.addService(ServerInterceptors.intercept(new Identity(), recorder))
+				.build()
+				.start();
 		}
 		catch (IOException e) {
 			throw new UncheckedIOException(e);
@@ -91,6 +105,8 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 		authorizations.clear();
 		writes.clear();
 		failure = null;
+		registration = RegistrationState.REGISTRATION_STATE_NOT_STARTED;
+		afterLogin = RegistrationState.REGISTRATION_STATE_REGISTERED;
 		delayMillis = 0;
 	}
 
@@ -165,6 +181,21 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 			}
 			return DeleteUserResponse.getDefaultInstance();
 		});
+	}
+
+	private final class Identity extends IdentityServiceGrpc.IdentityServiceImplBase {
+
+		@Override
+		public void getRegistration(GetRegistrationRequest request, StreamObserver<GetRegistrationResponse> out) {
+			run(out, () -> GetRegistrationResponse.newBuilder().setState(registration).build());
+		}
+
+		@Override
+		public void completeLogin(CompleteLoginRequest request, StreamObserver<CompleteLoginResponse> out) {
+			writes.add("completeLogin");
+			run(out, () -> CompleteLoginResponse.newBuilder().setState(afterLogin).build());
+		}
+
 	}
 
 	private <T> void run(StreamObserver<T> out, java.util.function.Supplier<T> call) {

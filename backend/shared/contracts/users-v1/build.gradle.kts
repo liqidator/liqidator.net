@@ -2,7 +2,7 @@
 // build/, so it is outside the src/*/java scan of verifyPackageLayout.
 plugins { id("com.google.protobuf") }
 
-sourceSets { main { proto { srcDir(rootDir.parentFile.resolve("contracts/integration/proto")) } } }
+sourceSets { main { proto { srcDir(rootDir.parentFile.resolve("contracts/integration/proto")); include("users/**") } } }
 
 dependencies {
     api(libs.protobuf.java)

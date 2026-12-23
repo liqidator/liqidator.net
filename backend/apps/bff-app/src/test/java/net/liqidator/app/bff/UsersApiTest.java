@@ -11,12 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.grpc.Status;
-import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,18 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
-import org.springframework.security.oauth2.core.OAuth2AccessToken;
-import org.springframework.security.oauth2.core.OAuth2RefreshToken;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -45,13 +31,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class UsersApiTest extends BffTestSupport {
 
 	private static final String SPEC = Path.of("../../../contracts/external/users-v1.yaml").toUri().toString();
-
-	private static final String CSRF = "csrf-value";
-
-	private static final Cookie SESSION_COOKIE = new Cookie("JSESSIONID", "test-session"); // the
-																							// contract's
-																							// security
-																							// scheme
 
 	@Autowired
 	MockMvc mvc;
@@ -68,36 +47,8 @@ class UsersApiTest extends BffTestSupport {
 	// --- helpers
 	// -----------------------------------------------------------------------------------------------
 
-	private OAuth2AuthenticationToken login() {
-		var idToken = new OidcIdToken("id-token-value", Instant.now(), Instant.now().plusSeconds(300),
-				Map.of("sub", "tester", "iss", OIDC.issuer()));
-		var authorities = AuthorityUtils.createAuthorityList("OIDC_USER");
-		return new OAuth2AuthenticationToken(new DefaultOidcUser(authorities, idToken), authorities, "keycloak");
-	}
-
-	/** A session that holds the authorized client, as the login leaves it. */
-	private MockHttpSession session(OAuth2AuthenticationToken who, boolean expired) {
-		var issued = Instant.now().minusSeconds(expired ? 600 : 10);
-		var token = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access-token", issued,
-				issued.plusSeconds(expired ? 300 : 300));
-		var refresh = new OAuth2RefreshToken("refresh-1", issued);
-		var client = new OAuth2AuthorizedClient(registrations.findByRegistrationId("keycloak"), "tester", token,
-				refresh);
-		var session = new MockHttpSession();
-		var request = new MockHttpServletRequest();
-		request.setSession(session);
-		new HttpSessionOAuth2AuthorizedClientRepository().saveAuthorizedClient(client, who, request,
-				new MockHttpServletResponse());
-		return session;
-	}
-
 	private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, boolean expired) {
-		var who = login();
-		return request.session(session(who, expired)).with(authentication(who)).cookie(SESSION_COOKIE);
-	}
-
-	private MockHttpServletRequestBuilder writing(MockHttpServletRequestBuilder request) {
-		return request.cookie(new Cookie("XSRF-TOKEN", CSRF)).header("X-XSRF-TOKEN", CSRF);
+		return as(request, registrations, expired);
 	}
 
 	private static final String LIST = "/api/users/v1/pages/user-management";
@@ -399,7 +350,7 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void logoutEndsSessionAndRedirectsToKeycloakEndSession() throws Exception {
-		var session = session(login(), false);
+		var session = session(login(), registrations, false);
 		mvc.perform(writing(post("/logout")).session(session).with(authentication(login())))
 			.andExpect(status().isFound())
 			.andExpect(header().string("Location",

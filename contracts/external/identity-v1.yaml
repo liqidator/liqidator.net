@@ -1,0 +1,167 @@
+openapi: 3.1.0
+info:
+  title: 'Liqidator public API: identity'
+  version: 1.0.0
+  description: |
+    Public HTTP contract of the shared BFF for the first login (BUSINESS/IDENTITY-005), as pages and actions
+    (ARCHITECTURE-014). Session, CSRF header and errors work as in `users-v1.yaml`, which also describes login and logout.
+servers:
+  - url: /
+tags:
+  - name: registration
+    description: The first login of a person.
+paths:
+  /api/identity/v1/pages/registration:
+    get:
+      tags: [registration]
+      operationId: registrationPage
+      summary: How far the registration of the logged-in account is
+      security:
+        - session: []
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationPageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/identity/v1/pages/registration/actions/loginCompleted:
+    post:
+      tags: [registration]
+      operationId: registrationLoginCompleted
+      summary: The person has logged in
+      description: |
+        Creates the user of this account if the login has a verified email, or continues an interrupted registration.
+        Then `navigation` names the next page; otherwise `refresh` is `PAGE` and the page state says why.
+        Safe to repeat, also after a `502` or `504`: one account gets one user. It therefore needs no `Idempotency-Key`.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The action was handled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationLoginCompletedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/LoginCompletedConflict'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: HttpOnly, SameSite=Lax session cookie set by the BFF after login.
+  parameters:
+    CsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: The value of the `XSRF-TOKEN` cookie (Angular's HttpClient sends it).
+      schema:
+        type: string
+  schemas:
+    RegistrationState:
+      type: string
+      description: |
+        `NOT_STARTED` and `COMPLETING`: send `loginCompleted`. `EMAIL_REQUIRED`: the login has no verified email.
+        `REGISTERED`: done. `USER_DELETED`: the user of this account was deleted, and no new one is created.
+      enum: [NOT_STARTED, EMAIL_REQUIRED, COMPLETING, REGISTERED, USER_DELETED]
+    RegistrationPageResponse:
+      type: object
+      required: [state]
+      properties:
+        state:
+          $ref: '#/components/schemas/RegistrationState'
+    RegistrationLoginCompletedResponse:
+      type: object
+      required: [status, refresh]
+      properties:
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+        refresh:
+          $ref: '#/components/schemas/Refresh'
+        navigation:
+          $ref: '#/components/schemas/Navigation'
+    ActionStatus:
+      type: string
+      enum: [COMPLETED, ACCEPTED]
+    Refresh:
+      type: string
+      description: What the client reloads.
+      enum: [NONE, PAGE, FRAGMENT]
+    Navigation:
+      type: object
+      required: [page]
+      properties:
+        page:
+          type: string
+          description: A logical page name, not a route.
+        params:
+          type: object
+          additionalProperties:
+            type: string
+    Problem:
+      type: object
+      description: RFC 9457 problem details. `detail` never repeats personal data.
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          description: Set on a business error, for example `requestInProgress`.
+  responses:
+    Unauthenticated:
+      description: No valid session. The SPA navigates to `/oauth2/authorization/keycloak`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The CSRF header is missing or wrong.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    LoginCompletedConflict:
+      description: 'Code `requestInProgress`: the same registration is still running elsewhere; repeat the request.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadGateway:
+      description: The core failed or refused the BFF's call.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    GatewayTimeout:
+      description: The core did not answer in time.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

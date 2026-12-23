@@ -21,6 +21,7 @@ import io.grpc.MethodDescriptor;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.inprocess.InProcessChannelBuilder;
+import io.grpc.stub.AbstractStub;
 import io.grpc.stub.ClientCalls;
 import io.grpc.stub.MetadataUtils;
 import java.io.ByteArrayInputStream;
@@ -33,6 +34,10 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import net.liqidator.app.contracts.identity.v1.CompleteLoginRequest;
+import net.liqidator.app.contracts.identity.v1.GetRegistrationRequest;
+import net.liqidator.app.contracts.identity.v1.IdentityServiceGrpc;
+import net.liqidator.app.contracts.identity.v1.RegistrationState;
 import net.liqidator.app.contracts.users.v1.CreateUserRequest;
 import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserRequest;
@@ -248,9 +253,50 @@ class UsersGrpcTest extends UsersDatabaseTest {
 	}
 
 	@Test
-	void onlyTheUsersServiceIsRegisteredAndEveryMethodNeedsAToken() {
+	void theLoginComesFromTheToken() throws Exception {
+		var subject = UUID.randomUUID().toString();
+		var claims = new JWTClaimsSet.Builder().subject(subject)
+			.claim("email", subject + "@example.com")
+			.claim("email_verified", true)
+			.claim("given_name", "Ada")
+			.claim("family_name", "Lovelace");
+		var identity = identity(token(KEY, ISSUER, AUDIENCE, Instant.now().plusSeconds(300), claims));
+
+		assertThat(identity.getRegistration(GetRegistrationRequest.getDefaultInstance()).getState())
+			.isEqualTo(RegistrationState.REGISTRATION_STATE_NOT_STARTED);
+		assertThat(identity.completeLogin(CompleteLoginRequest.getDefaultInstance()).getState())
+			.isEqualTo(RegistrationState.REGISTRATION_STATE_REGISTERED);
+		assertThat(admin().sql("SELECT first_name || ' ' || last_name FROM users.app_user WHERE email = ?")
+			.param(subject + "@example.com")
+			.query(String.class)
+			.single()).isEqualTo("Ada Lovelace");
+	}
+
+	@Test
+	void aTokenWithoutVerifiedEmailOrSubjectCreatesNoUser() throws Exception {
+		var soon = Instant.now().plusSeconds(300);
+		var unverified = new JWTClaimsSet.Builder().subject(UUID.randomUUID().toString()).claim("email", "un@verified");
+		assertThat(identity(token(KEY, ISSUER, AUDIENCE, soon, unverified))
+			.completeLogin(CompleteLoginRequest.getDefaultInstance())
+			.getState()).isEqualTo(RegistrationState.REGISTRATION_STATE_EMAIL_REQUIRED);
+
+		var nobody = new JWTClaimsSet.Builder().claim("email", "no@body").claim("email_verified", true);
+		assertThat(code(() -> {
+			try {
+				identity(token(KEY, ISSUER, AUDIENCE, soon, nobody))
+					.completeLogin(CompleteLoginRequest.getDefaultInstance());
+			}
+			catch (JOSEException e) {
+				throw new IllegalStateException(e);
+			}
+		})).isEqualTo(Status.Code.UNAUTHENTICATED);
+	}
+
+	@Test
+	void onlyOurServicesAreRegisteredAndEveryMethodNeedsAToken() {
 		var names = services.stream().map(s -> s.bindService().getServiceDescriptor().getName()).toList();
-		assertThat(names).as("reflection and health are off").containsExactly("liqidator.users.v1.UsersService");
+		assertThat(names).as("reflection and health are off")
+			.containsExactlyInAnyOrder("liqidator.users.v1.UsersService", "liqidator.identity.v1.IdentityService");
 
 		var channel = channel();
 		try {
@@ -282,7 +328,14 @@ class UsersGrpcTest extends UsersDatabaseTest {
 	}
 
 	private UsersServiceGrpc.UsersServiceBlockingStub stub(String token) {
-		var stub = UsersServiceGrpc.newBlockingStub(channel());
+		return withToken(UsersServiceGrpc.newBlockingStub(channel()), token);
+	}
+
+	private IdentityServiceGrpc.IdentityServiceBlockingStub identity(String token) {
+		return withToken(IdentityServiceGrpc.newBlockingStub(channel()), token);
+	}
+
+	private static <S extends AbstractStub<S>> S withToken(S stub, String token) {
 		if (token == null) {
 			return stub;
 		}
@@ -321,8 +374,12 @@ class UsersGrpcTest extends UsersDatabaseTest {
 
 	private static String token(RSAKey key, String issuer, String audience, Instant expires, String subject)
 			throws JOSEException {
-		var claims = new JWTClaimsSet.Builder().issuer(issuer)
-			.subject(subject)
+		return token(key, issuer, audience, expires, new JWTClaimsSet.Builder().subject(subject));
+	}
+
+	private static String token(RSAKey key, String issuer, String audience, Instant expires,
+			JWTClaimsSet.Builder builder) throws JOSEException {
+		var claims = builder.issuer(issuer)
 			.audience(audience)
 			.issueTime(Date.from(Instant.now().minusSeconds(600)))
 			.expirationTime(Date.from(expires))

@@ -10,6 +10,11 @@ Shortcut: after step 1, `./run.sh` prints the URLs and credentials, waits for En
 
 1. `cp .env.example .env` and change the values (`.env` is git-ignored).
 2. `docker compose up -d --wait`: PostgreSQL (5432, database `liqidator`) and Keycloak (8180, realm `liqidator`, user `tester`, password from `.env`).
+   **Existing local database** (created before the role `identity` existed): add `LIQIDATOR_IDENTITY_DB_PASSWORD` to `.env`, do step 2, then run once:
+   ```
+   docker compose exec postgres psql -U postgres -d liqidator -c "CREATE ROLE identity LOGIN" -c "CREATE SCHEMA identity AUTHORIZATION identity"
+   docker compose exec -e POSTGRES_USER=postgres postgres bash /docker-entrypoint-initdb.d/02-role-passwords.sh
+   ```
 3. Core and BFF, each with `set -a; . ./.env; set +a` first and `--args=--spring.profiles.active=local`:
    - `./backend/gradlew -p backend :apps:core-app:bootRun` (HTTP 8081, gRPC 9090)
    - `./backend/gradlew -p backend :apps:bff-app:bootRun` (8080)
