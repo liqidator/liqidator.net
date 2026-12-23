@@ -37,7 +37,12 @@ import java.util.UUID;
 import net.liqidator.app.contracts.identity.v1.CompleteLoginRequest;
 import net.liqidator.app.contracts.identity.v1.GetRegistrationRequest;
 import net.liqidator.app.contracts.identity.v1.IdentityServiceGrpc;
+import net.liqidator.app.contracts.identity.v1.RegistrationRefusal;
 import net.liqidator.app.contracts.identity.v1.RegistrationState;
+import net.liqidator.app.contracts.identity.v1.SubmitCodeRequest;
+import net.liqidator.app.contracts.identity.v1.SubmitCodeResponse;
+import net.liqidator.app.contracts.identity.v1.SubmitEmailRequest;
+import net.liqidator.app.contracts.identity.v1.SubmitEmailResponse;
 import net.liqidator.app.contracts.users.v1.CreateUserRequest;
 import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
 import net.liqidator.app.contracts.users.v1.GetUserRequest;
@@ -290,6 +295,39 @@ class UsersGrpcTest extends UsersDatabaseTest {
 				throw new IllegalStateException(e);
 			}
 		})).isEqualTo(Status.Code.UNAUTHENTICATED);
+	}
+
+	@Test
+	void aRefusedCodeIsAnAnswerAndInvalidInputAnError() throws Exception {
+		var subject = UUID.randomUUID().toString();
+		var claims = new JWTClaimsSet.Builder().subject(subject).claim("email", subject + "@unverified.test");
+		var identity = identity(token(KEY, ISSUER, AUDIENCE, Instant.now().plusSeconds(300), claims));
+
+		assertThat(identity.getRegistration(GetRegistrationRequest.getDefaultInstance()).getEmail())
+			.isEqualTo(subject + "@unverified.test");
+		assertThatThrownBy(() -> identity.submitEmail(SubmitEmailRequest.newBuilder().setEmail("secret").build()))
+			.isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+				assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT);
+				assertThat(e.getStatus().getDescription()).doesNotContain("secret");
+			});
+		assertThat(identity.submitEmail(SubmitEmailRequest.newBuilder().setEmail(subject + "@example.com").build()))
+			.isEqualTo(
+					SubmitEmailResponse.newBuilder().setState(RegistrationState.REGISTRATION_STATE_CODE_SENT).build());
+		assertThat(identity.submitEmail(SubmitEmailRequest.newBuilder().setEmail("other@example.com").build())
+			.getRefusal()).isEqualTo(RegistrationRefusal.REGISTRATION_REFUSAL_RESEND_TOO_SOON);
+		assertThat(identity.getRegistration(GetRegistrationRequest.getDefaultInstance()).getEmail())
+			.isEqualTo(subject + "@example.com");
+
+		assertThat(code(() -> identity.submitCode(SubmitCodeRequest.newBuilder().setCode("1").build())))
+			.isEqualTo(Status.Code.INVALID_ARGUMENT);
+		admin().sql("UPDATE identity.pending_registration SET code_hash = 'x' WHERE subject = ?")
+			.param(subject)
+			.update();
+		assertThat(identity.submitCode(SubmitCodeRequest.newBuilder().setCode("123456").build()))
+			.isEqualTo(SubmitCodeResponse.newBuilder()
+				.setState(RegistrationState.REGISTRATION_STATE_CODE_SENT)
+				.setRefusal(RegistrationRefusal.REGISTRATION_REFUSAL_CODE_WRONG)
+				.build());
 	}
 
 	@Test

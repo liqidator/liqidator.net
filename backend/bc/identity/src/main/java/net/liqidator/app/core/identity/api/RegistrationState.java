@@ -9,6 +9,9 @@ public enum RegistrationState {
 	/** The login has no verified email, so no user can be created yet. */
 	EMAIL_REQUIRED,
 
+	/** A code was sent to the address the person entered. */
+	CODE_SENT,
+
 	/** Interrupted; {@link IdentityFacade#completeLogin} continues. */
 	COMPLETING,
 

@@ -58,14 +58,10 @@ class UserRegistrationTest extends UsersDatabaseTest {
 	void startupFailsWhenTheSchemaDoesNotMatchTheEntity() {
 		admin().sql("ALTER TABLE users.app_user RENAME COLUMN last_name TO surname").update();
 		try {
-			assertThatThrownBy(() -> new SpringApplicationBuilder(CoreApplication.class).run(
-					"--liqidator.users.datasource.jdbc-url=" + POSTGRES.getJdbcUrl(),
-					"--liqidator.users.datasource.username=users", "--liqidator.users.datasource.password=users-test",
-					"--liqidator.identity.datasource.jdbc-url=" + POSTGRES.getJdbcUrl(),
-					"--liqidator.identity.datasource.username=identity",
-					"--liqidator.identity.datasource.password=identity-test"))
-				.rootCause()
-				.hasMessageContaining("missing column [last_name]");
+			assertThatThrownBy(() -> new SpringApplicationBuilder(CoreApplication.class).run(settings().entrySet()
+				.stream()
+				.map(setting -> "--" + setting.getKey() + "=" + setting.getValue())
+				.toArray(String[]::new))).rootCause().hasMessageContaining("missing column [last_name]");
 		}
 		finally {
 			admin().sql("ALTER TABLE users.app_user RENAME COLUMN surname TO last_name").update();
@@ -191,6 +187,10 @@ class UserRegistrationTest extends UsersDatabaseTest {
 	void noRoleCanReadTheSchemaOfAnotherBc() {
 		assertNoAccess("users", "identity.external_account");
 		assertNoAccess("identity", "users.app_user");
+		assertNoAccess("identity", "outbox.outbox_record");
+		assertNoAccess("users", "outbox.outbox_record");
+		assertNoAccess("outbox", "identity.external_account");
+		assertNoAccess("outbox", "users.app_user");
 	}
 
 	private static void assertNoAccess(String role, String table) {

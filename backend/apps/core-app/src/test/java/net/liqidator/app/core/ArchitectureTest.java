@@ -3,6 +3,7 @@ package net.liqidator.app.core;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -13,6 +14,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.namastack.outbox.annotation.OutboxHandler;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -203,6 +205,55 @@ class ArchitectureTest {
 			.dependOnClassesThat()
 			.resideInAnyPackage(TRANSPORT)
 			.check(PRODUCTION);
+	}
+
+	/**
+	 * Both names are stored with undelivered messages (TECHNOLOGY-023). Changing one here
+	 * means such messages can no longer be delivered: keep the old id as an alias, or
+	 * check that none are left.
+	 */
+	@Test
+	void theStoredNamesOfHandlersAndMessagesDoNotChange() {
+		var handlers = PRODUCTION.stream()
+			.flatMap(type -> type.getMethods().stream())
+			.filter(method -> method.isAnnotatedWith(OutboxHandler.class))
+			.map(method -> method.getAnnotationOfType(OutboxHandler.class).id() + " <- "
+					+ method.getRawParameterTypes().getFirst().getName());
+
+		assertThat(handlers).containsExactlyInAnyOrder(
+				"notifications.email-verification-code <- net.liqidator.app.core.notifications.api.SendEmailVerificationCodeV1");
+	}
+
+	@Test
+	void messageHandlersLiveInInfrastructureMessaging() {
+		methods().that()
+			.areAnnotatedWith(OutboxHandler.class)
+			.should()
+			.beDeclaredInClassesThat()
+			.resideInAPackage(BC + ".infrastructure.messaging..")
+			.check(PRODUCTION);
+		noClasses().that()
+			.resideOutsideOfPackages(BC + ".infrastructure.messaging..", "net.liqidator.app.core")
+			.should()
+			.dependOnClassesThat()
+			.resideInAnyPackage("io.namastack..", "net.liqidator.app.shared.outbox..")
+			.check(PRODUCTION);
+	}
+
+	@Test
+	void sharedLibrariesKnowNoBcAndMessagesArePlainJava() {
+		var libraries = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests())
+			.importPackages("net.liqidator.app.shared");
+		noClasses().should()
+			.dependOnClassesThat()
+			.resideInAnyPackage("net.liqidator.app.core..", "net.liqidator.app.bff..", "net.liqidator.app.contracts..")
+			.check(libraries);
+		classes().that()
+			.resideInAPackage("net.liqidator.app.shared.messaging")
+			.should()
+			.onlyDependOnClassesThat()
+			.resideInAnyPackage("java..", "net.liqidator.app.shared.messaging")
+			.check(libraries);
 	}
 
 	@Test

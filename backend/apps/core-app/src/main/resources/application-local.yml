@@ -5,6 +5,17 @@
 server:
   port: 8081 # the BFF uses 8080
 spring:
+  mail: # Mailpit from compose.yaml: catches every email, http://localhost:8025. No login and no TLS, only here.
+    host: localhost
+    port: 1025
+    username: ""
+    password: ""
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            required: false
   grpc:
     server:
       ssl:
@@ -34,3 +45,12 @@ liqidator:
       jdbc-url: jdbc:postgresql://localhost:5432/liqidator
       username: identity
       password: ${LIQIDATOR_IDENTITY_DB_PASSWORD} # from .env, like the one above
+  notifications:
+    email:
+      from: no-reply@liqidator.localhost
+  reliability:
+    outbox:
+      datasource:
+        jdbc-url: jdbc:postgresql://localhost:5432/liqidator
+        username: outbox
+        password: ${LIQIDATOR_OUTBOX_DB_PASSWORD} # from .env, like the others

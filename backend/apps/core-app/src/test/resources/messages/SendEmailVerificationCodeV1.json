@@ -1,0 +1,11 @@
+{
+  "metadata": {
+    "messageId": "0b0f2f4e-3c5e-4c0a-9a55-6f1c2d3e4f50",
+    "correlationId": "7d9b1f5a-2a4b-4f63-8f0e-1a2b3c4d5e6f",
+    "causationId": null,
+    "occurredAt": "2026-12-23T10:00:00Z"
+  },
+  "recipient": "ada@example.com",
+  "code": "012345",
+  "validUntil": "2026-12-23T10:15:00Z"
+}

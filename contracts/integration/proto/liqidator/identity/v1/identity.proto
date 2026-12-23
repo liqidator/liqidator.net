@@ -11,6 +11,11 @@ service IdentityService {
   // Creates and links the user if the token has a verified email, or continues after an interruption. Safe to repeat.
   // ABORTED while the same registration is still running elsewhere; repeat it.
   rpc CompleteLogin(CompleteLoginRequest) returns (CompleteLoginResponse);
+  // Sends a code to this address, or a new one. INVALID_ARGUMENT for something that is not an address. Repeating it with
+  // the same address within a minute sends nothing more.
+  rpc SubmitEmail(SubmitEmailRequest) returns (SubmitEmailResponse);
+  // Checks the code, then creates and links the user. INVALID_ARGUMENT unless it is six digits. Safe to repeat.
+  rpc SubmitCode(SubmitCodeRequest) returns (SubmitCodeResponse);
 }
 
 enum RegistrationState {
@@ -24,10 +29,40 @@ enum RegistrationState {
   REGISTRATION_STATE_REGISTERED = 4;
   // The user of this account was deleted. No new one is created.
   REGISTRATION_STATE_USER_DELETED = 5;
+  // A code was sent to the entered address.
+  REGISTRATION_STATE_CODE_SENT = 6;
 }
 
 message GetRegistrationRequest {}
-message GetRegistrationResponse { RegistrationState state = 1; }
+message GetRegistrationResponse {
+  RegistrationState state = 1;
+  // To fill the form: the address the code went to, or the unverified one of the token. Empty if there is none.
+  string email = 2;
+}
 
 message CompleteLoginRequest {}
 message CompleteLoginResponse { RegistrationState state = 1; }
+
+// Why a request was refused. Nothing went wrong technically.
+enum RegistrationRefusal {
+  // Not refused.
+  REGISTRATION_REFUSAL_UNSPECIFIED = 0;
+  REGISTRATION_REFUSAL_CODE_WRONG = 1;
+  REGISTRATION_REFUSAL_CODE_EXPIRED = 2;
+  // This code no longer works; a new one is needed.
+  REGISTRATION_REFUSAL_TOO_MANY_ATTEMPTS = 3;
+  REGISTRATION_REFUSAL_RESEND_TOO_SOON = 4;
+  REGISTRATION_REFUSAL_TOO_MANY_CODES = 5;
+}
+
+message SubmitEmailRequest { string email = 1; }
+message SubmitEmailResponse {
+  RegistrationState state = 1;
+  RegistrationRefusal refusal = 2;
+}
+
+message SubmitCodeRequest { string code = 1; }
+message SubmitCodeResponse {
+  RegistrationState state = 1;
+  RegistrationRefusal refusal = 2;
+}
