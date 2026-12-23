@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -121,6 +122,19 @@ class FirstLoginTest extends UsersDatabaseTest {
 
 		assertThat(linkedUser()).isEqualTo(userId);
 		assertThat(usersWithEmail()).isOne();
+	}
+
+	@Test
+	void linkingAndRemovingThePendingRegistrationAreOneTransaction() {
+		identity.completeLogin(login("Ada"));
+		var pending = pending();
+		registrations.insertPending(pending);
+
+		// The account is already linked, so the insert of the link fails.
+		assertThatThrownBy(() -> registrations.complete(pending, UUID.randomUUID(), java.time.Instant.now()))
+			.isInstanceOf(DataIntegrityViolationException.class);
+
+		assertThat(pendingRows()).isOne();
 	}
 
 	@Test
