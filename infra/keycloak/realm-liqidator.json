@@ -39,6 +39,15 @@
       "firstName": "Test",
       "lastName": "User",
       "credentials": [{ "type": "password", "value": "${LIQIDATOR_TEST_USER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "newcomer",
+      "enabled": true,
+      "email": "newcomer@example.com",
+      "emailVerified": false,
+      "firstName": "New",
+      "lastName": "Comer",
+      "credentials": [{ "type": "password", "value": "${LIQIDATOR_TEST_USER_PASSWORD}", "temporary": false }]
     }
   ]
 }

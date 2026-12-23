@@ -21,6 +21,7 @@ URLs
 
 Credentials (user / password)
   Application login  tester   / $LIQIDATOR_TEST_USER_PASSWORD
+  New person         newcomer / $LIQIDATOR_TEST_USER_PASSWORD   (no verified email: gets a code in Mailpit)
   Keycloak console   admin    / $LIQIDATOR_KEYCLOAK_ADMIN_PASSWORD
   PostgreSQL admin   postgres / $LIQIDATOR_POSTGRES_ADMIN_PASSWORD
   PostgreSQL app     users    / $LIQIDATOR_USERS_DB_PASSWORD

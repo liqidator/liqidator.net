@@ -21,7 +21,12 @@ import net.liqidator.app.contracts.identity.v1.CompleteLoginResponse;
 import net.liqidator.app.contracts.identity.v1.GetRegistrationRequest;
 import net.liqidator.app.contracts.identity.v1.GetRegistrationResponse;
 import net.liqidator.app.contracts.identity.v1.IdentityServiceGrpc;
+import net.liqidator.app.contracts.identity.v1.RegistrationRefusal;
 import net.liqidator.app.contracts.identity.v1.RegistrationState;
+import net.liqidator.app.contracts.identity.v1.SubmitCodeRequest;
+import net.liqidator.app.contracts.identity.v1.SubmitCodeResponse;
+import net.liqidator.app.contracts.identity.v1.SubmitEmailRequest;
+import net.liqidator.app.contracts.identity.v1.SubmitEmailResponse;
 import net.liqidator.app.contracts.users.v1.CreateUserRequest;
 import net.liqidator.app.contracts.users.v1.CreateUserResponse;
 import net.liqidator.app.contracts.users.v1.DeleteUserRequest;
@@ -72,6 +77,12 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 
 	volatile RegistrationState afterLogin;
 
+	/** The address the page shows; empty for none. */
+	volatile String registrationEmail;
+
+	/** The answer to a submitted email or code, if it is refused. */
+	volatile RegistrationRefusal refusal;
+
 	/** Every call takes this long. */
 	volatile long delayMillis;
 
@@ -107,6 +118,8 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 		failure = null;
 		registration = RegistrationState.REGISTRATION_STATE_NOT_STARTED;
 		afterLogin = RegistrationState.REGISTRATION_STATE_REGISTERED;
+		registrationEmail = "";
+		refusal = RegistrationRefusal.REGISTRATION_REFUSAL_UNSPECIFIED;
 		delayMillis = 0;
 	}
 
@@ -187,13 +200,28 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 
 		@Override
 		public void getRegistration(GetRegistrationRequest request, StreamObserver<GetRegistrationResponse> out) {
-			run(out, () -> GetRegistrationResponse.newBuilder().setState(registration).build());
+			run(out, () -> GetRegistrationResponse.newBuilder()
+				.setState(registration)
+				.setEmail(registrationEmail)
+				.build());
 		}
 
 		@Override
 		public void completeLogin(CompleteLoginRequest request, StreamObserver<CompleteLoginResponse> out) {
 			writes.add("completeLogin");
 			run(out, () -> CompleteLoginResponse.newBuilder().setState(afterLogin).build());
+		}
+
+		@Override
+		public void submitEmail(SubmitEmailRequest request, StreamObserver<SubmitEmailResponse> out) {
+			writes.add("submitEmail " + request.getEmail());
+			run(out, () -> SubmitEmailResponse.newBuilder().setRefusal(refusal).build());
+		}
+
+		@Override
+		public void submitCode(SubmitCodeRequest request, StreamObserver<SubmitCodeResponse> out) {
+			writes.add("submitCode " + request.getCode());
+			run(out, () -> SubmitCodeResponse.newBuilder().setState(afterLogin).setRefusal(refusal).build());
 		}
 
 	}

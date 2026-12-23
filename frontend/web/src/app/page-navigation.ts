@@ -1,4 +1,4 @@
-import { Router } from '@angular/router';
+import { NavigationBehaviorOptions, Router } from '@angular/router';
 
 /** The action response of the BFF (ARCHITECTURE-014). */
 export interface Navigation {
@@ -18,9 +18,9 @@ const PAGE_ROUTES = new Map<string, (params: Record<string, string>) => string[]
 ]);
 
 /** Goes to the page the BFF names. False if there is none or this app does not know it. */
-export function navigateTo(router: Router, navigation: Navigation | undefined): boolean {
+export function navigateTo(router: Router, navigation: Navigation | undefined, ...options: NavigationBehaviorOptions[]): boolean {
   const route = navigation && PAGE_ROUTES.get(navigation.page);
   if (!route) return false;
-  router.navigate(route(navigation.params ?? {}));
+  router.navigate(route(navigation.params ?? {}), ...options);
   return true;
 }

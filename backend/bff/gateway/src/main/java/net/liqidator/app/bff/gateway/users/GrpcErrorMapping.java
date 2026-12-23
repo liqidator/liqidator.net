@@ -3,6 +3,7 @@ package net.liqidator.app.bff.gateway.users;
 import io.grpc.StatusRuntimeException;
 import java.util.List;
 import net.liqidator.app.bff.gateway.core.SessionExpiredException;
+import net.liqidator.app.bff.gateway.page.ValidationProblem;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -40,23 +41,15 @@ class GrpcErrorMapping {
 		return problem(HttpStatus.UNAUTHORIZED, "No valid session");
 	}
 
-	/** One entry per violation; no message repeats what the caller sent. */
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ProblemDetail invalid(MethodArgumentNotValidException e) {
-		var problem = problem(HttpStatus.BAD_REQUEST, "The request is malformed");
-		problem.setProperty("errors",
-				e.getBindingResult()
-					.getFieldErrors()
-					.stream()
-					.map(error -> new FieldProblem(error.getField(), code(error.getCode()), error.getDefaultMessage()))
-					.toList());
-		return problem;
+		return ValidationProblem.of(e);
 	}
 
 	@ExceptionHandler({ BadRequestException.class, HttpMessageNotReadableException.class,
 			MissingServletRequestParameterException.class })
 	ProblemDetail badRequest(Exception e) {
-		return problem(HttpStatus.BAD_REQUEST, "The request is malformed");
+		return ValidationProblem.malformed();
 	}
 
 	@ExceptionHandler(MissingRequestHeaderException.class)
@@ -71,9 +64,9 @@ class GrpcErrorMapping {
 	}
 
 	private static ProblemDetail idempotencyKey(String code, String message) {
-		var problem = problem(HttpStatus.BAD_REQUEST, "The request is malformed");
-		problem.setProperty("errors",
-				List.of(new FieldProblem(UserManagementPageController.IDEMPOTENCY_KEY, code, message)));
+		var problem = ValidationProblem.malformed();
+		problem.setProperty("errors", List
+			.of(new ValidationProblem.FieldProblem(UserManagementPageController.IDEMPOTENCY_KEY, code, message)));
 		return problem;
 	}
 
@@ -81,18 +74,6 @@ class GrpcErrorMapping {
 		var problem = problem(status, title);
 		problem.setProperty("code", code);
 		return problem;
-	}
-
-	/**
-	 * The constraint's name in camelCase: EmailAddress gives emailAddress, UUID gives
-	 * uuid.
-	 */
-	private static String code(String constraint) {
-		return constraint.equals("UUID") ? "uuid"
-				: Character.toLowerCase(constraint.charAt(0)) + constraint.substring(1);
-	}
-
-	private record FieldProblem(String field, String code, String message) {
 	}
 
 	private static ProblemDetail problem(HttpStatus status, String title) {
