@@ -9,13 +9,27 @@ public interface UsersFacade {
 	String name();
 
 	/**
-	 * Creates a user and returns its userId. Idempotent per {@code registrationId}: a
-	 * repeated call returns the userId of the first one and changes nothing, so a caller
-	 * can safely retry (BUSINESS/IDENTITY-005). Email is required but not unique; names
-	 * are optional. The email is not verified here.
-	 * @throws IllegalArgumentException if the email or a name is invalid
+	 * Creates a user and returns its userId. Email is required but not unique; names are
+	 * optional. The email is not verified here.
+	 *
+	 * <p>
+	 * Safe to repeat (ARCHITECTURE-016, BUSINESS/IDENTITY-005): the same caller, key and
+	 * data return the userId of the first call and change nothing, even if that user has
+	 * been deleted since. Keys never expire. Surrounding spaces and an empty name make no
+	 * difference. The same key with other data fails with the idempotency starter's
+	 * {@code IdempotencyKeyReusedException}. While the first call is still running, a
+	 * repetition waits for it, but only up to a limit; then it fails with
+	 * {@code RequestInProgressException} and can be repeated.
+	 *
+	 * <p>
+	 * Synchronous. The user and the key are committed together, in one transaction.
+	 * @param caller who asks: issuer and subject of the user's token, or the name of the
+	 * calling BC
+	 * @param idempotencyKey chosen by the caller, one per intended registration
+	 * @throws IllegalArgumentException if the email or a name is invalid; the key can
+	 * then be used again
 	 */
-	UUID register(UUID registrationId, String email, String firstName, String lastName);
+	UUID register(String caller, UUID idempotencyKey, String email, String firstName, String lastName);
 
 	/**
 	 * The user's profile, or empty when the id is unknown or the user has been deleted

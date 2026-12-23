@@ -15,6 +15,7 @@ import net.liqidator.app.contracts.users.v1.GetUserResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,6 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/users/v1/pages/user-management")
 class UserManagementPageController {
+
+	/** Required by actions whose repetition would do harm (ARCHITECTURE-016). */
+	static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
 	private final UsersClient users;
 
@@ -39,8 +43,8 @@ class UserManagementPageController {
 	record UserManagementPageResponse(List<UserSummary> users) {
 	}
 
-	record UserManagementUserSubmittedRequest(@NotNull @org.hibernate.validator.constraints.UUID String registrationId,
-			@NotNull @EmailAddress String email, @Size(max = 100) String firstName, @Size(max = 100) String lastName) {
+	record UserManagementUserSubmittedRequest(@NotNull @EmailAddress String email, @Size(max = 100) String firstName,
+			@Size(max = 100) String lastName) {
 	}
 
 	record UserManagementUserSubmittedResponse(ActionStatus status, Refresh refresh, Navigation navigation) {
@@ -59,8 +63,9 @@ class UserManagementPageController {
 	}
 
 	@PostMapping("/actions/userSubmitted")
-	UserManagementUserSubmittedResponse userSubmitted(@Valid @RequestBody UserManagementUserSubmittedRequest request) {
-		var id = users.create(UUID.fromString(request.registrationId()), request.email(), orEmpty(request.firstName()),
+	UserManagementUserSubmittedResponse userSubmitted(@RequestHeader(IDEMPOTENCY_KEY) String idempotencyKey,
+			@Valid @RequestBody UserManagementUserSubmittedRequest request) {
+		var id = users.create(uuid(idempotencyKey), request.email(), orEmpty(request.firstName()),
 				orEmpty(request.lastName()));
 		return new UserManagementUserSubmittedResponse(ActionStatus.COMPLETED, Refresh.NONE,
 				new Navigation("user-detail", Map.of("userId", id.toString())));
@@ -71,6 +76,22 @@ class UserManagementPageController {
 			@Valid @RequestBody UserManagementDeleteRequestedRequest request) {
 		users.delete(UUID.fromString(request.userId()));
 		return new UserManagementDeleteRequestedResponse(ActionStatus.COMPLETED, Refresh.PAGE);
+	}
+
+	/**
+	 * Only the full 36-character form: UUID.fromString alone also accepts "1-1-1-1-1".
+	 */
+	private static UUID uuid(String key) {
+		try {
+			var uuid = UUID.fromString(key);
+			if (uuid.toString().equalsIgnoreCase(key)) {
+				return uuid;
+			}
+		}
+		catch (IllegalArgumentException e) {
+			// reported below like every other malformed key
+		}
+		throw new InvalidIdempotencyKeyException();
 	}
 
 	private static UserSummary summary(GetUserResponse user) {

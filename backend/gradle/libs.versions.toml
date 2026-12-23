@@ -27,6 +27,7 @@ spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-a
 spring-modulith-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+spring-security-oauth2-jose = { module = "org.springframework.security:spring-security-oauth2-jose" } # the caller in the validated token (ARCHITECTURE-016)
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
 lombok = { module = "org.projectlombok:lombok" } # version from the Boot BOM; compile-time only (TECHNOLOGY-019)
 hikari = { module = "com.zaxxer:HikariCP" }

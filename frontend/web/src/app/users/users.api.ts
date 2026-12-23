@@ -17,7 +17,6 @@ export interface UserManagementPageResponse {
   users: UserSummary[];
 }
 export interface UserManagementUserSubmittedRequest {
-  readonly registrationId: ImmutableIdentifier;
   email: string;
   firstName: string;
   lastName: string;
@@ -44,8 +43,11 @@ export class UsersApi {
 
   userManagementUserSubmitted(
     request: UserManagementUserSubmittedRequest,
+    idempotencyKey: string,
   ): Observable<UserManagementUserSubmittedResponse> {
-    return this.http.post<UserManagementUserSubmittedResponse>(`${MANAGEMENT}/actions/userSubmitted`, request);
+    return this.http.post<UserManagementUserSubmittedResponse>(`${MANAGEMENT}/actions/userSubmitted`, request, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   }
 
   userManagementDeleteRequested(

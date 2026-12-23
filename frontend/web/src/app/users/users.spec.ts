@@ -49,7 +49,7 @@ function fill(c: UserCreateComponent) {
 }
 
 describe('create form', () => {
-  it('registrationIdStaysTheSameOnResubmitOfUnchangedForm', () => {
+  it('theKeyStaysTheSameOnResubmitOfUnchangedForm', () => {
     const { http } = setup();
     const c = TestBed.createComponent(UserCreateComponent).componentInstance;
     fill(c);
@@ -60,31 +60,47 @@ describe('create form', () => {
     c.submit();
     const second = http.expectOne(SUBMITTED);
 
-    expect(second.request.body.registrationId).toBe(first.request.body.registrationId);
+    const key = first.request.headers.get('Idempotency-Key');
+    expect(key).toBeTruthy();
+    expect(second.request.headers.get('Idempotency-Key')).toBe(key);
+    expect(second.request.body.registrationId).toBeUndefined();
     expect(second.request.body.email).toBe('ada@example.com');
   });
 
-  it('registrationIdChangesWhenAFieldChanges', () => {
+  it('theKeyChangesWhenAFieldChanges', () => {
     setup();
     const c = TestBed.createComponent(UserCreateComponent).componentInstance;
     fill(c);
-    const before = c.registrationId;
+    const before = c.idempotencyKey;
     c.edit('lastName', input('Byron'));
-    expect(c.registrationId).not.toBe(before);
+    expect(c.idempotencyKey).not.toBe(before);
   });
 
-  it('aDeletedRegistrationStartsAFreshForm', () => {
+  it('aDeletedUserStartsAFreshForm', () => {
     const { http } = setup();
     const c = TestBed.createComponent(UserCreateComponent).componentInstance;
     fill(c);
-    const before = c.registrationId;
+    const before = c.idempotencyKey;
 
     c.submit();
-    http.expectOne(SUBMITTED).flush({ code: 'registrationDeleted' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne(SUBMITTED).flush({ code: 'userDeleted' }, { status: 409, statusText: 'Conflict' });
 
-    expect(c.registrationId).not.toBe(before);
+    expect(c.idempotencyKey).not.toBe(before);
     expect(c.notice()).toContain('deleted');
     expect(c.email()).toBe('ada@example.com');
+  });
+
+  it('aRequestInProgressKeepsTheKey', () => {
+    const { http } = setup();
+    const c = TestBed.createComponent(UserCreateComponent).componentInstance;
+    fill(c);
+    const before = c.idempotencyKey;
+
+    c.submit();
+    http.expectOne(SUBMITTED).flush({ code: 'requestInProgress' }, { status: 409, statusText: 'Conflict' });
+
+    expect(c.idempotencyKey).toBe(before);
+    expect(c.error()).toContain('Try again');
   });
 
   it('submittingFollowsTheNavigationOfTheResponse', () => {

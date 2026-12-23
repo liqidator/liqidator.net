@@ -78,8 +78,8 @@ export class UserCreateComponent implements OnInit {
   readonly deleting = signal(false);
   readonly deleteFailed = signal(false);
 
-  /** One id per form: a retry of the same form is safe, an edited form is a new registration. */
-  registrationId = crypto.randomUUID();
+  /** One key per form: sending the same form again is safe, an edited form is a new request. */
+  idempotencyKey = crypto.randomUUID();
 
   constructor() {
     const { prefill, notice } = inject(FormMemory).take();
@@ -123,27 +123,25 @@ export class UserCreateComponent implements OnInit {
 
   edit(field: Field, event: Event): void {
     this[field].set((event.target as HTMLInputElement).value);
-    this.registrationId = crypto.randomUUID();
+    this.idempotencyKey = crypto.randomUUID();
   }
 
   submit(): void {
     this.error.set('');
     this.busy.set(true);
     this.api
-      .userManagementUserSubmitted({
-        registrationId: this.registrationId,
-        email: this.email(),
-        firstName: this.firstName(),
-        lastName: this.lastName(),
-      })
+      .userManagementUserSubmitted(
+        { email: this.email(), firstName: this.firstName(), lastName: this.lastName() },
+        this.idempotencyKey,
+      )
       .subscribe({
         next: (response) => {
           if (!navigateTo(this.router, response.navigation)) this.busy.set(false);
         },
         error: (e: HttpErrorResponse) => {
           this.busy.set(false);
-          if (problemCode(e) === 'registrationDeleted') {
-            this.registrationId = crypto.randomUUID();
+          if (problemCode(e) === 'userDeleted') {
+            this.idempotencyKey = crypto.randomUUID();
             this.notice.set('That user was deleted. The form is ready to create it again.');
           } else if (e.status === 400) {
             this.error.set('The email must be an address, and the names at most 100 characters.');

@@ -155,6 +155,33 @@ class ContractConventionTest {
 				"ThingListThingAddedRequest.byName.mapId: an id must reference ImmutableIdentifier");
 	}
 
+	@Test
+	void idempotencyKeyBelongsOnlyOnAnAction() {
+		var api = fixture();
+		api.getPaths()
+			.get(PAGE)
+			.getGet()
+			.addParametersItem(new Parameter().$ref("#/components/parameters/IdempotencyKey"));
+
+		assertThat(violations(api)).containsExactly("GET " + PAGE + ": Idempotency-Key belongs only on an action");
+	}
+
+	@Test
+	void idempotencyKeyIsRequired() {
+		var api = fixture();
+		api.getComponents().getParameters().get("IdempotencyKey").setRequired(false);
+
+		assertThat(violations(api)).containsExactly("POST " + ACTION + ": Idempotency-Key must be required");
+	}
+
+	@Test
+	void idempotencyKeyIsAUuid() {
+		var api = fixture();
+		api.getComponents().getParameters().get("IdempotencyKey").getSchema().setFormat(null);
+
+		assertThat(violations(api)).containsExactly("POST " + ACTION + ": Idempotency-Key must be a uuid");
+	}
+
 	private static Parameter plainParameter(String name) {
 		return new Parameter().name(name).in("query").schema(new Schema<>().types(Set.of("string")));
 	}
@@ -207,6 +234,8 @@ class ContractConventionTest {
 					if (!isAction && method != HttpMethod.GET) {
 						violations.add(where + ": a page or fragment is loaded with GET");
 					}
+					idempotencyKey(api, where, isAction, item.getParameters(), violations);
+					idempotencyKey(api, where, isAction, operation.getParameters(), violations);
 					operation(api, where, matcher, operation, violations);
 				});
 			}
@@ -264,6 +293,30 @@ class ContractConventionTest {
 			if (parameter.getName() != null && parameter.getName().endsWith("Id")
 					&& !isIdentifier(parameter.getSchema())) {
 				violations.add(where + "?" + parameter.getName() + ": an id must reference ImmutableIdentifier");
+			}
+		}
+	}
+
+	/** ARCHITECTURE-014: declared only by an action that needs it, required, a UUID. */
+	private static void idempotencyKey(OpenAPI api, String where, boolean isAction, List<Parameter> parameters,
+			List<String> violations) {
+		if (parameters == null) {
+			return;
+		}
+		for (var parameter : parameters) {
+			var resolved = (parameter.get$ref() != null)
+					? api.getComponents().getParameters().get(last(parameter.get$ref())) : parameter;
+			if (!"Idempotency-Key".equalsIgnoreCase(resolved.getName())) {
+				continue;
+			}
+			if (!isAction) {
+				violations.add(where + ": Idempotency-Key belongs only on an action");
+			}
+			if (!Boolean.TRUE.equals(resolved.getRequired())) {
+				violations.add(where + ": Idempotency-Key must be required");
+			}
+			if (!"uuid".equals(resolved.getSchema().getFormat())) {
+				violations.add(where + ": Idempotency-Key must be a uuid");
 			}
 		}
 	}

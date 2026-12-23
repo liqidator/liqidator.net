@@ -1,10 +1,12 @@
 package net.liqidator.app.bff.gateway.users;
 
 import io.grpc.StatusRuntimeException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -21,7 +23,10 @@ class GrpcErrorMapping {
 		return switch (e.getStatus().getCode()) {
 			case INVALID_ARGUMENT -> problem(HttpStatus.BAD_REQUEST, "The core rejected the request");
 			case NOT_FOUND -> problem(HttpStatus.NOT_FOUND, "No such user");
-			case FAILED_PRECONDITION -> registrationDeleted();
+			case FAILED_PRECONDITION -> business(HttpStatus.CONFLICT, "The created user was deleted", "userDeleted");
+			case ALREADY_EXISTS -> business(HttpStatus.UNPROCESSABLE_CONTENT,
+					"The idempotency key was used for a different request", "idempotencyKeyReused");
+			case ABORTED -> business(HttpStatus.CONFLICT, "The first request is still running", "requestInProgress");
 			case DEADLINE_EXCEEDED -> problem(HttpStatus.GATEWAY_TIMEOUT, "The core did not answer in time");
 			// UNAUTHENTICATED included: the session is valid, so the BFF-core link is at
 			// fault; a 401 would loop the login.
@@ -53,9 +58,27 @@ class GrpcErrorMapping {
 		return problem(HttpStatus.BAD_REQUEST, "The request is malformed");
 	}
 
-	private static ProblemDetail registrationDeleted() {
-		var problem = problem(HttpStatus.CONFLICT, "The user of this registration was deleted");
-		problem.setProperty("code", "registrationDeleted");
+	@ExceptionHandler(MissingRequestHeaderException.class)
+	ProblemDetail missingHeader(MissingRequestHeaderException e) {
+		return idempotencyKey("idempotencyKeyMissing", "is required"); // the only
+																		// required header
+	}
+
+	@ExceptionHandler(InvalidIdempotencyKeyException.class)
+	ProblemDetail invalidIdempotencyKey(InvalidIdempotencyKeyException e) {
+		return idempotencyKey("idempotencyKeyInvalid", "must be a UUID");
+	}
+
+	private static ProblemDetail idempotencyKey(String code, String message) {
+		var problem = problem(HttpStatus.BAD_REQUEST, "The request is malformed");
+		problem.setProperty("errors",
+				List.of(new FieldProblem(UserManagementPageController.IDEMPOTENCY_KEY, code, message)));
+		return problem;
+	}
+
+	private static ProblemDetail business(HttpStatus status, String title, String code) {
+		var problem = problem(status, title);
+		problem.setProperty("code", code);
 		return problem;
 	}
 

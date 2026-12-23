@@ -42,7 +42,13 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 
 	private final Map<UUID, Stored> users = new ConcurrentHashMap<>();
 
-	private final Map<UUID, UUID> registrations = new ConcurrentHashMap<>();
+	private record Request(String email, String firstName, String lastName) {
+	}
+
+	private record Created(Request request, UUID userId) {
+	}
+
+	private final Map<UUID, Created> created = new ConcurrentHashMap<>();
 
 	/** The authorization metadata of each call, in order. */
 	final List<String> authorizations = new CopyOnWriteArrayList<>();
@@ -92,20 +98,23 @@ final class FakeCore extends UsersServiceGrpc.UsersServiceImplBase {
 	public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
 		writes.add("createUser");
 		run(out, () -> {
-			var registrationId = uuid(request.getRegistrationId());
+			var key = uuid(request.getIdempotencyKey());
 			if (!request.getEmail().contains("@")) {
 				throw Status.INVALID_ARGUMENT.withDescription("email is missing or not an address")
 					.asRuntimeException();
 			}
-			var id = registrations.computeIfAbsent(registrationId, r -> {
-				var created = UUID.randomUUID();
-				users.put(created,
-						new Stored(request.getEmail(), request.getFirstName(), request.getLastName(), false));
-				return created;
+			var data = new Request(request.getEmail(), request.getFirstName(), request.getLastName());
+			var first = created.computeIfAbsent(key, k -> {
+				var userId = UUID.randomUUID();
+				users.put(userId, new Stored(data.email(), data.firstName(), data.lastName(), false));
+				return new Created(data, userId);
 			});
+			if (!first.request().equals(data)) {
+				throw Status.ALREADY_EXISTS.asRuntimeException();
+			}
+			var id = first.userId();
 			if (users.get(id).deleted()) {
-				throw Status.FAILED_PRECONDITION.withDescription("the user of this registration was deleted")
-					.asRuntimeException();
+				throw Status.FAILED_PRECONDITION.withDescription("the created user was deleted").asRuntimeException();
 			}
 			return CreateUserResponse.newBuilder().setUserId(id.toString()).build();
 		});
