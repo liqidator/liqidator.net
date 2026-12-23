@@ -1,1 +1,0 @@
-GET /api/identity/v1/pages/registration added the new `CODE_SENT` enum value to the `state` response property for the response status `200`
