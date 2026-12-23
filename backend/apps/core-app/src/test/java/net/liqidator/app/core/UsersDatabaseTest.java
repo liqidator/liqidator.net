@@ -31,7 +31,7 @@ abstract class UsersDatabaseTest {
 			"axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721")
 		.withEnv("MP_ENABLE_CHAOS", "true")
 		.withExposedPorts(1025, 8025)
-		.waitingFor(Wait.forHttp("/readyz").forPort(8025));
+		.waitingFor(Wait.forListeningPorts(1025, 8025));
 
 	static {
 		MAILPIT.start();

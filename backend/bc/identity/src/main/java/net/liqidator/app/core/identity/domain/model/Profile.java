@@ -10,7 +10,9 @@ import java.util.regex.Pattern;
  */
 public record Profile(String email, String firstName, String lastName) {
 
-	private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+");
+	// A bare address only. Mail software reads "a.b<c@d>" or "c@d(a)" as c@d: the code
+	// would go to another address than the one stored as verified.
+	private static final Pattern EMAIL = Pattern.compile("[^@\\s<>()\\[\\],;:\"\\\\]+@[^@\\s<>()\\[\\],;:\"\\\\]+");
 
 	/**
 	 * From a login: empty unless the provider vouches for a usable email.

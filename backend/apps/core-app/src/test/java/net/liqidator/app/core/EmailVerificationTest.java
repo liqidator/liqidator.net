@@ -18,7 +18,12 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+import javax.sql.DataSource;
+
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
 import io.namastack.outbox.OutboxPayloadSerializer;
 import net.liqidator.app.core.identity.api.ExternalLogin;
 import net.liqidator.app.core.identity.api.IdentityFacade;
@@ -28,21 +33,27 @@ import net.liqidator.app.core.identity.api.RegistrationRefusedException.Reason;
 import net.liqidator.app.core.identity.api.RegistrationState;
 import net.liqidator.app.core.notifications.api.SendEmailVerificationCodeV1;
 import net.liqidator.app.shared.messaging.MessageMetadata;
+import net.liqidator.app.shared.messaging.MessagePublisher;
+import net.liqidator.app.shared.outbox.PublishingBc;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -65,6 +76,17 @@ class EmailVerificationTest extends UsersDatabaseTest {
 	@Autowired
 	OutboxPayloadSerializer serializer;
 
+	@Autowired
+	@Qualifier("identityTransactionManager")
+	PlatformTransactionManager identityTransactionManager;
+
+	@Autowired
+	@Qualifier("identityDataSource")
+	DataSource identityDataSource;
+
+	@Autowired
+	List<PublishingBc> publishingBcs;
+
 	private final String subject = UUID.randomUUID().toString();
 
 	private final String email = subject + "@example.com";
@@ -86,6 +108,7 @@ class EmailVerificationTest extends UsersDatabaseTest {
 		assertThat(identity.completeLogin(login)).isEqualTo(RegistrationState.CODE_SENT);
 		assertThat(userCount()).isZero();
 		var code = codes(1).getFirst();
+		await(() -> messages() == 0); // the delivered code is not kept
 
 		assertThat(identity.submitCode(login, code)).isEqualTo(RegistrationState.REGISTERED);
 		assertThat(identity.submitCode(login, code)).as("repeated").isEqualTo(RegistrationState.REGISTERED);
@@ -93,7 +116,6 @@ class EmailVerificationTest extends UsersDatabaseTest {
 
 		assertThat(userCount()).isOne();
 		assertThat(pendingRows()).isZero();
-		await(() -> messages() == 0);
 		assertThat(output).doesNotContain(email, code);
 	}
 
@@ -125,7 +147,7 @@ class EmailVerificationTest extends UsersDatabaseTest {
 	}
 
 	@Test
-	void fiveCodesADayAndAnAttemptLimitPerCode() throws Exception {
+	void fiveCodesInTwentyFourHours() throws Exception {
 		for (var i = 1; i <= 5; i++) {
 			assertThat(identity.submitEmail(login, email)).isEqualTo(RegistrationState.CODE_SENT);
 			aMinuteLater();
@@ -180,6 +202,36 @@ class EmailVerificationTest extends UsersDatabaseTest {
 	}
 
 	@Test
+	void aCodeAndItsMessageAreRolledBackTogether() {
+		new TransactionTemplate(identityTransactionManager).executeWithoutResult(status -> {
+			identity.submitEmail(login, email);
+			assertThat(pendingRowsInThisTransaction()).isOne();
+			status.setRollbackOnly();
+		});
+
+		assertThat(pendingRows()).isZero();
+		assertThat(admin().sql("SELECT count(*) FROM outbox.outbox_record WHERE payload LIKE ?")
+			.param("%" + email + "%")
+			.query(Long.class)
+			.single()).isZero();
+	}
+
+	/** Otherwise its first message would fail, long after the start (TECHNOLOGY-023). */
+	@Test
+	void everyBcThatPublishesIsRegistered() {
+		var publishers = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests())
+			.importPackages("net.liqidator.app.core")
+			.stream()
+			.filter(type -> type.getDirectDependenciesFromSelf()
+				.stream()
+				.anyMatch(dependency -> dependency.getTargetClass().isEquivalentTo(MessagePublisher.class)))
+			.map(type -> type.getPackageName().split("[.]")[4])
+			.collect(Collectors.toSet());
+
+		assertThat(publishingBcs).extracting(PublishingBc::name).containsExactlyInAnyOrderElementsOf(publishers);
+	}
+
+	@Test
 	void anExpiredCodeIsRefused() throws Exception {
 		identity.submitEmail(login, email);
 		var code = codes(1).getFirst();
@@ -211,8 +263,9 @@ class EmailVerificationTest extends UsersDatabaseTest {
 
 	@Test
 	void invalidInputIsNotCounted() {
-		for (var invalid : new String[] { null, " ", "no-address", "a b@example.com",
-				"x".repeat(250) + "@example.com" }) {
+		for (var invalid : new String[] { null, " ", "no-address", "a b@example.com", "x".repeat(250) + "@example.com",
+				"ceo.company.com<me@evil.com>", "me@evil.com(ceo)", "me@evil.com,", "<me@evil.com>", "g:me@evil.com;",
+				"\"a\"@evil.com" }) {
 			assertThatThrownBy(() -> identity.submitEmail(login, invalid)).isInstanceOf(IllegalArgumentException.class);
 		}
 		assertThat(pendingRows()).isZero();
@@ -376,6 +429,14 @@ class EmailVerificationTest extends UsersDatabaseTest {
 
 	private long pendingRows() {
 		return admin().sql("SELECT count(*) FROM identity.pending_registration WHERE subject = ?")
+			.param(subject)
+			.query(Long.class)
+			.single();
+	}
+
+	private long pendingRowsInThisTransaction() {
+		return JdbcClient.create(identityDataSource)
+			.sql("SELECT count(*) FROM identity.pending_registration WHERE subject = ?")
 			.param(subject)
 			.query(Long.class)
 			.single();

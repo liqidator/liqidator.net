@@ -87,7 +87,7 @@ Domain constants of Identity, not configuration. (My call, all values)
 | Codes per account | 5 in 24 hours |
 
 - A code works only in the login session of the account that asked for it, so someone else who reads it cannot use it.
-- Guessing: at most 25 tries a day out of a million.
+- Guessing: at most 25 tries out of a million in the 24 hours that start with the first code (up to 50 where two such periods meet).
 - The limits also bound how much mail one account can send to a stranger's address. Many accounts together are not limited; self-registration in Keycloak is off today.
 - The table holds SHA-256 of registration id and code. That keeps the code from casual reading only: six digits can be tried out offline. The short validity and the session are the real protection.
 - A wrong attempt is counted and committed before the rejection is returned. Two parallel attempts must not count as one: one atomic update that checks the limit.
@@ -126,7 +126,7 @@ Identity gets its own role, schema, pool, transaction manager and Flyway run, li
 | Table in `identity` | Columns |
 |---|---|
 | `external_account` | `issuer`, `subject` (primary key), `user_id`, `linked_at` |
-| `pending_registration` | `id`, `issuer` and `subject` (unique), `state`, `idempotency_key`, `email`, `first_name`, `last_name`, `code_hash`, `code_valid_until`, `wrong_attempts`, `codes_sent`, `codes_counted_since`, `last_sent_at`, `created_at`, `version` |
+| `pending_registration` | `id`, `issuer` and `subject` (unique), `idempotency_key`, `email`, `first_name`, `last_name`, `code_hash`, `code_valid_until`, `code_attempts`, `codes_sent`, `codes_counted_since`, `code_sent_at`, `created_at`, `version` |
 
 - Two first logins at the same time: the unique constraint keeps one pending registration, and both continue with its key.
 - `user_id` is not unique: IDENTITY-002 allows several accounts per user.
@@ -137,7 +137,7 @@ New contract project `identity-v1` with `IdentityService`; the caller always com
 
 | Request | Result |
 |---|---|
-| `GET .../pages/registration` | `state`, and email and names to pre-fill the form; changes nothing |
+| `GET .../pages/registration` | `state`, and the email to pre-fill the form (the form asks for no names); changes nothing |
 | `POST .../actions/loginCompleted` | creates or continues the registration; the user is created here when the token's email is verified |
 | `POST .../actions/emailSubmitted` | 202 `ACCEPTED`; also used for "send again" |
 | `POST .../actions/codeSubmitted` | 200 `COMPLETED` with navigation |

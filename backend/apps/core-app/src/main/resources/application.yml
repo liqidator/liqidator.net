@@ -67,15 +67,16 @@ namastack:
       enabled: true # a failing message holds back only its own BC
     processing:
       delete-completed-records: true # a delivered message, with its personal data, is gone at once
-    # 20 retries: 2 s, doubling up to 10 minutes, together about 2 hours. Then the message stays as FAILED, with a
+    # 240 retries: 2 s, doubling up to 30 s, together about 2 hours. A code is valid for 15 minutes and a waiting message
+    # holds back the next one, so longer pauses would outlast it. Then the message stays as FAILED, with a
     # warning in the log, until an operator acts (META-INF/liqidator/outbox-*.sql in the outbox starter).
     retry:
-      max-retries: 20
+      max-retries: 240
       policy: exponential
       exponential:
         initial-delay: 2s
         multiplier: 2
-        max-delay: 10m
+        max-delay: 30s
       jitter: 500ms
 # Users BC database connection (TECHNOLOGY-014): its own role, pool and Flyway run. The three keys are documented and
 # validated in UsersDataSourceProperties (and the generated metadata); the password is a secret. Any other Hikari

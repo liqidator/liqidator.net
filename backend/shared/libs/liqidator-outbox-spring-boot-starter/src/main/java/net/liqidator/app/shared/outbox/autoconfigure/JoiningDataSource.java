@@ -12,6 +12,10 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
  * Gives Namastack the connection of the open BC transaction, so that a message is saved
  * or rolled back together with the business change. Without one (polling, coordination)
  * it gives a connection of the outbox role.
+ *
+ * <p>
+ * Two transactions of one BC, one after the other inside a transaction of another BC, are
+ * not supported; TECHNOLOGY-014 forbids such nesting.
  */
 class JoiningDataSource extends DelegatingDataSource {
 

@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -55,10 +56,14 @@ class OutboxTestApp {
 		MESSAGES.add(message);
 	}
 
+	/** The handler objects that received something: one per application instance. */
+	static final Set<Object> ALPHA_HANDLERS = ConcurrentHashMap.newKeySet();
+
 	static class AlphaHandler {
 
 		@OutboxHandler(id = "alpha.thing", processingGroup = "alpha")
 		public void handle(ThingHappenedV1 message) {
+			ALPHA_HANDLERS.add(this);
 			OutboxTestApp.handle("alpha", message);
 		}
 

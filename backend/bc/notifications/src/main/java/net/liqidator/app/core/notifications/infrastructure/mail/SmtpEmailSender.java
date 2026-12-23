@@ -4,12 +4,13 @@ import java.util.Arrays;
 import java.util.stream.Stream;
 
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import net.liqidator.app.core.notifications.application.EmailSender;
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.mail.MailException;
-import org.springframework.mail.MailParseException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -51,6 +52,7 @@ class SmtpEmailSender implements EmailSender {
 
 	@Override
 	public void send(String recipient, String subject, String text) {
+		requireBareAddress(recipient);
 		var message = new SimpleMailMessage();
 		message.setFrom(properties.from());
 		message.setTo(recipient);
@@ -58,10 +60,6 @@ class SmtpEmailSender implements EmailSender {
 		message.setText(text);
 		try {
 			mail.send(message);
-		}
-		catch (MailParseException e) {
-			// Passed our simple check, but is not an address by the rules of email.
-			throw new RecipientRejectedException("the address is malformed");
 		}
 		catch (MailException e) {
 			// The mail library's exceptions quote the address, so neither their text nor
@@ -77,6 +75,23 @@ class SmtpEmailSender implements EmailSender {
 					+ causes(e).map(cause -> cause.getClass().getSimpleName()).distinct().toList()
 					+ rejected.map(r -> ", code " + r.getReturnCode()).orElse(""));
 		}
+	}
+
+	/**
+	 * The mail library also takes "name&lt;address&gt;", comments, lists and groups, and
+	 * would send to another address than the one given.
+	 */
+	private static void requireBareAddress(String recipient) {
+		try {
+			var parsed = InternetAddress.parse(recipient);
+			if (parsed.length == 1 && !parsed[0].isGroup() && recipient.equals(parsed[0].getAddress())) {
+				return;
+			}
+		}
+		catch (AddressException e) {
+			// Quotes the address, so it goes no further.
+		}
+		throw new RecipientRejectedException("the address is malformed");
 	}
 
 	/** The exception, those Spring collected per message, and what caused them. */

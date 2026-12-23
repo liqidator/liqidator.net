@@ -60,6 +60,7 @@ class OutboxTest {
 		OutboxTestApp.admin(postgres).sql("TRUNCATE outbox.outbox_record, alpha.thing, beta.thing").update();
 		RECEIVED.clear();
 		MESSAGES.clear();
+		OutboxTestApp.ALPHA_HANDLERS.clear();
 		BEHAVIOR.clear();
 	}
 
@@ -154,6 +155,7 @@ class OutboxTest {
 			await(() -> stored() == 0);
 		}
 		assertThat(RECEIVED).hasSize(200).doesNotHaveDuplicates();
+		assertThat(OutboxTestApp.ALPHA_HANDLERS).hasSize(2);
 	}
 
 	@Test
