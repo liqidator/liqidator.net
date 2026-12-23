@@ -7,11 +7,12 @@ services:
       POSTGRES_DB: liqidator
       POSTGRES_PASSWORD: ${LIQIDATOR_POSTGRES_ADMIN_PASSWORD:?copy .env.example to .env}
       LIQIDATOR_USERS_DB_PASSWORD: ${LIQIDATOR_USERS_DB_PASSWORD:?copy .env.example to .env}
+      LIQIDATOR_IDENTITY_DB_PASSWORD: ${LIQIDATOR_IDENTITY_DB_PASSWORD:?add it to .env, see .env.example}
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       # TECHNOLOGY-014: roles and schemas are provisioned by an administrator, not by the application.
       - ./backend/apps/core-app/src/main/resources/db/provision.sql:/docker-entrypoint-initdb.d/01-provision.sql:ro
-      - ./infra/postgres/02-users-password.sh:/docker-entrypoint-initdb.d/02-users-password.sh:ro
+      - ./infra/postgres/02-role-passwords.sh:/docker-entrypoint-initdb.d/02-role-passwords.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d liqidator"]
       interval: 3s

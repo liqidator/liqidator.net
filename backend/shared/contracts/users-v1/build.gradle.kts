@@ -2,7 +2,12 @@
 // build/, so it is outside the src/*/java scan of verifyPackageLayout.
 plugins { id("com.google.protobuf") }
 
-sourceSets { main { proto { srcDir(rootDir.parentFile.resolve("contracts/integration/proto")) } } }
+// The plugin ignores include filters on a source directory and would generate every contract, so copy ours out first.
+val contractProto = tasks.register<Sync>("contractProto") {
+    from(rootDir.parentFile.resolve("contracts/integration/proto")) { include("users/**") }
+    into(layout.buildDirectory.dir("contract-proto"))
+}
+sourceSets { main { proto { srcDir(contractProto) } } }
 
 dependencies {
     api(libs.protobuf.java)

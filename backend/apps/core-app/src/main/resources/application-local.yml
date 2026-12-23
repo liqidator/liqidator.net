@@ -29,3 +29,8 @@ liqidator:
       # start only; after changing .env, recreate the database volume (`docker compose down -v`, which deletes the local
       # data) or alter the role's password by hand.
       password: ${LIQIDATOR_USERS_DB_PASSWORD}
+  identity:
+    datasource:
+      jdbc-url: jdbc:postgresql://localhost:5432/liqidator
+      username: identity
+      password: ${LIQIDATOR_IDENTITY_DB_PASSWORD} # from .env, like the one above

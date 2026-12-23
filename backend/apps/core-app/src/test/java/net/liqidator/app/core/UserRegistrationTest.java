@@ -60,7 +60,10 @@ class UserRegistrationTest extends UsersDatabaseTest {
 		try {
 			assertThatThrownBy(() -> new SpringApplicationBuilder(CoreApplication.class).run(
 					"--liqidator.users.datasource.jdbc-url=" + POSTGRES.getJdbcUrl(),
-					"--liqidator.users.datasource.username=users", "--liqidator.users.datasource.password=users-test"))
+					"--liqidator.users.datasource.username=users", "--liqidator.users.datasource.password=users-test",
+					"--liqidator.identity.datasource.jdbc-url=" + POSTGRES.getJdbcUrl(),
+					"--liqidator.identity.datasource.username=identity",
+					"--liqidator.identity.datasource.password=identity-test"))
 				.rootCause()
 				.hasMessageContaining("missing column [last_name]");
 		}
@@ -185,11 +188,15 @@ class UserRegistrationTest extends UsersDatabaseTest {
 	}
 
 	@Test
-	void theUsersRoleCannotReadAnotherSchema() {
-		admin().sql("CREATE SCHEMA identity; CREATE TABLE identity.secret (value text)").update();
-		var asUsers = JdbcClient.create(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), "users", "users-test"));
+	void noRoleCanReadTheSchemaOfAnotherBc() {
+		assertNoAccess("users", "identity.external_account");
+		assertNoAccess("identity", "users.app_user");
+	}
 
-		assertThatThrownBy(() -> asUsers.sql("SELECT * FROM identity.secret").query().listOfRows()).rootCause()
+	private static void assertNoAccess(String role, String table) {
+		var jdbc = JdbcClient.create(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), role, role + "-test"));
+
+		assertThatThrownBy(() -> jdbc.sql("SELECT * FROM " + table).query().listOfRows()).rootCause()
 			.isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("42501")); // insufficient_privilege
 	}
 

@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 
 [ -f .env ] || { echo "Missing .env: run 'cp .env.example .env' and change the values." >&2; exit 1; }
 set -a; . ./.env; set +a
+: "${LIQIDATOR_IDENTITY_DB_PASSWORD:?missing in .env, see .env.example and 'Existing local database' in README.md}"
 
 cat <<EOF
 
@@ -20,6 +21,7 @@ Credentials (user / password)
   Keycloak console   admin    / $LIQIDATOR_KEYCLOAK_ADMIN_PASSWORD
   PostgreSQL admin   postgres / $LIQIDATOR_POSTGRES_ADMIN_PASSWORD
   PostgreSQL app     users    / $LIQIDATOR_USERS_DB_PASSWORD
+  PostgreSQL app     identity / $LIQIDATOR_IDENTITY_DB_PASSWORD
   BFF client secret  $LIQIDATOR_BFF_CLIENT_SECRET
 
 EOF

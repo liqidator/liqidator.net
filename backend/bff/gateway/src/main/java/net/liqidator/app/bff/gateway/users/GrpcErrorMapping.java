@@ -2,6 +2,7 @@ package net.liqidator.app.bff.gateway.users;
 
 import io.grpc.StatusRuntimeException;
 import java.util.List;
+import net.liqidator.app.bff.gateway.core.SessionExpiredException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;

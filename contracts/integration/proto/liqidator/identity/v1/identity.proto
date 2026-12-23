@@ -1,0 +1,33 @@
+syntax = "proto3";
+package liqidator.identity.v1;
+option java_package = "net.liqidator.app.contracts.identity.v1";
+option java_multiple_files = true;
+
+// The first login of a person (BUSINESS/IDENTITY-005). Every call needs a valid user access token (ARCHITECTURE-012);
+// the account, email and names come only from that token, never from a request.
+service IdentityService {
+  // Changes nothing.
+  rpc GetRegistration(GetRegistrationRequest) returns (GetRegistrationResponse);
+  // Creates and links the user if the token has a verified email, or continues after an interruption. Safe to repeat.
+  // ABORTED while the same registration is still running elsewhere; repeat it.
+  rpc CompleteLogin(CompleteLoginRequest) returns (CompleteLoginResponse);
+}
+
+enum RegistrationState {
+  REGISTRATION_STATE_UNSPECIFIED = 0;
+  // A first login that CompleteLogin can finish.
+  REGISTRATION_STATE_NOT_STARTED = 1;
+  // The token has no verified email.
+  REGISTRATION_STATE_EMAIL_REQUIRED = 2;
+  // Interrupted; CompleteLogin continues.
+  REGISTRATION_STATE_COMPLETING = 3;
+  REGISTRATION_STATE_REGISTERED = 4;
+  // The user of this account was deleted. No new one is created.
+  REGISTRATION_STATE_USER_DELETED = 5;
+}
+
+message GetRegistrationRequest {}
+message GetRegistrationResponse { RegistrationState state = 1; }
+
+message CompleteLoginRequest {}
+message CompleteLoginResponse { RegistrationState state = 1; }

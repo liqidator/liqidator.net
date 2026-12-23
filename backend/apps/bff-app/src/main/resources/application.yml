@@ -26,7 +26,7 @@ spring:
     oauth2:
       client:
         registration:
-          # Registration id `keycloak` is used in code (UsersClient) and in the login and callback URLs: renaming it is
+          # Registration id `keycloak` is used in code (CoreCalls) and in the login and callback URLs: renaming it is
           # a code change. The login uses the OIDC authorization code flow (ARCHITECTURE-012); provider, scope and
           # grant type are fixed by that decision and the same in every environment.
           keycloak:

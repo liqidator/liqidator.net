@@ -24,6 +24,7 @@ dependencies {
  testImplementation(libs.testcontainers.postgresql)
  testImplementation(libs.grpc.inprocess)
  testImplementation(project(":shared:contracts:users-v1"))
+ testImplementation(project(":shared:contracts:identity-v1"))
  testRuntimeOnly(libs.junit.launcher)
 }
 // The configuration processor reads descriptions from Javadoc in the source. An incremental compile hands it an
