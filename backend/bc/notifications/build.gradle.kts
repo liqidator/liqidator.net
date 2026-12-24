@@ -5,6 +5,7 @@ dependencies {
  implementation(libs.spring.modulith.api)
  implementation(libs.spring.boot.mail)
  implementation(libs.angus.mail)
+ implementation(libs.micrometer.core)
  implementation(libs.spring.boot.validation)
  testImplementation(libs.spring.boot.test)
  testImplementation(libs.testcontainers)

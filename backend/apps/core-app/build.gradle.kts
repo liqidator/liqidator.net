@@ -10,6 +10,9 @@ dependencies {
  implementation(libs.spring.boot.grpc.server)
  implementation(libs.spring.boot.oauth2.resource.server)
  implementation(libs.spring.boot.validation)
+ implementation(libs.micrometer.registry.otlp)
+ runtimeOnly(libs.spring.boot.micrometer.metrics)
+ runtimeOnly(libs.spring.boot.opentelemetry)
  implementation(libs.hikari)
  implementation(libs.spring.data.jpa)
  implementation(libs.hibernate.core)
@@ -30,6 +33,7 @@ dependencies {
  testImplementation(project(":shared:contracts:identity-v1"))
  testRuntimeOnly(libs.junit.launcher)
 }
+tasks.named<Test>("test") { inputs.dir(rootDir.resolve("../infra/monitoring")) } // MetricsTest runs the alert rules
 // The configuration processor reads descriptions from Javadoc in the source. An incremental compile hands it an
 // unchanged properties record as bytecode, which drops the descriptions (ConfigurationMetadataTest), so compile fully.
 tasks.named<JavaCompile>("compileJava") { options.isIncremental = false }

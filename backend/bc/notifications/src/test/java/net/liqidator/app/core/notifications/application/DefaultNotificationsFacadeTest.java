@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import net.liqidator.app.core.notifications.api.SendEmailVerificationCodeV1;
 import net.liqidator.app.core.notifications.application.EmailSender.EmailNotSentException;
 import net.liqidator.app.core.notifications.application.EmailSender.RecipientRejectedException;
@@ -25,6 +26,8 @@ class DefaultNotificationsFacadeTest {
 
 	private static final Instant VALID_UNTIL = Instant.parse("2026-12-23T10:15:00Z");
 
+	private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+
 	private final List<String> sent = new ArrayList<>();
 
 	@Test
@@ -35,6 +38,7 @@ class DefaultNotificationsFacadeTest {
 			.asString()
 			.startsWith("ada@example.com")
 			.contains("Your verification code is 012345", "valid until 10:15 UTC");
+		assertGivenUp(0, 0);
 	}
 
 	@Test
@@ -42,6 +46,7 @@ class DefaultNotificationsFacadeTest {
 		send(VALID_UNTIL, (recipient, subject, text) -> sent.add(text));
 
 		assertThat(sent).isEmpty();
+		assertGivenUp(1, 0);
 		assertThat(output).contains("the code has expired").doesNotContain("ada@example.com", "012345");
 	}
 
@@ -55,10 +60,17 @@ class DefaultNotificationsFacadeTest {
 		assertThatThrownBy(() -> send(Instant.EPOCH, (recipient, subject, text) -> {
 			throw new EmailNotSentException("down");
 		})).isInstanceOf(EmailNotSentException.class);
+		assertGivenUp(0, 1);
 	}
 
-	private static void send(Instant now, EmailSender sender) {
-		new DefaultNotificationsFacade(sender, Clock.fixed(now, ZoneOffset.UTC))
+	private void assertGivenUp(int expired, int rejected) {
+		var name = "liqidator.notifications.email.given.up";
+		assertThat(metrics.get(name).tag("reason", "expired").counter().count()).isEqualTo(expired);
+		assertThat(metrics.get(name).tag("reason", "rejected").counter().count()).isEqualTo(rejected);
+	}
+
+	private void send(Instant now, EmailSender sender) {
+		new DefaultNotificationsFacade(sender, Clock.fixed(now, ZoneOffset.UTC), metrics)
 			.sendEmailVerificationCode(new SendEmailVerificationCodeV1(
 					new MessageMetadata(UUID.randomUUID(), UUID.randomUUID(), null, Instant.EPOCH), "ada@example.com",
 					"012345", VALID_UNTIL));

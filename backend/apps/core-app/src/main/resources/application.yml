@@ -78,6 +78,39 @@ namastack:
         multiplier: 2
         max-delay: 30s
       jitter: 500ms
+    # The numbers behind the alerts (infra/monitoring), read from the table every 15 seconds.
+    observability:
+      metrics:
+        record-statuses: failed
+# Metrics for the alerts (TECHNOLOGY-026), sent to a metrics server by OTLP. The core opens no port for them. If the
+# server is unreachable, the core only logs a warning and that time is not measured.
+management:
+  otlp:
+    metrics:
+      export:
+        # Full address, e.g. https://metrics.example/api/v1/otlp/v1/metrics. HTTPS, except on localhost; MetricsConfiguration
+        # checks it. It appears in the log, so put no credentials into it. Env LIQIDATOR_METRICS_URL.
+        url: ${LIQIDATOR_METRICS_URL}
+        headers:
+          # Secret: the whole header value the server expects, e.g. "Bearer <token>". Env LIQIDATOR_METRICS_AUTHORIZATION.
+          Authorization: ${LIQIDATOR_METRICS_AUTHORIZATION}
+        step: 30s
+  opentelemetry:
+    # Otherwise OTEL_* variables, which some platforms set for every container, override the address or switch the metrics
+    # off without a word.
+    map-environment-variables: false
+    resource-attributes:
+      service.name: liqidator-core
+      # Each instance measures only its share of the messages, so their numbers must not overwrite each other.
+      service.instance.id: ${random.uuid}
+  metrics:
+    # Only what an alert uses is sent. A new entry comes with its rule and with a change of MetricsTest.
+    enable:
+      all: false
+      outbox.records: true
+      outbox.instance.records.oldest.age: true
+      outbox.metrics.collection.last.success.timestamp: true
+      liqidator.notifications.email.given.up: true
 # Users BC database connection (TECHNOLOGY-014): its own role, pool and Flyway run. The three keys are documented and
 # validated in UsersDataSourceProperties (and the generated metadata); the password is a secret. Any other Hikari
 # setting may be added under the prefix, with Hikari's default otherwise, e.g. maximum-pool-size (default 10, env
