@@ -12,7 +12,7 @@ test('an account without a verified email proves it before the first login', asy
   await page.locator('#password').fill(password!);
   await page.locator('#kc-login').click();
 
-  // Fails here on a second run: the email is verified already. See the README for a new start.
+  // Fails here on a second run: the email is verified already. frontend/web/README.md says how to start anew.
   await expect(page.getByText('You need to verify your email address')).toBeVisible();
   await openLink(page, request, 'newcomer@example.com');
 

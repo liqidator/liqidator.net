@@ -2,6 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import {
   confirmDetails,
+  enterNewPassword,
   expectApp,
   fillInForm,
   logInWithPassword,
@@ -51,9 +52,18 @@ async function logInWithPasskey(page: Page): Promise<void> {
   await button.click({ timeout: 3000 }).catch(() => undefined);
 }
 
+/** In a browser without a passkey: with one, Chromium may log in before the password is typed. */
+async function expectPasswordLoginElsewhere(page: Page, address: string): Promise<void> {
+  const context = await page.context().browser()!.newContext({ baseURL: 'http://localhost:4200' });
+  const other = await context.newPage();
+  await logInWithPassword(other, address);
+  await expectApp(other, address);
+  await context.close();
+}
+
 const newAddress = (name: string) => `${name}-${Date.now()}@example.com`;
 
-test('register with passkeys only, manage them, and keep the last one', async ({ page, request }) => {
+test('register with passkeys only, manage the login methods, and keep the last one', async ({ page, request }) => {
   const address = newAddress('passkey');
   const useOtherDevice = await useDevice(page, 'Laptop');
   await register(page, request, address);
@@ -84,6 +94,14 @@ test('register with passkeys only, manage them, and keep the last one', async ({
   await expect(page.getByText('Phone')).toBeVisible();
   await expect(page.getByText('Laptop')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Set up Password' }).click();
+  await enterNewPassword(page);
+  await expect(page.getByText('Phone')).toBeVisible(); // back on the page of the login methods
+
+  await logInWithPasskey(page);
+  await expectApp(page, address);
+  await expectPasswordLoginElsewhere(page, address);
 });
 
 test('register with a password and two passkeys, and log in with either', async ({ page, request }) => {
@@ -102,11 +120,7 @@ test('register with a password and two passkeys, and log in with either', async 
   await logInWithPasskey(page);
   await expectApp(page, address);
 
-  const elsewhere = await page.context().browser()!.newContext({ baseURL: 'http://localhost:4200' });
-  const other = await elsewhere.newPage();
-  await logInWithPassword(other, address);
-  await expectApp(other, address);
-  await elsewhere.close();
+  await expectPasswordLoginElsewhere(page, address);
 });
 
 test('recover from a lost passkey on another device', async ({ page, browser, request }) => {
@@ -164,4 +178,18 @@ test('leave halfway, continue with a recovery and correct the date of birth', as
   await other.getByRole('button', { name: 'Finish' }).click();
   await expectApp(other, address, '1991-07-08');
   await context.close();
+});
+
+test('register again before the link is used: the newly entered date counts', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const address = newAddress('again');
+  await fillInForm(page, address, '1980-01-01');
+  await page.waitForTimeout(61_000); // at most one email per address in a minute
+  await page.context().clearCookies();
+  await fillInForm(page, address);
+  await openLink(page, request, address, 2);
+  await confirmDetails(page);
+  await setPassword(page);
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expectApp(page, address);
 });

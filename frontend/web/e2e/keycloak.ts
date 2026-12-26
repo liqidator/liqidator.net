@@ -21,14 +21,14 @@ export async function openLink(page: Page, request: APIRequestContext, address: 
 }
 
 /** Fills in the registration form. The link is in the email. */
-export async function fillInForm(page: Page, address: string): Promise<void> {
+export async function fillInForm(page: Page, address: string, born = BORN): Promise<void> {
   await page.goto('/');
   await page.getByRole('link', { name: 'Register' }).click();
   await page.getByLabel('Email').fill(address);
   await page.getByLabel('First name').fill('Ada');
   await page.getByLabel('Last name').fill('Lovelace');
   await expect(page.getByLabel('Date of birth')).toHaveAttribute('type', 'date'); // the browser's calendar
-  await page.getByLabel('Date of birth').fill(BORN);
+  await page.getByLabel('Date of birth').fill(born);
   await page.getByRole('button', { name: 'Register' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 }
@@ -67,6 +67,10 @@ export async function logInWithPassword(page: Page, address: string): Promise<vo
 
 export async function setPassword(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Set a password' }).click();
+  await enterNewPassword(page);
+}
+
+export async function enterNewPassword(page: Page): Promise<void> {
   await page.locator('#password-new').fill(PASSWORD);
   await page.locator('#password-confirm').fill(PASSWORD);
   await page.getByRole('button', { name: 'Submit' }).click();
