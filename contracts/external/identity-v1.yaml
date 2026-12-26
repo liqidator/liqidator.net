@@ -3,13 +3,15 @@ info:
   title: 'Liqidator public API: identity'
   version: 1.0.0
   description: |
-    Public HTTP contract of the shared BFF for the first login (BUSINESS/IDENTITY-005), as pages and actions
+    Public HTTP contract of the shared BFF for the first login and the login methods (BUSINESS/IDENTITY-005), as pages and actions
     (ARCHITECTURE-014). Session, CSRF header and errors work as in `users-v1.yaml`, which also describes login and logout.
 servers:
   - url: /
 tags:
   - name: registration
     description: The first login of a person.
+  - name: account
+    description: How a person logs in.
 paths:
   /api/identity/v1/pages/registration:
     get:
@@ -136,6 +138,23 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+  /api/identity/v1/pages/account-security:
+    get:
+      tags: [account]
+      operationId: accountSecurityPage
+      summary: Where the person manages their passkeys and password
+      description: The identity provider owns the login methods, so its own page shows them. The browser navigates to `url`.
+      security:
+        - session: []
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSecurityPageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
 components:
   securitySchemes:
     session:
@@ -170,6 +189,14 @@ components:
           description: |
             To fill the form: the address the code went to, or the unverified one of the login. Absent if there is none or
             it is no longer needed.
+    AccountSecurityPageResponse:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: The page of the identity provider.
     RegistrationEmailSubmittedRequest:
       type: object
       required: [email]

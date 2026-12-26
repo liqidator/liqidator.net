@@ -1,6 +1,15 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { expectApp, KEYCLOAK, openLink, PASSWORD, register, setPassword } from './keycloak';
+import {
+  confirmDetails,
+  expectApp,
+  fillInForm,
+  logInWithPassword,
+  openLink,
+  recover,
+  register,
+  setPassword,
+} from './keycloak';
 
 /** Gives the page a device with its own passkeys and answers the question for a name. Returns how to change the device. */
 async function useDevice(page: Page, name: string): Promise<(name: string) => Promise<void>> {
@@ -61,8 +70,7 @@ test('register with passkeys only, manage them, and keep the last one', async ({
   await expectApp(page, address);
 
   // Keycloak's own page: the only passkey cannot be removed, one of two can.
-  const signingIn = `${KEYCLOAK}/account/account-security/signing-in`;
-  await page.goto(signingIn);
+  await page.getByRole('button', { name: 'Account security' }).click();
   await expect(page.getByText('Laptop')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Personal info' })).toHaveCount(0);
@@ -96,10 +104,7 @@ test('register with a password and two passkeys, and log in with either', async 
 
   const elsewhere = await page.context().browser()!.newContext({ baseURL: 'http://localhost:4200' });
   const other = await elsewhere.newPage();
-  await other.goto('/');
-  await other.locator('#username').fill(address);
-  await other.locator('#password').fill(PASSWORD);
-  await other.locator('#kc-login').click();
+  await logInWithPassword(other, address);
   await expectApp(other, address);
   await elsewhere.close();
 });
@@ -115,12 +120,7 @@ test('recover from a lost passkey on another device', async ({ page, browser, re
   const context = await browser.newContext({ baseURL: 'http://localhost:4200' });
   const other = await context.newPage();
   await useDevice(other, 'New phone');
-  await other.goto('/');
-  await other.getByRole('link', { name: 'Forgot password or lost passkey?' }).click();
-  await other.getByLabel('Email').fill(address);
-  await other.getByRole('button', { name: 'Submit' }).click();
-  await expect(other.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  await openLink(other, request, address, 2);
+  await recover(other, request, address, 2);
 
   await expect(other.getByRole('button', { name: 'Finish' })).toHaveCount(0);
   await createPasskey(other);
@@ -130,5 +130,38 @@ test('recover from a lost passkey on another device', async ({ page, browser, re
   await expectApp(other, address);
   await logInWithPasskey(other);
   await expectApp(other, address);
+  await context.close();
+});
+
+test('open the link in another browser, then log in with the password', async ({ page, browser, request }) => {
+  const address = newAddress('other-browser');
+  await fillInForm(page, address);
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await openLink(other, request, address);
+  await other.getByRole('link', { name: /proceed/i }).click();
+  await confirmDetails(other);
+  await setPassword(other);
+  await other.getByRole('button', { name: 'Finish' }).click();
+  await expect(other.getByText('Your account has been updated.')).toBeVisible();
+  await context.close();
+
+  await logInWithPassword(page, address);
+  await expectApp(page, address);
+});
+
+test('leave halfway, continue with a recovery and correct the date of birth', async ({ page, browser, request }) => {
+  const address = newAddress('halfway');
+  await register(page, request, address);
+  await page.close();
+
+  const context = await browser.newContext({ baseURL: 'http://localhost:4200' });
+  const other = await context.newPage();
+  await recover(other, request, address, 2);
+  await confirmDetails(other, '1991-07-08');
+  await setPassword(other);
+  await other.getByRole('button', { name: 'Finish' }).click();
+  await expectApp(other, address, '1991-07-08');
   await context.close();
 });

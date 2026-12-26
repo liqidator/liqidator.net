@@ -8,7 +8,7 @@ Needs Docker, JDK 25 and Node. Local development only: plaintext gRPC, non-Secur
 
 Shortcut: after step 1, `./run.sh` prints the URLs and credentials, waits for Enter, then does steps 2 to 4.
 
-Anyone can register with the "Register" link on the login page (IDENTITY-005). Every email, also those from Keycloak, is in Mailpit.
+Anyone can register with the "Register" link on the login page, and manage passkeys and password with "Account security" in the app (IDENTITY-005). Every email, also those from Keycloak, is in Mailpit.
 
 1. `cp .env.example .env` and change the values (`.env` is git-ignored).
 2. `./backend/gradlew -p backend :keycloak:extension:image` collects the files of our Keycloak image (TECHNOLOGY-027), then `docker compose up -d --build --wait` starts PostgreSQL (5432, database `liqidator`), Mailpit (http://localhost:8025, catches every email the app and Keycloak send) and Keycloak (8180, realm `liqidator`, users `tester` and `newcomer`, password from `.env`, at least 12 characters). `newcomer` has no verified email, so the first login sends a link to Mailpit.

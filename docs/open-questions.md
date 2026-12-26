@@ -12,5 +12,6 @@
 - Permission model for user management; temporary rule AUTHORIZATION-002 applies until then. **Self-registration must stay off outside the local environment until this is decided:** every logged-in person can list and delete all users.
 - Before self-registration is switched on in a deployed environment (IDENTITY-005): limits per client address at the ingress for the registration and recovery pages (Keycloak only limits wrong passwords and codes), and the final public address of Keycloak (passkeys stop working if its domain changes).
 - Login with an external provider whose email already has an account at Keycloak: it can neither create a second account nor be linked by email (IDENTITY-005, -006).
+- Whether the time of a failed login may show that an account has no password, only passkeys (IDENTITY-005 asks for equal times only at registration and recovery). To decide before self-registration is switched on in a deployed environment.
 - Minimum age for registration (USERS-003).
 - How a person changes their email, and whether they can rename a passkey later.

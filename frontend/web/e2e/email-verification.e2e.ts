@@ -16,5 +16,5 @@ test('an account without a verified email proves it before the first login', asy
   await expect(page.getByText('You need to verify your email address')).toBeVisible();
   await openLink(page, request, 'newcomer@example.com');
 
-  await expectApp(page, 'newcomer@example.com');
+  await expectApp(page, 'newcomer@example.com', ''); // no date of birth: the account is not self-registered
 });

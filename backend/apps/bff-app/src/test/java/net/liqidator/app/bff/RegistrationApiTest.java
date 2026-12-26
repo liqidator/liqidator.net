@@ -65,6 +65,19 @@ class RegistrationApiTest extends BffTestSupport {
 	}
 
 	@Test
+	void accountSecurityIsAPageOfTheIdentityProvider() throws Exception {
+		mvc.perform(as(get("/api/identity/v1/pages/account-security"), registrations, false))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.url").value(OIDC.issuer() + "/account/account-security/signing-in"))
+			.andExpect(openApi().isValid(SPEC));
+	}
+
+	@Test
+	void accountSecurityNeedsASession() throws Exception {
+		mvc.perform(get("/api/identity/v1/pages/account-security")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void aFinishedLoginNamesTheNextPage() throws Exception {
 		loginCompleted().andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("COMPLETED"))
