@@ -33,7 +33,7 @@ If the link is opened in another browser, that browser finishes the account and 
 
 **Recover:** "Forgot password?" → email → always the same answer → link → step 4 (step 3 first, if the account was never finished). "Finish" appears only after a new method was added. Then:
 - An old password that was not replaced is removed: it is forgotten or known to someone else (my call).
-- Old passkeys are listed by name, each with "Remove". They stay unless the person removes them, who may have lost only one of several (my call).
+- Old passkeys are listed by name, each with "Remove" once there is a new method. They stay unless the person removes them, who may have lost only one of several (my call).
 - All other sessions at Keycloak end. A session of the app ends at the latest when its access token has to be refreshed (5 minutes by default), because the BFF is not told about it.
 
 **Manage:** "Account security" in the app opens Keycloak's account console: add and name a passkey, remove one, set or change the password.
@@ -59,7 +59,7 @@ If the link is opened in another browser, that browser finishes the account and 
 - "Login methods" calls Keycloak's own passkey and password steps. A person can therefore go back or switch when a device fails.
 - Once the link was opened, a registration changes nothing in the account any more, even if it has no login method yet. Otherwise someone could change the details after the owner confirmed them. The owner gets the "you already have an account" email, which points to recovery.
 - An unfinished account is never deleted by a new registration. Otherwise anyone could make the owner's link invalid again and again.
-- **Same time for every answer**, at registration, "Send again" and recovery: the answer is given first and the email is sent afterwards, and each answer takes at least a fixed time. The page therefore cannot report that sending failed; it says what to do if nothing arrives.
+- **Same time for every answer**, at registration, "Send again" and recovery: the request does the same work for every address; looking up, creating or changing the account and sending the email all happen after the answer. The page therefore cannot report that sending failed; it says what to do if nothing arrives.
 - One email per address in 60 seconds, counted separately for registration and for recovery (my call). While a limit is active nothing is sent, and the page looks the same. The two must stay separate: otherwise anyone could block a person's recovery by registering their address again and again. Repeated recovery requests are harmless, because each email that is sent has a working link.
 
 ## 5. Settings of the realm

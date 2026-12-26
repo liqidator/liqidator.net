@@ -4,7 +4,8 @@ import java.util.logging.Logger;
 
 /**
  * Keeps email addresses out of two lines of Keycloak's log (BUSINESS/IDENTITY-005).
- * Everything else that names a person is an event, and the realm does not log events.
+ * Everything else that names a person is an event, and the realm neither logs nor stores
+ * events.
  */
 final class LogWithoutAddresses {
 

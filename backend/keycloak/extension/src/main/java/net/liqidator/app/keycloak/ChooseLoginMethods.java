@@ -13,13 +13,16 @@ import org.keycloak.authentication.RequiredActionProvider;
 import org.keycloak.authentication.requiredactions.WebAuthnPasswordlessRegisterFactory;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.MultivaluedMap;
+import org.keycloak.common.util.Time;
 import org.keycloak.credential.CredentialModel;
+import org.keycloak.models.DefaultActionTokenKey;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeycloakSessionFactory;
 import org.keycloak.models.UserModel;
 import org.keycloak.models.UserModel.RequiredAction;
 import org.keycloak.models.utils.FormMessage;
 import org.keycloak.authentication.AuthenticatorUtil;
+import org.keycloak.services.managers.AuthenticationManager;
 import org.keycloak.services.validation.Validation;
 import org.keycloak.userprofile.UserProfileContext;
 import org.keycloak.userprofile.UserProfileProvider;
@@ -148,7 +151,8 @@ public class ChooseLoginMethods implements RequiredActionProvider, RequiredActio
 
 	private void choose(RequiredActionContext context, String choice, String remove) {
 		if (remove != null) {
-			if (oldPasskeys(context).contains(remove)) {
+			// Not before there is a new method: the last one must stay (IDENTITY-005).
+			if (canFinish(context) && oldPasskeys(context).contains(remove)) {
 				context.getUser().credentialManager().removeStoredCredentialById(remove);
 			}
 			showChoice(context);
@@ -188,8 +192,20 @@ public class ChooseLoginMethods implements RequiredActionProvider, RequiredActio
 				LoginMethods.removePassword(context.getUser());
 			}
 			AuthenticatorUtil.logoutOtherSessions(context);
+			endRecoveryLink(context);
 		}
 		showChoice(context);
+	}
+
+	/** Keycloak would do it only at "Finish", but the link must work only once. */
+	private static void endRecoveryLink(RequiredActionContext context) {
+		var session = context.getAuthenticationSession();
+		var link = session.getAuthNote(AuthenticationManager.INVALIDATE_ACTION_TOKEN);
+		if (link != null) {
+			var secondsLeft = DefaultActionTokenKey.from(link).getExp() - Time.currentTime();
+			context.getSession().revokedTokens().put(link, Math.max(1, secondsLeft + 60));
+			session.removeAuthNote(AuthenticationManager.INVALIDATE_ACTION_TOKEN);
+		}
 	}
 
 	private static RequiredActionProvider keycloakStep(RequiredActionContext context, String step) {

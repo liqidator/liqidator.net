@@ -4,8 +4,11 @@ import java.util.Locale;
 
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
+import org.keycloak.authentication.actiontoken.resetcred.ResetCredentialsActionToken;
 import org.keycloak.models.DefaultActionTokenKey;
 import org.keycloak.models.utils.FormMessage;
+import org.keycloak.services.managers.AuthenticationManager;
+import org.keycloak.sessions.AuthenticationSessionModel;
 
 /**
  * The whole recovery flow. It asks for the address, answers every address the same way,
@@ -33,8 +36,7 @@ public class Recovery extends StepFactory {
 
 	@Override
 	public void authenticate(AuthenticationFlowContext context) {
-		// Set by Keycloak after it has checked the link.
-		var userId = context.getAuthenticationSession().getAuthNote(DefaultActionTokenKey.ACTION_TOKEN_USER_ID);
+		var userId = userOfRecoveryLink(context.getAuthenticationSession());
 		if (userId == null) {
 			context.challenge(context.form().createPasswordReset());
 			return;
@@ -44,6 +46,21 @@ public class Recovery extends StepFactory {
 		user.setEmailVerified(true); // the link was sent to this address
 		ChooseLoginMethods.startRecovery(context);
 		context.success();
+	}
+
+	/**
+	 * The account whose recovery link was opened, or null. Keycloak notes the account for
+	 * every kind of link, and a verification link stays valid after its use, so the kind
+	 * must be checked: only a recovery link may replace the login methods.
+	 */
+	private static String userOfRecoveryLink(AuthenticationSessionModel session) {
+		var note = session.getAuthNote(AuthenticationManager.INVALIDATE_ACTION_TOKEN);
+		var link = (note != null) ? DefaultActionTokenKey.from(note) : null;
+		if (link == null || !ResetCredentialsActionToken.TOKEN_TYPE.equals(link.getActionId())) {
+			return null;
+		}
+		var userId = session.getAuthNote(DefaultActionTokenKey.ACTION_TOKEN_USER_ID);
+		return link.getUserId().equals(userId) ? userId : null;
 	}
 
 	@Override

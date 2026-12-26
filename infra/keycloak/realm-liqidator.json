@@ -16,8 +16,6 @@
   "bruteForceProtected": true,
   "permanentLockout": false,
   "eventsListeners": [],
-  "eventsEnabled": true,
-  "eventsExpiration": 604800,
   "webAuthnPolicyPasswordlessRpEntityName": "Liqidator",
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
@@ -349,6 +347,7 @@
   "users": [
     {
       "username": "tester",
+      "realmRoles": ["default-roles-liqidator"],
       "enabled": true,
       "email": "tester@example.com",
       "emailVerified": true,
@@ -358,6 +357,7 @@
     },
     {
       "username": "newcomer",
+      "realmRoles": ["default-roles-liqidator"],
       "enabled": true,
       "email": "newcomer@example.com",
       "emailVerified": false,

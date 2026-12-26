@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jboss.logging.Logger;
 import org.keycloak.authentication.AuthenticationFlowContext;
@@ -52,9 +53,17 @@ final class AccountEmails {
 	 * @param details the submitted form, or null to send an email again
 	 */
 	static void sendRegistration(AuthenticationFlowContext context, String email, Map<String, List<String>> details) {
-		inBackground(context, "liqidator-registration-", email, (session, request) -> {
+		Job saveAccount = (session, request) -> {
+			if (details != null) {
+				saveUnprovenAccount(session, email, details);
+			}
+		};
+		// The account is saved first and on its own: a failed email must not lose it, and
+		// a
+		// slow one must not write old details over what the owner confirmed meanwhile.
+		inBackground(context, "liqidator-registration-", email, saveAccount, (session, request) -> {
 			var realm = session.getContext().getRealm();
-			var user = registeredUser(session, email, details);
+			var user = session.users().getUserByEmail(realm, email);
 			if (user == null) {
 				return;
 			}
@@ -86,34 +95,31 @@ final class AccountEmails {
 	}
 
 	/**
-	 * The account of the address, created or, as long as nobody has proven the address,
-	 * changed to the submitted details. Null if there is none and no details were
-	 * submitted.
+	 * Creates the account or, as long as nobody has proven the address, changes it to the
+	 * submitted details.
 	 */
-	private static UserModel registeredUser(KeycloakSession session, String email, Map<String, List<String>> details) {
+	// shortcut: the owner could confirm other details within the milliseconds between the
+	// check and the commit; lock the account if that ever happens.
+	private static void saveUnprovenAccount(KeycloakSession session, String email, Map<String, List<String>> details) {
 		var realm = session.getContext().getRealm();
 		var user = session.users().getUserByEmail(realm, email);
-		if (details == null) {
-			return user;
-		}
 		var profiles = session.getProvider(UserProfileProvider.class);
 		if (user == null) {
-			user = profiles.create(UserProfileContext.REGISTRATION, details).create();
-			user.setEnabled(true);
+			profiles.create(UserProfileContext.REGISTRATION, details).create().setEnabled(true);
 		}
 		else if (!user.isEmailVerified() && !LoginMethods.any(session, realm, user)) {
 			profiles.create(UserProfileContext.USER_API, details, user).update();
 		}
-		return user;
 	}
 
 	private static EmailTemplateProvider mail(KeycloakSession session, UserModel user) {
 		return session.getProvider(EmailTemplateProvider.class).setRealm(session.getContext().getRealm()).setUser(user);
 	}
 
-	// shortcut: requests wait in memory and are lost if Keycloak stops, which costs the
-	// person one more click; use a stored queue if emails go missing in practice.
-	private static void inBackground(AuthenticationFlowContext context, String limitKey, String email, Job job) {
+	/** Runs the jobs one after the other, each in a transaction of its own. */
+	// shortcut: requests wait in memory and are lost if Keycloak stops, so the person has
+	// to fill in the form again; use a stored queue if that happens in practice.
+	private static void inBackground(AuthenticationFlowContext context, String limitKey, String email, Job... jobs) {
 		var session = context.getSession();
 		var realmId = context.getRealm().getId();
 		var request = new Request(context.getAuthenticationSession().getClient().getClientId(),
@@ -121,18 +127,30 @@ final class AccountEmails {
 				context.getUriInfo().getBaseUri(), context.getActionTokenUrl(TOKEN_PLACEHOLDER).toString());
 		var factory = session.getKeycloakSessionFactory();
 		var executor = session.getProvider(ExecutorsProvider.class).getExecutor("liqidator-account-emails");
+		var allowed = new AtomicBoolean();
 		session.getTransactionManager().enlistAfterCompletion(new AbstractKeycloakTransaction() {
 			@Override
 			protected void commitImpl() {
-				executor.execute(() -> run(() -> KeycloakModelUtils.runJobInTransaction(factory, background -> {
+				executor.execute(() -> run(() -> {
+					inTransaction((background, sameRequest) -> {
+						var key = EmailCooldownManager.getHashedCacheKey(limitKey, email);
+						if (background.singleUseObjects().putIfAbsent(key, SECONDS_BETWEEN_EMAILS)) {
+							allowed.set(true);
+						}
+					});
+					if (allowed.get()) {
+						List.of(jobs).forEach(this::inTransaction);
+					}
+				}));
+			}
+
+			private void inTransaction(Job job) {
+				KeycloakModelUtils.runJobInTransaction(factory, background -> {
 					var realm = background.realms().getRealm(realmId);
 					background.getContext().setRealm(realm);
 					background.getContext().setClient(realm.getClientByClientId(request.clientId()));
-					if (background.singleUseObjects()
-						.putIfAbsent(EmailCooldownManager.getHashedCacheKey(limitKey, email), SECONDS_BETWEEN_EMAILS)) {
-						job.run(background, request);
-					}
-				})));
+					job.run(background, request);
+				});
 			}
 
 			@Override

@@ -83,6 +83,12 @@ class KeycloakTest {
 	 */
 	private static final String TWICE = address("twice");
 
+	private static final String REFUSED = address("refused");
+
+	private static Browser refused;
+
+	private static Instant refusedAt;
+
 	private static String firstLink;
 
 	private static Instant firstEmailAt;
@@ -108,6 +114,24 @@ class KeycloakTest {
 	void theExtensionIsBuiltForTheVersionOfTheImage() throws Exception {
 		assertThat(KEYCLOAK.execInContainer("/opt/keycloak/bin/kc.sh", "--version").getStdout())
 			.contains("Keycloak " + System.getProperty("keycloak.version"));
+	}
+
+	@Test
+	@Order(2)
+	void aRefusedEmailChangesNothingForThePerson() throws Exception {
+		var expected = answer(register(address("new"), "Ada", BORN));
+		var email = REFUSED;
+		recipientsFail(100);
+		try {
+			refused = register(email, "Ada", BORN);
+			refusedAt = Instant.now();
+			assertThat(answer(refused)).isEqualTo(expected);
+			await(() -> KEYCLOAK.getLogs().contains("An account email was not sent"));
+		}
+		finally {
+			recipientsFail(0);
+		}
+		assertThat(KEYCLOAK.getLogs()).contains("KC-SERVICES0029").doesNotContain(email);
 	}
 
 	@Test
@@ -230,18 +254,25 @@ class KeycloakTest {
 		browser.submit("create-passkey", Map.of("choice", "finish"));
 		assertThat(browser.isBackInTheApp()).isFalse();
 
-		browser.submit("create-passkey", Map.of("remove", browser.find("name=\"remove\" value=\"([^\"]+)\"")));
-		assertThat(browser.text()).doesNotContain("Old phone").contains("Laptop");
+		// Nothing can be removed before there is a new method, also not by a forged form.
+		assertThat(browser.page()).doesNotContain("name=\"remove\"");
+		var oldPhone = match("\"id\":\"([^\"]+)\"[^}]*\"userLabel\":\"Old phone\"",
+				admin("GET", "/users/" + match("\"id\":\"([^\"]+)\"", account(email)) + "/credentials", null));
+		browser.submit("create-passkey", Map.of("remove", oldPhone));
+		assertThat(browser.text()).contains("Old phone", "Laptop");
 		setPassword(browser, "another-Uncommon-2");
 
 		// Everything is safe already, even if the person leaves now.
 		assertThat(elsewhere.open(authUrl("&prompt=none")).parameter("error")).isEqualTo("login_required");
 		assertThat(refresh(refreshToken)).isEqualTo(400);
 		assertThat(login(email, PASSWORD).text()).contains("Wrong email or password.");
+		assertThat(new Browser(APP).open(link).text()).as("the link again").contains("already used or is too old");
+
+		browser.submit("create-passkey", Map.of("remove", browser.find("name=\"remove\" value=\"([^\"]+)\"")));
+		assertThat(browser.text()).doesNotContain("Old phone").contains("Laptop");
 		browser.submit("finish", Map.of("choice", "finish"));
 		assertThat(browser.isBackInTheApp()).as(browser.text()).isTrue();
 
-		assertThat(new Browser(APP).open(link).text()).as("the link again").contains("already used or is too old");
 	}
 
 	@Test
@@ -263,6 +294,38 @@ class KeycloakTest {
 		browser.submit("finish", Map.of("choice", "finish"));
 
 		assertThat(login(email, PASSWORD).isBackInTheApp()).isTrue();
+	}
+
+	@Test
+	@Order(8)
+	void aUsedVerificationLinkCannotRecoverAnAccount() throws Exception {
+		var email = finished("used-link");
+		var stranger = new Browser(APP).open(link(email, 1));
+		if (stranger.page().contains("action-token")) {
+			stranger.open(stranger.find("href=\"([^\"]*action-token[^\"]*)\""));
+		}
+		var tab = stranger.find("tab_id=([\\w-]+)");
+
+		stranger.open(url("/realms/liqidator/login-actions/reset-credentials?client_id=liqidator-bff&tab_id=" + tab));
+
+		assertThat(stranger.text()).contains("Get back into your account").doesNotContain("How do you want to log in?");
+	}
+
+	@Test
+	@Order(8)
+	void anOutdatedLinkSaysWhatToDo() throws Exception {
+		var email = seeded("outdated", "\"emailVerified\":true");
+		var lifespan = "{\"attributes\":{\"actionTokenGeneratedByUserLifespan.reset-credentials\":\"%s\"}}";
+		admin("PUT", "", lifespan.formatted("1"));
+		try {
+			recover(email);
+			var link = link(email, 1);
+			Thread.sleep(2000);
+			assertThat(new Browser(APP).open(link).text()).contains("already used or is too old");
+		}
+		finally {
+			admin("PUT", "", lifespan.formatted("900"));
+		}
 	}
 
 	@Test
@@ -317,9 +380,8 @@ class KeycloakTest {
 
 		assertThat(removable(token)).isFalse();
 		browser.open(authUrl("&kc_action=delete_credential:" + passkeyId));
-		if (!browser.isBackInTheApp()) {
-			browser.submit("kc-accept", Map.of("accept", "true"));
-		}
+		browser.submit("kc-accept", Map.of("accept", "true"));
+		assertThat(browser.text()).contains("Credential type cannot be removed");
 		assertThat(api("DELETE", "/realms/liqidator/account/credentials/" + passkeyId, token, null).statusCode())
 			.isGreaterThanOrEqualTo(400);
 		assertThat(admin("GET", "/users/" + userId + "/credentials", null)).contains(passkeyId);
@@ -327,8 +389,11 @@ class KeycloakTest {
 
 	@Test
 	@Order(11)
-	void accountsWithoutDateOfBirthLogIn() {
-		assertThat(login("tester", TEST_USER_PASSWORD).isBackInTheApp()).isTrue();
+	void accountsWithoutDateOfBirthLogIn() throws Exception {
+		var browser = login("tester", TEST_USER_PASSWORD);
+		assertThat(browser.isBackInTheApp()).isTrue();
+		assertThat(api("GET", "/realms/liqidator/account/credentials", accountToken(browser), null).statusCode())
+			.isEqualTo(200);
 	}
 
 	@Test
@@ -340,22 +405,6 @@ class KeycloakTest {
 		browser.open(link("newcomer@example.com", 1));
 
 		assertThat(browser.isBackInTheApp()).as(browser.text()).isTrue();
-	}
-
-	@Test
-	@Order(13)
-	void aRefusedEmailChangesNothingForThePerson() throws Exception {
-		var expected = answer(register(address("new"), "Ada", BORN));
-		var email = address("refused");
-		recipientsFail(100);
-		try {
-			assertThat(answer(register(email, "Ada", BORN))).isEqualTo(expected);
-			await(() -> KEYCLOAK.getLogs().contains("An account email was not sent"));
-		}
-		finally {
-			recipientsFail(0);
-		}
-		assertThat(KEYCLOAK.getLogs()).contains("KC-SERVICES0029").doesNotContain(email);
 	}
 
 	@Test
@@ -407,8 +456,17 @@ class KeycloakTest {
 	}
 
 	@Test
+	@Order(98)
+	void sendAgainWorksAfterAFailedEmail() throws Exception {
+		Thread.sleep(Math.max(0, 62_000 - Duration.between(refusedAt, Instant.now()).toMillis()));
+		sendAgain(refused);
+		assertThat(refused.open(link(REFUSED, 1)).text()).contains("Are these your details?");
+	}
+
+	@Test
 	@Order(99)
 	void noPersonalDataIsLogged() {
+		assertThat(admin("GET", "/events", null)).isEqualTo("[]");
 		login(address("unknown"), "a-wrong-password-1");
 		assertThat(KEYCLOAK.getLogs().lines())
 			.filteredOn(line -> line.contains("@example.com") || line.contains(BORN) || line.contains("Lovelace"))

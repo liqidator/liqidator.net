@@ -13,7 +13,7 @@
           <#list passkeys as passkey>
             <li>
               ${msg("loginMethodPasskey", passkey.name()!"")}
-              <#if passkey.old()>
+              <#if passkey.old() && canFinish>
                 <button class="${properties.kcButtonSecondaryClass!}" name="remove" value="${passkey.id()}" type="submit"
                         aria-label="${msg("removePasskey", passkey.name()!"")}">${msg("doRemove")}</button>
               </#if>
