@@ -2,6 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-22  
+**Amended:** 2026-12-26: the Keycloak extension (TECHNOLOGY-027).  
 **Amends:** ARCHITECTURE-004 (a package root for shared code), ARCHITECTURE-013 (what `api` may use), TECHNOLOGY-021 (configuration prefix of a shared library)  
 **Related:** ARCHITECTURE-001, -003, -006, -007, -008; TECHNOLOGY-002, -008, -023, -024  
 
@@ -38,6 +39,7 @@ The contract sources (`contracts/integration/proto`, `contracts/external`) stay 
 | `:bc:*` | as today, plus `:shared:contracts:*` and `:shared:libs:*` |
 | `:bff:*`, `:apps:bff-app` | as today, plus `:shared:contracts:*` and `:shared:libs:*`, but not the outbox and idempotency starters: the BFF has no database (ARCHITECTURE-002) |
 | `:apps:core-app` | as today, plus `:shared:contracts:*` and `:shared:libs:*` |
+| `:keycloak:extension` | no other project; no other project may use it (TECHNOLOGY-027) |
 
 **Content of a library.**
 - Technical code only. No business rule, no BC's name or type, and no contract class.
