@@ -50,7 +50,7 @@ If the link is opened in another browser, that browser finishes the account and 
 |---|---|
 | Registration form step | checks the form; treats "email exists" like success; for an account whose email is not proven yet it takes over the new details |
 | "Check your email" step | shows the page and sends either the link or "you already have an account" |
-| "Your details" step | step 3; required for a self-registered account until it has a login method |
+| "Your details" step | step 3; cannot be started from a login link (`kc_action`), which would reopen profile editing; required for a self-registered account until it has a login method |
 | "Login methods" step | the choice of step 4; required whenever a verified account has no password, passkey or external login |
 | Recovery step | sends the recovery link in place of Keycloak's own step, then starts "login methods" |
 | Passkey provider | reports the last login method as not removable |
@@ -60,7 +60,7 @@ If the link is opened in another browser, that browser finishes the account and 
 - Once the link was opened, a registration changes nothing in the account any more, even if it has no login method yet. Otherwise someone could change the details after the owner confirmed them. The owner gets the "you already have an account" email, which points to recovery.
 - An unfinished account is never deleted by a new registration. Otherwise anyone could make the owner's link invalid again and again.
 - **Same time for every answer**, at registration, "Send again" and recovery: the answer is given first and the email is sent afterwards, and each answer takes at least a fixed time. The page therefore cannot report that sending failed; it says what to do if nothing arrives.
-- One limit for each email address, 60 seconds, shared by all these emails (my call). While it is active nothing is sent, and the page looks the same.
+- One email per address in 60 seconds, counted separately for registration and for recovery (my call). While a limit is active nothing is sent, and the page looks the same. The two must stay separate: otherwise anyone could block a person's recovery by registering their address again and again. Repeated recovery requests are harmless, because each email that is sent has a working link.
 
 ## 5. Settings of the realm
 - The email is the login name and unique. Email verification and recovery on.
@@ -92,5 +92,5 @@ It also showed what the real version must do better:
 - Recovery is as strong as the person's mailbox.
 - Two removals at the same instant could still delete the last passkeys; recovery covers it.
 - Names, email and date of birth also stay in Keycloak and travel in the token between BFF and core. The browser never gets it.
-- Someone can register another person's address. The owner then gets at most one email a minute, and nothing the other person typed is kept unless the owner confirms it.
+- Someone can register another person's address. The owner then gets at most one registration email and one recovery email a minute, and nothing the other person typed is kept unless the owner confirms it.
 - An account at Keycloak has a unique email, and nothing is linked by email. A later login with Google and an email that already has an account needs its own decision.

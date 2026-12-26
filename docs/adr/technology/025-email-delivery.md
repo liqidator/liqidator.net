@@ -15,8 +15,8 @@ Notifications sends email by SMTP with Spring Boot's mail starter (`spring-boot-
 - Our applications send email only through Notifications. Keycloak itself sends the emails that belong to an account: verification link, recovery link, "you already have an account" (IDENTITY-005). They carry one-time links that must not leave Keycloak. It uses the same mail server and sender, also only over TLS outside the local environment, with a limit per address.
 - In our applications, mail types stay in its `infrastructure` package, behind a port.
 - Timeouts for connecting, reading and writing are always set; JavaMail has none by default (TECHNOLOGY-024). Default 5 seconds each.
-- Email is sent from an outbox handler, never inside a database transaction. The outbox does the retries; there is no circuit breaker.
-- An address that the server rejects for good is not retried. Every other failure is.
+- Our applications send email from an outbox handler, never inside a database transaction. The outbox does the retries; there is no circuit breaker.
+- An address that the server rejects for good is not retried. Every other failure is. Keycloak has no outbox and does not retry; the person asks for the email again.
 - Deployed environments use TLS and check the server's certificate. Plaintext exists only for Mailpit.
 - Host, port, user name, password and sender address come from the environment and have no default. The password is a secret.
 - Recipients and message texts are never logged.

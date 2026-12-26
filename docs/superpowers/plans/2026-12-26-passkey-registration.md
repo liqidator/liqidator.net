@@ -21,14 +21,15 @@
 7. **Project and image:** `:keycloak:extension`, build rules, dependency checks, own image in `compose.yaml`; `run.sh` and README build it first. The realm file stays local only and is not part of the image; a deployed realm starts with registration off.
    - Check: the normal build tests the extension against a real Keycloak container. Playwright with a virtual passkey device covers the pages; it runs against the local stack, as today, and before every pull request.
 8. **Login methods and recovery.**
-   - Check: password only, one passkey, several, both, going back, left halfway, lost passkey, other sessions ended, link used twice, old password removed, old passkeys offered for removal.
+   - Check: password only, one passkey, several, both, going back, left halfway, lost passkey, other sessions ended, also that of the app after its token expires, link used twice, old password removed, old passkeys offered for removal.
 9. **Last login method.**
    - Check: console, direct action and account API all refuse it.
 10. **Registration and recovery without revealing accounts**, with the step "Your details".
-    - Check, for registration, "Send again" and recovery: page, status, headers and time are the same; limit per address; mail server slow or down.
+    - Check, for registration, "Send again" and recovery: page, status, headers and time are the same; limit per address; mail server slow or down; the time also under load.
+    - Check: a recovery request right after a registration of the same known address still sends the link.
     - Check: registering twice, also in parallel; wrong details typed by someone else are corrected; both links; outdated link.
 11. **Realm and themes:** settings of section 5, date picker, texts, accessibility of the new pages.
-    - Check: a profile change is refused in the console, by its API and by `kc_action`; an account without a date of birth can log in; no email or date in the Keycloak log.
+    - Check: a profile change is refused in the console, by its API and by `kc_action`, also for "Your details"; an account without a date of birth can log in; no email or date in the Keycloak log.
 12. **Existing browser tests:** `newcomer` and `email-verification.e2e.ts` adapted, because Keycloak now verifies the email itself.
 
 ## Pull request 4: app
