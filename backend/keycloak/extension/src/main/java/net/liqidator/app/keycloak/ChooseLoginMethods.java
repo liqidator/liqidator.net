@@ -191,6 +191,7 @@ public class ChooseLoginMethods implements RequiredActionProvider, RequiredActio
 			if (note(context, NEW_PASSWORD) == null) {
 				LoginMethods.removePassword(context.getUser());
 			}
+			// Also ends a recovery that is still open in another browser.
 			AuthenticatorUtil.logoutOtherSessions(context);
 			endRecoveryLink(context);
 		}

@@ -313,6 +313,30 @@ class KeycloakTest {
 
 	@Test
 	@Order(8)
+	void aRecoveryLinkOpenInTwoBrowsersWorksInOne() throws Exception {
+		var email = finished("two-browsers");
+		recover(email);
+		var link = link(email, 2);
+		var slow = new Browser(APP).open(link);
+		var typing = new Browser(APP).open(link).submit("create-passkey", Map.of("choice", "password"));
+		var fast = new Browser(APP).open(link);
+		// Both are still open and working before the first one uses the link.
+		assertThat(typing.page()).contains("password-new");
+		assertThat(slow.submit("create-passkey", Map.of("choice", "")).text()).contains("How do you want to log in?");
+
+		setPassword(fast, "another-Uncommon-2");
+
+		assertThat(slow.submit("create-passkey", Map.of("choice", "password")).text())
+			.contains("This page is no longer valid.");
+		assertThat(typing.submit("password-new", passwords("a-Strangers-word-3")).text())
+			.contains("This page is no longer valid.");
+		fast.submit("finish", Map.of("choice", "finish"));
+		assertThat(fast.text()).contains("Your account has been updated");
+		assertThat(login(email, "another-Uncommon-2").isBackInTheApp()).isTrue();
+	}
+
+	@Test
+	@Order(8)
 	void anOutdatedLinkSaysWhatToDo() throws Exception {
 		var email = seeded("outdated", "\"emailVerified\":true");
 		var lifespan = "{\"attributes\":{\"actionTokenGeneratedByUserLifespan.reset-credentials\":\"%s\"}}";
