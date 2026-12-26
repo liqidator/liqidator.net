@@ -1,5 +1,7 @@
 package net.liqidator.app.core.identity.infrastructure.grpc;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.function.Function;
 
 import io.grpc.Status;
@@ -134,9 +136,23 @@ class IdentityGrpcService extends IdentityServiceGrpc.IdentityServiceImplBase {
 				&& hasText(token.getClaimAsString("iss")) && hasText(token.getSubject())) {
 			return new ExternalLogin(token.getClaimAsString("iss"), token.getSubject(), token.getClaimAsString("email"),
 					Boolean.TRUE.equals(token.getClaimAsBoolean("email_verified")),
-					token.getClaimAsString("given_name"), token.getClaimAsString("family_name"));
+					token.getClaimAsString("given_name"), token.getClaimAsString("family_name"),
+					date(token.getClaimAsString("birthdate")));
 		}
 		throw Status.UNAUTHENTICATED.withDescription("the access token names no user").asRuntimeException();
+	}
+
+	/**
+	 * Null unless it is a full date. OpenID Connect also allows a year only, and the
+	 * claim must never block a login.
+	 */
+	private static LocalDate date(String value) {
+		try {
+			return (value != null) ? LocalDate.parse(value) : null;
+		}
+		catch (DateTimeParseException e) {
+			return null;
+		}
 	}
 
 	private static boolean hasText(String value) {

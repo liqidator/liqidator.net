@@ -1,6 +1,7 @@
 package net.liqidator.app.core.users.application;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -38,11 +39,12 @@ class DefaultUsersFacade implements UsersFacade {
 	}
 
 	@Override
-	public UUID register(String caller, UUID idempotencyKey, String email, String firstName, String lastName) {
-		var user = User.register(email, firstName, lastName);
+	public UUID register(String caller, UUID idempotencyKey, String email, String firstName, String lastName,
+			LocalDate dateOfBirth) {
+		var user = User.register(email, firstName, lastName, dateOfBirth, LocalDate.now(clock));
 		// The normalized values, so that a repetition with extra spaces is the same
 		// request.
-		var fingerprint = Fingerprint.of(user.email(), user.firstName(), user.lastName());
+		var fingerprint = fingerprint(user);
 		return UUID.fromString(
 				idempotent.execute(new IdempotentRequest(caller, "users.register", idempotencyKey, fingerprint), () -> {
 					users.insert(user);
@@ -67,6 +69,16 @@ class DefaultUsersFacade implements UsersFacade {
 		if (!users.markDeleted(userId, clock.instant())) {
 			throw new UserNotFoundException(userId);
 		}
+	}
+
+	/**
+	 * The date is included only when there is one: keys stored before it existed must
+	 * still match.
+	 */
+	private static String fingerprint(User user) {
+		return (user.dateOfBirth() != null)
+				? Fingerprint.of(user.email(), user.firstName(), user.lastName(), user.dateOfBirth().toString())
+				: Fingerprint.of(user.email(), user.firstName(), user.lastName());
 	}
 
 	private static UserProfile profile(User u) {

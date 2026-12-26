@@ -1,5 +1,6 @@
 package net.liqidator.app.core.users.api;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -9,8 +10,8 @@ public interface UsersFacade {
 	String name();
 
 	/**
-	 * Creates a user and returns its userId. Email is required but not unique; names are
-	 * optional. The email is not verified here.
+	 * Creates a user and returns its userId. Email is required but not unique; names and
+	 * date of birth are optional. The email is not verified here.
 	 *
 	 * <p>
 	 * Safe to repeat (ARCHITECTURE-016, BUSINESS/IDENTITY-005): the same caller, key and
@@ -26,10 +27,13 @@ public interface UsersFacade {
 	 * @param caller who asks: issuer and subject of the user's token, or the name of the
 	 * calling BC
 	 * @param idempotencyKey chosen by the caller, one per intended registration
-	 * @throws IllegalArgumentException if the email or a name is invalid; the key can
-	 * then be used again
+	 * @param dateOfBirth may be null; not before 1900-01-01 and not in the future (UTC)
+	 * (BUSINESS/USERS-003). It is stored only: no profile returned here contains it
+	 * @throws IllegalArgumentException if the email, a name or the date of birth is
+	 * invalid; the key can then be used again
 	 */
-	UUID register(String caller, UUID idempotencyKey, String email, String firstName, String lastName);
+	UUID register(String caller, UUID idempotencyKey, String email, String firstName, String lastName,
+			LocalDate dateOfBirth);
 
 	/**
 	 * The user's profile, or empty when the id is unknown or the user has been deleted

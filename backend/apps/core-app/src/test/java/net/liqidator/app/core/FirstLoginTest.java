@@ -1,5 +1,6 @@
 package net.liqidator.app.core;
 
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.UUID;
@@ -13,13 +14,17 @@ import net.liqidator.app.core.identity.domain.exception.ConcurrentRegistrationEx
 import net.liqidator.app.core.identity.domain.model.ExternalAccount;
 import net.liqidator.app.core.identity.domain.model.PendingRegistration;
 import net.liqidator.app.core.identity.domain.model.Profile;
+import net.liqidator.app.core.identity.domain.model.VerificationCode;
 import net.liqidator.app.core.identity.domain.repository.RegistrationRepository;
 import net.liqidator.app.core.users.api.UserProfile;
 import net.liqidator.app.core.users.api.UsersFacade;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,9 +32,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** BUSINESS/IDENTITY-005 with the real Users BC and PostgreSQL. */
 @SpringBootTest
+@ExtendWith(OutputCaptureExtension.class)
 class FirstLoginTest extends UsersDatabaseTest {
 
 	private static final String ISSUER = "https://issuer.test/realms/liqidator";
+
+	private static final LocalDate BORN = LocalDate.of(1990, 2, 28);
 
 	@Autowired
 	IdentityFacade identity;
@@ -45,14 +53,16 @@ class FirstLoginTest extends UsersDatabaseTest {
 	private final String email = subject + "@example.com";
 
 	@Test
-	void aVerifiedEmailCreatesAndLinksTheUser() {
+	void aVerifiedEmailCreatesAndLinksTheUser(CapturedOutput output) {
 		assertThat(identity.registration(login("Ada")).state()).isEqualTo(RegistrationState.NOT_STARTED);
 
 		assertThat(identity.completeLogin(login("Ada"))).isEqualTo(RegistrationState.REGISTERED);
 
 		assertThat(identity.registration(login("Ada")).state()).isEqualTo(RegistrationState.REGISTERED);
 		assertThat(users.find(linkedUser())).contains(new UserProfile(linkedUser(), email, "Ada", "Lovelace"));
+		assertThat(dateOfBirth()).isEqualTo(BORN);
 		assertThat(pendingRows()).isZero();
+		assertThat(output).doesNotContain(email, BORN.toString());
 	}
 
 	@Test
@@ -70,10 +80,10 @@ class FirstLoginTest extends UsersDatabaseTest {
 
 	@Test
 	void withoutAVerifiedEmailNothingIsStored() {
-		for (var login : new ExternalLogin[] { new ExternalLogin(ISSUER, subject, email, false, "Ada", null),
-				new ExternalLogin(ISSUER, subject, null, true, "Ada", null),
-				new ExternalLogin(ISSUER, subject, " ", true, "Ada", null),
-				new ExternalLogin(ISSUER, subject, "not-an-address", true, "Ada", null) }) {
+		for (var login : new ExternalLogin[] { new ExternalLogin(ISSUER, subject, email, false, "Ada", null, null),
+				new ExternalLogin(ISSUER, subject, null, true, "Ada", null, null),
+				new ExternalLogin(ISSUER, subject, " ", true, "Ada", null, null),
+				new ExternalLogin(ISSUER, subject, "not-an-address", true, "Ada", null, null) }) {
 			assertThat(identity.registration(login).state()).isEqualTo(RegistrationState.EMAIL_REQUIRED);
 			assertThat(identity.completeLogin(login)).isEqualTo(RegistrationState.EMAIL_REQUIRED);
 		}
@@ -83,10 +93,25 @@ class FirstLoginTest extends UsersDatabaseTest {
 
 	@Test
 	void anUnusableNameDoesNotBlockTheRegistration() {
-		var login = new ExternalLogin(ISSUER, subject, email, true, "x".repeat(101), "a\u0000b");
+		var login = new ExternalLogin(ISSUER, subject, email, true, "x".repeat(101), "a\u0000b", null);
 
 		assertThat(identity.completeLogin(login)).isEqualTo(RegistrationState.REGISTERED);
 		assertThat(users.find(linkedUser())).contains(new UserProfile(linkedUser(), email, null, null));
+	}
+
+	@Test
+	void anUnusableDateOfBirthDoesNotBlockTheRegistration() {
+		var number = 0;
+		for (var date : new LocalDate[] { null, LocalDate.of(1899, 12, 31), LocalDate.now().plusDays(2) }) {
+			var account = subject + "-" + number++;
+
+			assertThat(identity.completeLogin(new ExternalLogin(ISSUER, account, email, true, "Ada", null, date)))
+				.isEqualTo(RegistrationState.REGISTERED);
+		}
+		assertThat(admin().sql("SELECT count(*) FROM users.app_user WHERE email = ? AND date_of_birth IS NULL")
+			.param(email)
+			.query(Long.class)
+			.single()).isEqualTo(3);
 	}
 
 	@Test
@@ -98,7 +123,7 @@ class FirstLoginTest extends UsersDatabaseTest {
 			}
 		}
 		assertThat(usersWithEmail()).isOne();
-		assertThat(linkedUser()).isNotNull();
+		assertThat(dateOfBirth()).isEqualTo(BORN);
 		assertThat(pendingRows()).isZero();
 	}
 
@@ -107,9 +132,11 @@ class FirstLoginTest extends UsersDatabaseTest {
 		registrations.insertPending(pending());
 		assertThat(identity.registration(login("Augusta")).state()).isEqualTo(RegistrationState.COMPLETING);
 
-		assertThat(identity.completeLogin(login("Augusta"))).isEqualTo(RegistrationState.REGISTERED);
+		var newer = new ExternalLogin(ISSUER, subject, email, true, "Augusta", "Lovelace", BORN.plusDays(1));
+		assertThat(identity.completeLogin(newer)).isEqualTo(RegistrationState.REGISTERED);
 
 		assertThat(users.find(linkedUser()).orElseThrow().firstName()).isEqualTo("Ada");
+		assertThat(dateOfBirth()).isEqualTo(BORN);
 		assertThat(usersWithEmail()).isOne();
 	}
 
@@ -117,12 +144,31 @@ class FirstLoginTest extends UsersDatabaseTest {
 	void aStopAfterTheUserIsCreatedLinksThatUser() {
 		var pending = pending();
 		registrations.insertPending(pending);
-		var userId = users.register("identity", pending.idempotencyKey(), email, "Ada", "Lovelace");
+		var userId = users.register("identity", pending.idempotencyKey(), email, "Ada", "Lovelace", BORN);
 
 		assertThat(identity.completeLogin(login("Augusta"))).isEqualTo(RegistrationState.REGISTERED);
 
 		assertThat(linkedUser()).isEqualTo(userId);
 		assertThat(usersWithEmail()).isOne();
+	}
+
+	@Test
+	void aStopAfterTheEmailIsVerifiedContinuesWithTheLastSavedData() {
+		var account = new ExternalAccount(ISSUER, subject);
+		var now = java.time.Instant.now();
+		var retyped = new Profile(email, "Ada", "Lovelace", BORN.plusDays(1));
+		var verified = new Profile(email, "Ada", "Lovelace", BORN.plusDays(2));
+		registrations.insertPending(PendingRegistration.awaiting(VerificationCode.random(), account,
+				new Profile(email, "Ada", "Lovelace", BORN), now));
+
+		registrations.replaceCode(
+				registrations.findPending(account).orElseThrow().awaitingNext(VerificationCode.random(), retyped, now));
+		var pending = registrations.findPending(account).orElseThrow();
+		assertThat(pending.profile()).isEqualTo(retyped);
+
+		registrations.markVerified(pending, pending.verifiedAs(verified));
+		assertThat(identity.completeLogin(login("Augusta"))).isEqualTo(RegistrationState.REGISTERED);
+		assertThat(dateOfBirth()).isEqualTo(BORN.plusDays(2));
 	}
 
 	@Test
@@ -156,15 +202,15 @@ class FirstLoginTest extends UsersDatabaseTest {
 	void aPendingRegistrationContinuesEvenIfTheEmailIsNoLongerVerified() {
 		registrations.insertPending(pending());
 
-		assertThat(identity.completeLogin(new ExternalLogin(ISSUER, subject, null, false, null, null)))
+		assertThat(identity.completeLogin(new ExternalLogin(ISSUER, subject, null, false, null, null, null)))
 			.isEqualTo(RegistrationState.REGISTERED);
 	}
 
 	@Test
 	void twoAccountsWithOneEmailGetTwoUsers() {
 		identity.completeLogin(login("Ada"));
-		identity.completeLogin(new ExternalLogin(ISSUER, subject + "-2", email, true, "Ada", "Lovelace"));
-		identity.completeLogin(new ExternalLogin("https://other.test", subject, email, true, "Ada", "Lovelace"));
+		identity.completeLogin(new ExternalLogin(ISSUER, subject + "-2", email, true, "Ada", "Lovelace", null));
+		identity.completeLogin(new ExternalLogin("https://other.test", subject, email, true, "Ada", "Lovelace", null));
 
 		assertThat(usersWithEmail()).isEqualTo(3);
 	}
@@ -183,14 +229,14 @@ class FirstLoginTest extends UsersDatabaseTest {
 	void anAccountWithoutSubjectIsRejected() {
 		for (var invalid : new String[] { null, " ", "x".repeat(256) }) {
 			assertThatThrownBy(
-					() -> identity.completeLogin(new ExternalLogin(ISSUER, invalid, email, true, null, null)))
+					() -> identity.completeLogin(new ExternalLogin(ISSUER, invalid, email, true, null, null, null)))
 				.isInstanceOf(IllegalArgumentException.class);
 		}
 	}
 
 	@Test
 	void personalDataIsNotPrinted() {
-		assertThat(login("Ada") + " " + pending()).doesNotContain(email, "Ada", "Lovelace");
+		assertThat(login("Ada") + " " + pending()).doesNotContain(email, "Ada", "Lovelace", "1990");
 	}
 
 	@Test
@@ -201,18 +247,25 @@ class FirstLoginTest extends UsersDatabaseTest {
 	}
 
 	private ExternalLogin login(String firstName) {
-		return new ExternalLogin(ISSUER, subject, email, true, firstName, "Lovelace");
+		return new ExternalLogin(ISSUER, subject, email, true, firstName, "Lovelace", BORN);
 	}
 
 	private PendingRegistration pending() {
-		return PendingRegistration.verified(new ExternalAccount(ISSUER, subject), new Profile(email, "Ada", "Lovelace"),
-				java.time.Instant.now());
+		return PendingRegistration.verified(new ExternalAccount(ISSUER, subject),
+				new Profile(email, "Ada", "Lovelace", BORN), java.time.Instant.now());
 	}
 
 	private UUID linkedUser() {
 		return admin().sql("SELECT user_id FROM identity.external_account WHERE issuer = ? AND subject = ?")
 			.params(ISSUER, subject)
 			.query(UUID.class)
+			.single();
+	}
+
+	private LocalDate dateOfBirth() {
+		return admin().sql("SELECT date_of_birth FROM users.app_user WHERE id = ?")
+			.param(linkedUser())
+			.query(LocalDate.class)
 			.single();
 	}
 

@@ -1,5 +1,7 @@
 package net.liqidator.app.core.identity.api;
 
+import java.time.LocalDate;
+
 /**
  * What the identity provider says about a person who has logged in, taken from a
  * validated token.
@@ -9,9 +11,10 @@ package net.liqidator.app.core.identity.api;
  * @param emailVerified whether the provider vouches for the email
  * @param firstName may be missing
  * @param lastName may be missing
+ * @param dateOfBirth may be missing
  */
 public record ExternalLogin(String issuer, String subject, String email, boolean emailVerified, String firstName,
-		String lastName) {
+		String lastName, LocalDate dateOfBirth) {
 
 	/** Without personal data. */
 	@Override

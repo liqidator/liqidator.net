@@ -22,7 +22,7 @@ class UserDeletionTest extends UsersDatabaseTest {
 
 	@Test
 	void findReturnsTheStoredProfile() {
-		var id = users.register(CALLER, UUID.randomUUID(), " ada@example.com ", " Ada ", null);
+		var id = users.register(CALLER, UUID.randomUUID(), " ada@example.com ", " Ada ", null, null);
 
 		assertThat(users.find(id)).contains(new UserProfile(id, "ada@example.com", "Ada", null));
 	}
@@ -34,7 +34,7 @@ class UserDeletionTest extends UsersDatabaseTest {
 
 	@Test
 	void deleteHidesTheUserButKeepsTheRow() {
-		var id = users.register(CALLER, UUID.randomUUID(), "gone@example.com", null, null);
+		var id = users.register(CALLER, UUID.randomUUID(), "gone@example.com", null, null, null);
 
 		users.delete(id);
 
@@ -46,7 +46,7 @@ class UserDeletionTest extends UsersDatabaseTest {
 
 	@Test
 	void deletingTwiceSucceedsAndKeepsTheFirstTimestamp() {
-		var id = users.register(CALLER, UUID.randomUUID(), "delete-twice@example.com", null, null);
+		var id = users.register(CALLER, UUID.randomUUID(), "delete-twice@example.com", null, null, null);
 		users.delete(id);
 		var first = deletedAt(id);
 
@@ -62,10 +62,10 @@ class UserDeletionTest extends UsersDatabaseTest {
 
 	@Test
 	void recreatingWithTheSameAttributesGivesANewId() {
-		var first = users.register(CALLER, UUID.randomUUID(), "again@example.com", "Ada", "Lovelace");
+		var first = users.register(CALLER, UUID.randomUUID(), "again@example.com", "Ada", "Lovelace", null);
 		users.delete(first);
 
-		var second = users.register(CALLER, UUID.randomUUID(), "again@example.com", "Ada", "Lovelace");
+		var second = users.register(CALLER, UUID.randomUUID(), "again@example.com", "Ada", "Lovelace", null);
 
 		assertThat(second).isNotEqualTo(first);
 		assertThat(users.find(second)).contains(new UserProfile(second, "again@example.com", "Ada", "Lovelace"));
@@ -75,10 +75,10 @@ class UserDeletionTest extends UsersDatabaseTest {
 	@Test
 	void aRetryOfADeletedRegistrationStillReturnsTheDeletedId() {
 		var key = UUID.randomUUID();
-		var id = users.register(CALLER, key, "retry-deleted@example.com", null, null);
+		var id = users.register(CALLER, key, "retry-deleted@example.com", null, null, null);
 		users.delete(id);
 
-		assertThat(users.register(CALLER, key, "retry-deleted@example.com", null, null)).isEqualTo(id);
+		assertThat(users.register(CALLER, key, "retry-deleted@example.com", null, null, null)).isEqualTo(id);
 		assertThat(users.find(id)).isEmpty();
 	}
 

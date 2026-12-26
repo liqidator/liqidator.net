@@ -24,8 +24,8 @@ public interface IdentityFacade {
 	 * Safe to repeat and to call in parallel: one account gets exactly one user. Not one
 	 * transaction: Identity saves what it is about to do, Users creates the user in its
 	 * own transaction, then Identity saves the link. After an interruption the next call
-	 * continues with the saved email and names, not with those of its own login. An
-	 * account is never matched to a user by email.
+	 * continues with the saved email, names and date of birth, not with those of its own
+	 * login. An account is never matched to a user by email.
 	 *
 	 * <p>
 	 * Fails with the idempotency starter's {@code RequestInProgressException} if a
