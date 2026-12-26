@@ -85,7 +85,7 @@ class MetricsTest {
 		PROMETHEUS.start();
 		var email = UUID.randomUUID() + "@example.com";
 		var login = new ExternalLogin("https://issuer.test/realms/liqidator", UUID.randomUUID().toString(), null, false,
-				"Ada", "Lovelace");
+				"Ada", "Lovelace", null);
 		try (var core = start(
 				"http://" + PROMETHEUS.getHost() + ":" + PROMETHEUS.getMappedPort(9090) + "/api/v1/otlp/v1/metrics")) {
 			assertThat(ClassUtils.isPresent("org.springframework.boot.web.server.context.WebServerApplicationContext",
@@ -137,7 +137,7 @@ class MetricsTest {
 			await(() -> output.toString().contains("Failed to publish metrics"));
 			core.getBean(IdentityFacade.class)
 				.submitEmail(new ExternalLogin("https://issuer.test/realms/liqidator", UUID.randomUUID().toString(),
-						null, false, "Ada", "Lovelace"), email);
+						null, false, "Ada", "Lovelace", null), email);
 			await(() -> http(UsersDatabaseTest.MAILPIT, 8025, "GET",
 					"/api/v1/search?query=" + encode("to:\"" + email + "\""), "")
 				.contains(email));

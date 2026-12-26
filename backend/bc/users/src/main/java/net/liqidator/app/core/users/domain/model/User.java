@@ -1,5 +1,6 @@
 package net.liqidator.app.core.users.domain.model;
 
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -7,8 +8,13 @@ import java.util.regex.Pattern;
 /**
  * The user aggregate: an immutable userId (USERS-001) and the profile Users owns
  * (USERS-003).
+ *
+ * @param dateOfBirth may be null; never before 1900-01-01, and not in the future when the
+ * user is registered
  */
-public record User(UUID id, String email, String firstName, String lastName) {
+public record User(UUID id, String email, String firstName, String lastName, LocalDate dateOfBirth) {
+
+	private static final LocalDate EARLIEST_DATE_OF_BIRTH = LocalDate.of(1900, 1, 1);
 
 	// Shape only: whether the address exists is proven by verification in Identity
 	// (IDENTITY-005).
@@ -22,10 +28,22 @@ public record User(UUID id, String email, String firstName, String lastName) {
 		}
 		firstName = text(firstName, 100, "firstName");
 		lastName = text(lastName, 100, "lastName");
+		if (dateOfBirth != null && dateOfBirth.isBefore(EARLIEST_DATE_OF_BIRTH)) {
+			throw new IllegalArgumentException("dateOfBirth is too early");
+		}
 	}
 
-	public static User register(String email, String firstName, String lastName) {
-		return new User(UUID.randomUUID(), email, firstName, lastName);
+	/**
+	 * A new user with a new id.
+	 * @param today the current date, which the date of birth may not exceed
+	 * @throws IllegalArgumentException if a value is not valid
+	 */
+	public static User register(String email, String firstName, String lastName, LocalDate dateOfBirth,
+			LocalDate today) {
+		if (dateOfBirth != null && dateOfBirth.isAfter(today)) {
+			throw new IllegalArgumentException("dateOfBirth is in the future");
+		}
+		return new User(UUID.randomUUID(), email, firstName, lastName, dateOfBirth);
 	}
 
 	/**
@@ -42,4 +60,11 @@ public record User(UUID id, String email, String firstName, String lastName) {
 		}
 		return stripped;
 	}
+
+	/** Without personal data. */
+	@Override
+	public String toString() {
+		return "User[id=" + id + "]";
+	}
+
 }

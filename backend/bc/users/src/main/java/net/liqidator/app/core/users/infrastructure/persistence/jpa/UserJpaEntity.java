@@ -8,6 +8,7 @@ import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import net.liqidator.app.core.users.domain.model.User;
 import org.springframework.data.domain.Persistable;
@@ -29,6 +30,9 @@ class UserJpaEntity implements Persistable<UUID> {
 	@Column(name = "last_name", length = 100)
 	private String lastName;
 
+	@Column(name = "date_of_birth")
+	private LocalDate dateOfBirth;
+
 	// Soft delete (BUSINESS/USERS-004): set only by UserJpaRepository.markDeleted.
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
@@ -46,10 +50,11 @@ class UserJpaEntity implements Persistable<UUID> {
 		this.email = user.email();
 		this.firstName = user.firstName();
 		this.lastName = user.lastName();
+		this.dateOfBirth = user.dateOfBirth();
 	}
 
 	User toUser() {
-		return new User(id, email, firstName, lastName);
+		return new User(id, email, firstName, lastName, dateOfBirth);
 	}
 
 	@Override

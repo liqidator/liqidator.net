@@ -25,7 +25,8 @@ interface PendingRegistrationJpaRepository extends JpaRepository<PendingRegistra
 	@Transactional(transactionManager = "identityTransactionManager")
 	@Query("""
 			update PendingRegistrationJpaEntity p set p.email = :#{#profile.email}, p.firstName = :#{#profile.firstName},
-			p.lastName = :#{#profile.lastName}, p.codeHash = :#{#code.hash}, p.codeValidUntil = :#{#code.validUntil},
+			p.lastName = :#{#profile.lastName}, p.dateOfBirth = :#{#profile.dateOfBirth},
+			p.codeHash = :#{#code.hash}, p.codeValidUntil = :#{#code.validUntil},
 			p.codeAttempts = 0, p.codesSent = :#{#code.codesSent}, p.codesCountedSince = :#{#code.countedSince},
 			p.codeSentAt = :#{#code.sentAt}, p.version = p.version + 1
 			where p.id = :id and p.version = :version""")
@@ -43,7 +44,8 @@ interface PendingRegistrationJpaRepository extends JpaRepository<PendingRegistra
 	@Transactional(transactionManager = "identityTransactionManager")
 	@Query("""
 			update PendingRegistrationJpaEntity p set p.email = :#{#profile.email}, p.firstName = :#{#profile.firstName},
-			p.lastName = :#{#profile.lastName}, p.codeHash = null, p.codeValidUntil = null, p.codeAttempts = 0,
+			p.lastName = :#{#profile.lastName}, p.dateOfBirth = :#{#profile.dateOfBirth},
+			p.codeHash = null, p.codeValidUntil = null, p.codeAttempts = 0,
 			p.codesSent = 0, p.codesCountedSince = null, p.codeSentAt = null, p.version = p.version + 1
 			where p.id = :id and p.codeHash = :hash""")
 	int markVerified(@Param("id") UUID id, @Param("hash") String hash, @Param("profile") Profile profile);

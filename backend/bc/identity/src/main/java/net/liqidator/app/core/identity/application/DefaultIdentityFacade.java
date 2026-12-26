@@ -1,6 +1,7 @@
 package net.liqidator.app.core.identity.application;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -95,7 +96,8 @@ class DefaultIdentityFacade implements IdentityFacade {
 	@Override
 	public RegistrationState submitEmail(ExternalLogin login, String email) {
 		var account = account(login);
-		var entered = Profile.entered(email, login.firstName(), login.lastName());
+		var entered = Profile.entered(email, login.firstName(), login.lastName(), login.dateOfBirth(),
+				LocalDate.now(clock));
 		if (verifiedProfile(login).isPresent()) {
 			return completeLogin(login);
 		}
@@ -161,7 +163,7 @@ class DefaultIdentityFacade implements IdentityFacade {
 	private RegistrationState finish(PendingRegistration pending) {
 		var profile = pending.profile();
 		var userId = users.register(name(), pending.idempotencyKey(), profile.email(), profile.firstName(),
-				profile.lastName());
+				profile.lastName(), profile.dateOfBirth());
 		registrations.complete(pending, userId, clock.instant());
 		return stateOf(userId);
 	}
@@ -191,8 +193,9 @@ class DefaultIdentityFacade implements IdentityFacade {
 		return new ExternalAccount(login.issuer(), login.subject());
 	}
 
-	private static Optional<Profile> verifiedProfile(ExternalLogin login) {
-		return Profile.verified(login.email(), login.emailVerified(), login.firstName(), login.lastName());
+	private Optional<Profile> verifiedProfile(ExternalLogin login) {
+		return Profile.verified(login.email(), login.emailVerified(), login.firstName(), login.lastName(),
+				login.dateOfBirth(), LocalDate.now(clock));
 	}
 
 }

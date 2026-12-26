@@ -264,17 +264,38 @@ class UsersGrpcTest extends UsersDatabaseTest {
 			.claim("email", subject + "@example.com")
 			.claim("email_verified", true)
 			.claim("given_name", "Ada")
-			.claim("family_name", "Lovelace");
+			.claim("family_name", "Lovelace")
+			.claim("birthdate", "1990-02-28");
 		var identity = identity(token(KEY, ISSUER, AUDIENCE, Instant.now().plusSeconds(300), claims));
 
 		assertThat(identity.getRegistration(GetRegistrationRequest.getDefaultInstance()).getState())
 			.isEqualTo(RegistrationState.REGISTRATION_STATE_NOT_STARTED);
 		assertThat(identity.completeLogin(CompleteLoginRequest.getDefaultInstance()).getState())
 			.isEqualTo(RegistrationState.REGISTRATION_STATE_REGISTERED);
-		assertThat(admin().sql("SELECT first_name || ' ' || last_name FROM users.app_user WHERE email = ?")
+		assertThat(admin()
+			.sql("SELECT concat_ws(' ', first_name, last_name, date_of_birth) FROM users.app_user WHERE email = ?")
 			.param(subject + "@example.com")
 			.query(String.class)
-			.single()).isEqualTo("Ada Lovelace");
+			.single()).isEqualTo("Ada Lovelace 1990-02-28");
+	}
+
+	@Test
+	void anIncompleteOrInvalidBirthdateIsLeftOut() throws Exception {
+		for (var birthdate : new Object[] { "", "1990", "0000-02-28", "1990-02-30", 1990 }) {
+			var subject = UUID.randomUUID().toString();
+			var claims = new JWTClaimsSet.Builder().subject(subject)
+				.claim("email", subject + "@example.com")
+				.claim("email_verified", true)
+				.claim("birthdate", birthdate);
+
+			assertThat(identity(token(KEY, ISSUER, AUDIENCE, Instant.now().plusSeconds(300), claims))
+				.completeLogin(CompleteLoginRequest.getDefaultInstance())
+				.getState()).as("birthdate %s", birthdate).isEqualTo(RegistrationState.REGISTRATION_STATE_REGISTERED);
+			assertThat(admin().sql("SELECT count(*) FROM users.app_user WHERE email = ? AND date_of_birth IS NULL")
+				.param(subject + "@example.com")
+				.query(Long.class)
+				.single()).isOne();
+		}
 	}
 
 	@Test

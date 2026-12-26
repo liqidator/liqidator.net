@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -68,6 +69,8 @@ class EmailVerificationTest extends UsersDatabaseTest {
 
 	private static final String ISSUER = "https://issuer.test/realms/liqidator";
 
+	private static final LocalDate BORN = LocalDate.of(1990, 2, 28);
+
 	private static final HttpClient HTTP = HttpClient.newHttpClient();
 
 	@Autowired
@@ -115,8 +118,12 @@ class EmailVerificationTest extends UsersDatabaseTest {
 		assertThat(identity.submitEmail(login, email)).isEqualTo(RegistrationState.REGISTERED);
 
 		assertThat(userCount()).isOne();
+		assertThat(admin().sql("SELECT date_of_birth FROM users.app_user WHERE email = ?")
+			.param(email)
+			.query(LocalDate.class)
+			.single()).isEqualTo(BORN);
 		assertThat(pendingRows()).isZero();
-		assertThat(output).doesNotContain(email, code);
+		assertThat(output).doesNotContain(email, code, BORN.toString());
 	}
 
 	@Test
@@ -355,7 +362,7 @@ class EmailVerificationTest extends UsersDatabaseTest {
 	}
 
 	private ExternalLogin login(String tokenEmail, boolean verified) {
-		return new ExternalLogin(ISSUER, subject, tokenEmail, verified, "Ada", "Lovelace");
+		return new ExternalLogin(ISSUER, subject, tokenEmail, verified, "Ada", "Lovelace", BORN);
 	}
 
 	private static void assertRefused(Reason reason, Runnable call) {

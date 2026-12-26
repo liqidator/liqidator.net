@@ -41,8 +41,9 @@ class UsersGrpcService extends UsersServiceGrpc.UsersServiceImplBase {
 	@Override
 	public void createUser(CreateUserRequest request, StreamObserver<CreateUserResponse> out) {
 		reply(out, () -> {
+			// This contract has no date of birth, and it may be missing (USERS-003).
 			var id = users.register(caller(), uuid(request.getIdempotencyKey(), "idempotency_key"), request.getEmail(),
-					request.getFirstName(), request.getLastName());
+					request.getFirstName(), request.getLastName(), null);
 			if (users.find(id).isEmpty()) { // a retried registration whose user was
 											// deleted since (USERS-004)
 				throw Status.FAILED_PRECONDITION.withDescription("the user of this registration was deleted")

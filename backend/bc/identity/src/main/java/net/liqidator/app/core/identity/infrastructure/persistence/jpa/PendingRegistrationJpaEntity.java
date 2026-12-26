@@ -1,6 +1,7 @@
 package net.liqidator.app.core.identity.infrastructure.persistence.jpa;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -47,6 +48,9 @@ class PendingRegistrationJpaEntity implements Persistable<UUID> {
 	@Column(name = "last_name", length = 100)
 	private String lastName;
 
+	@Column(name = "date_of_birth")
+	private LocalDate dateOfBirth;
+
 	/** Null, like the other columns of the code, once the email is verified. */
 	@Column(name = "code_hash", length = 64)
 	private String codeHash;
@@ -88,6 +92,7 @@ class PendingRegistrationJpaEntity implements Persistable<UUID> {
 		this.email = registration.profile().email();
 		this.firstName = registration.profile().firstName();
 		this.lastName = registration.profile().lastName();
+		this.dateOfBirth = registration.profile().dateOfBirth();
 		var code = registration.sentCode();
 		if (code != null) {
 			this.codeHash = code.hash();
@@ -102,7 +107,7 @@ class PendingRegistrationJpaEntity implements Persistable<UUID> {
 
 	PendingRegistration toPendingRegistration() {
 		return new PendingRegistration(id, new ExternalAccount(issuer, subject), idempotencyKey,
-				new Profile(email, firstName, lastName), sentCode(), createdAt, version);
+				new Profile(email, firstName, lastName, dateOfBirth), sentCode(), createdAt, version);
 	}
 
 	private SentCode sentCode() {
