@@ -312,7 +312,7 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void deadlineExceededIs504() throws Exception {
-		CORE.delayMillis = 1500; // the deadline is 500 ms in the tests
+		CORE.delayMillis = 4000; // the deadline is 3 s in the tests
 		mvc.perform(as(get(DETAIL).queryParam("userId", UUID.randomUUID().toString()), false))
 			.andExpect(status().isGatewayTimeout())
 			.andExpect(openApi().isValid(SPEC));
