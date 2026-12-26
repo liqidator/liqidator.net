@@ -14,6 +14,8 @@ spring-javaformat = "0.0.48" # latest on Maven Central 2026-12-16; advisories no
 openapi-validator = "3.0.0" # test only, validates BFF responses against contracts/external; latest 2026-12-15, advisories not yet checked
 namastack-outbox = "2.1.0" # TECHNOLOGY-023; built on Boot 4.2.0; advisories checked 2026-12-23; every upgrade must pass OutboxTest
 archunit = "1.5.1" # test only, architecture rules (TECHNOLOGY-021); same version spring-modulith 2.2.0 brings in
+keycloak = "26.8.4" # TECHNOLOGY-027; exactly the version of infra/keycloak/Dockerfile (checked by KeycloakTest)
+keycloak-java = "21" # the Java of the Keycloak image
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -62,6 +64,12 @@ grpc-stub = { module = "io.grpc:grpc-stub" }
 grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
 protobuf-compiler = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 protoc-gen-grpc-java = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc" }
+# Compile only: the Keycloak image brings them (TECHNOLOGY-027).
+keycloak-core = { module = "org.keycloak:keycloak-core", version.ref = "keycloak" }
+keycloak-common = { module = "org.keycloak:keycloak-common", version.ref = "keycloak" }
+keycloak-server-spi = { module = "org.keycloak:keycloak-server-spi", version.ref = "keycloak" }
+keycloak-server-spi-private = { module = "org.keycloak:keycloak-server-spi-private", version.ref = "keycloak" }
+keycloak-services = { module = "org.keycloak:keycloak-services", version.ref = "keycloak" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

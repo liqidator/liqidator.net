@@ -8,6 +8,7 @@ set -a; . ./.env; set +a
 for name in LIQIDATOR_IDENTITY_DB_PASSWORD LIQIDATOR_OUTBOX_DB_PASSWORD; do
   : "${!name:?$name is missing in .env, see .env.example and 'Existing local database' in README.md}"
 done
+[ "${#LIQIDATOR_TEST_USER_PASSWORD}" -ge 12 ] || { echo "LIQIDATOR_TEST_USER_PASSWORD in .env needs at least 12 characters: Keycloak refuses to start otherwise." >&2; exit 1; }
 
 cat <<EOF
 
@@ -17,11 +18,11 @@ URLs
   Core (gRPC only)   localhost:9090
   Keycloak console   http://localhost:8180
   PostgreSQL         localhost:5432, database liqidator
-  Mailpit            http://localhost:8025   (every email the app sends)
+  Mailpit            http://localhost:8025   (every email the app and Keycloak send)
 
 Credentials (user / password)
   Application login  tester   / $LIQIDATOR_TEST_USER_PASSWORD
-  New person         newcomer / $LIQIDATOR_TEST_USER_PASSWORD   (no verified email: gets a code in Mailpit)
+  Unverified         newcomer / $LIQIDATOR_TEST_USER_PASSWORD   (no verified email: gets a link in Mailpit)
   Keycloak console   admin    / $LIQIDATOR_KEYCLOAK_ADMIN_PASSWORD
   PostgreSQL admin   postgres / $LIQIDATOR_POSTGRES_ADMIN_PASSWORD
   PostgreSQL app     users    / $LIQIDATOR_USERS_DB_PASSWORD
@@ -38,7 +39,8 @@ for id in $(docker ps -q --no-trunc --filter publish=5432 --filter publish=8180 
   grep -qx "$id" <<< "$own" || echo "Stopped conflicting container: $(docker inspect -f '{{.Name}}' "$(docker stop "$id")")"
 done
 
-docker compose up -d --wait
+./backend/gradlew -p backend -q :keycloak:extension:image # the files of our Keycloak image
+docker compose up -d --build --wait
 [ -d frontend/web/node_modules ] || npm --prefix frontend/web ci
 
 # Ctrl+C, or any one process exiting, stops the other two (kill 0: ng serve is npm's grandchild). The containers keep running.

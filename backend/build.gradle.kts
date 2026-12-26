@@ -76,6 +76,7 @@ fun isBff(project: String) = project.startsWith(":bff:") || project == ":apps:bf
 fun edgeAllowed(from: String, to: String) = when {
     to == ":platform" -> true                                            // TECHNOLOGY-002
     to.startsWith(":apps:") -> false                                     // deployables are never libraries
+    from == ":keycloak:extension" || to == ":keycloak:extension" -> false // TECHNOLOGY-027
     from.startsWith(":shared:contracts:") -> false                       // ARCHITECTURE-015
     from.startsWith(":shared:libs:") -> to.startsWith(":shared:libs:")   // ARCHITECTURE-015
     isBff(from) && to in databaseStarters -> false                       // ARCHITECTURE-015
@@ -87,6 +88,7 @@ fun edgeAllowed(from: String, to: String) = when {
     else -> false                                                        // new project kinds need a rule first
 }
 fun edgeAdr(from: String, to: String) = when {
+    from == ":keycloak:extension" || to == ":keycloak:extension" -> "TECHNOLOGY-027"
     (from to to) in forbiddenBcEdges -> "IDENTITY-005"
     from.startsWith(":shared:") || to.startsWith(":shared:") -> "ARCHITECTURE-015"
     from == ":apps:core-app" || to.startsWith(":apps:") -> "ARCHITECTURE-007"
@@ -113,6 +115,7 @@ fun packageAllowed(project: String, file: String, bcs: List<String>) = when {
     project.startsWith(":bc:") -> file.startsWith("net/liqidator/app/core/${project.removePrefix(":bc:")}/")
     project.startsWith(":bff:") || project == ":apps:bff-app" -> file.startsWith("net/liqidator/app/bff/")
     project == ":apps:core-app" -> file.startsWith("net/liqidator/app/core/") && bcs.none { file.startsWith("net/liqidator/app/core/$it/") }
+    project == ":keycloak:extension" -> file.startsWith("net/liqidator/app/keycloak/")
     starterName.matches(project) -> file.startsWith("net/liqidator/app/shared/${starterName.matchEntire(project)!!.groupValues[1]}/")
     else -> false                                                        // no Java sources expected elsewhere
 }

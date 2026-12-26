@@ -1,5 +1,5 @@
 # Local development only. Secrets come from .env (git-ignored; copy .env.example).
-# Start: docker compose up -d --wait
+# Start: ./backend/gradlew -p backend :keycloak:extension:image && docker compose up -d --build --wait
 services:
   postgres:
     image: postgres@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58 # 18-alpine
@@ -19,12 +19,13 @@ services:
       interval: 3s
       retries: 20
 
-  mailpit: # catches every email the core sends; nothing leaves this machine
+  mailpit: # catches every email the core and Keycloak send; nothing leaves this machine
     image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 # v1.35.1
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
   keycloak:
-    image: quay.io/keycloak/keycloak@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 # 26.8.4
+    # Our own image (TECHNOLOGY-027), from the files that the Gradle task above collects.
+    build: backend/keycloak/extension/build/image
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin

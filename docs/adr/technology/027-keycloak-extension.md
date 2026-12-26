@@ -34,4 +34,4 @@ A small Keycloak extension fills these four gaps. It is built with the backend a
 - Replacing Keycloak (IDENTITY-003) means replacing the extension as well.
 
 ## Verification
-Tests run against a real Keycloak container with the realm file and the extension in every build. Browser tests with a virtual passkey device cover registration, login and recovery. A throwaway trial on 26.8.4 proved this for the first three gaps and for the content of the registration answer. Equal response time and recovery are still to be proven by the extension's tests (`docs/superpowers/specs/2026-12-26-passkey-registration-design.md`, section 7).
+Tests run against a real Keycloak container with the realm file and the extension in every build. Browser tests with a virtual passkey device cover registration, login and recovery. The tests also compare the answers and response times for known and unknown addresses at registration and recovery, one at a time and in parallel, and check that the last login method cannot be removed. An earlier throwaway trial is described in `docs/superpowers/specs/2026-12-26-passkey-registration-design.md`, section 7.
