@@ -10,14 +10,14 @@ People register themselves with a password, passkeys or both (IDENTITY-005). Key
 - let a person choose a passkey instead of a password while registering;
 - refuse to remove the last login method;
 - recover an account without forcing a password on it;
-- hide on the registration form that an email address already has an account.
+- hide at registration and recovery, also by response time, that an email address already has an account.
 
 ## Decision
 A small Keycloak extension fills these four gaps. It is built with the backend and packed, together with our themes, into our own Keycloak image.
 
 ## Rules and responsibilities
 - **As little as possible.** Use a realm setting where one exists. The extension calls Keycloak's own passkey and password steps and never implements WebAuthn, password hashing, tokens or sessions itself.
-- **Project.** `:keycloak:extension` in `backend/keycloak/extension`, packages `net.liqidator.app.keycloak..`. It depends on no other project and no other project depends on it; `verifyProjectGraph` and `verifyPackageLayout` enforce both.
+- **Project.** `:keycloak:extension` in `backend/keycloak/extension`, packages `net.liqidator.app.keycloak..`. It depends on no other project (except `:platform`) and no other project depends on it; `verifyProjectGraph` and `verifyPackageLayout` enforce both.
 - **Java.** Compiled for the Java version of the Keycloak image (21), not for the 25 of our applications (TECHNOLOGY-001). Keycloak libraries are compile-only, in exactly the version of the image. No other runtime dependency.
 - **No business rules and no data of ours.** It holds no profile rules beyond the check of the form, does not call the BFF or the core, and has no tables. Identity knows nothing of it: the contract is still the token (IDENTITY-003).
 - **Image.** `infra/keycloak`: the official image pinned by digest, plus the extension and the themes. No secret in it.

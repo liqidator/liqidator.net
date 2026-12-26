@@ -17,8 +17,9 @@ The email is verified with a 6-digit code. Identity creates the code and asks No
 - The email must be verified with a link before a password or passkey can be set and before any login. The provider sends this link and the recovery link itself (TECHNOLOGY-025). The 6-digit code above remains for a login without a verified email.
 - An account has a password, one or more passkeys, or both. At least one is always required, and neither is preferred. The last one cannot be removed.
 - An email belongs to at most one account at the provider. This is a rule for logging in, not for the profile: Users still allows the same email for several users (USERS-002), and nothing is linked by email.
-- The registration form answers the same way whether or not the email has an account. The owner of an existing account is told by email. An account that was never verified and has no login method is replaced by a new registration with the same email.
-- Recovery needs access to the mailbox, asks for a new password or passkey, and ends all other sessions. It never forces a password on a person who uses passkeys.
+- Registration and recovery answer the same way, and in the same time, whether or not the email has an account. The owner of an existing account is told by email.
+- After the link is opened, the person confirms or corrects names and date of birth before the account is finished: whoever filled in the form had not yet proven the email. A second registration with the same email never invalidates the first link.
+- Recovery needs access to the mailbox, asks for a new password or passkey, and ends all other sessions at the provider; a session of the app follows when its access token has to be refreshed. An old password that was not replaced is removed. It never forces a password on a person who uses passkeys.
 - Until permissions exist (AUTHORIZATION-002), self-registration is switched on only in the local environment.
 
 ## Rules and responsibilities
@@ -30,7 +31,7 @@ If the linked user has been deleted, a login does not create a new user. Reactiv
 
 An unfinished registration does not block other API calls; that belongs to the permission model (AUTHORIZATION-002).
 
-Codes, email addresses and dates of birth are never logged.
+Codes, email addresses and dates of birth are never logged, also not by the provider.
 
 ## Consequences
 A pending-registration state exists in Identity. How long an unfinished registration is kept is not yet decided. Users and Identity use separate schemas and roles (TECHNOLOGY-014), so user creation and linking are not one local transaction and must be made retry-safe.

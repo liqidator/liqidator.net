@@ -12,27 +12,29 @@
 
 ## Pull request 2: date of birth in the backend
 4. **Migrations:** nullable `date_of_birth` in `users.app_user` and `identity.pending_registration`.
-5. **Users:** `User`, `UsersFacade.register` and the profile take a date of birth; not in the list.
+5. **Users:** `User`, `UsersFacade.register` take a date of birth. It stays out of `UserProfile` and gRPC, which the list shares.
    - Check: future date, before 1900, missing; a key used before the release still returns the same user.
 6. **Identity:** claim `birthdate` from the validated token into `ExternalLogin`, the pending registration and Users.
    - Check: parallel first logins, interruption after each step, unusable date, nothing in the log.
 
 ## Pull request 3: Keycloak
-7. **Project and image:** `:keycloak:extension`, build rules, dependency checks, own image in `compose.yaml`.
-   - Check: the normal build tests the extension against a real Keycloak container.
+7. **Project and image:** `:keycloak:extension`, build rules, dependency checks, own image in `compose.yaml`; `run.sh` and README build it first. The realm file stays local only and is not part of the image; a deployed realm starts with registration off.
+   - Check: the normal build tests the extension against a real Keycloak container. Playwright with a virtual passkey device covers the pages; it runs against the local stack, as today, and before every pull request.
 8. **Login methods and recovery.**
-   - Check: password only, one passkey, several, both, going back, left halfway, lost passkey, other sessions ended, link used twice.
+   - Check: password only, one passkey, several, both, going back, left halfway, lost passkey, other sessions ended, link used twice, old password removed, old passkeys offered for removal.
 9. **Last login method.**
    - Check: console, direct action and account API all refuse it.
-10. **Registration without revealing accounts.**
-    - Check: page, status, headers and time are the same; limit per address; registering twice, also in parallel; outdated link.
-11. **Realm and themes:** settings of section 5, texts, accessibility of the new pages.
-    - Check: a profile change is refused; registration works only where it is switched on.
+10. **Registration and recovery without revealing accounts**, with the step "Your details".
+    - Check, for registration, "Send again" and recovery: page, status, headers and time are the same; limit per address; mail server slow or down.
+    - Check: registering twice, also in parallel; wrong details typed by someone else are corrected; both links; outdated link.
+11. **Realm and themes:** settings of section 5, date picker, texts, accessibility of the new pages.
+    - Check: a profile change is refused in the console, by its API and by `kc_action`; an account without a date of birth can log in; no email or date in the Keycloak log.
+12. **Existing browser tests:** `newcomer` and `email-verification.e2e.ts` adapted, because Keycloak now verifies the email itself.
 
-## Pull request 4: app and browser tests
-12. "Account security" link in Angular.
-13. Playwright with a virtual passkey device for every flow; `newcomer` and `email-verification.e2e.ts` adapted, because Keycloak now verifies the email itself.
-14. README, implementation gaps, open questions.
+## Pull request 4: app
+13. "Account security" link in Angular.
+14. Playwright through the whole app: every flow of section 3 ends with exactly one user with the right date of birth.
+15. README, implementation gaps, open questions.
 
 ## Risks
 - The extension uses Keycloak internals; every upgrade must run its tests.
