@@ -14,13 +14,17 @@ import net.liqidator.app.core.identity.domain.exception.ConcurrentRegistrationEx
 import net.liqidator.app.core.identity.domain.model.ExternalAccount;
 import net.liqidator.app.core.identity.domain.model.PendingRegistration;
 import net.liqidator.app.core.identity.domain.model.Profile;
+import net.liqidator.app.core.identity.domain.model.VerificationCode;
 import net.liqidator.app.core.identity.domain.repository.RegistrationRepository;
 import net.liqidator.app.core.users.api.UserProfile;
 import net.liqidator.app.core.users.api.UsersFacade;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** BUSINESS/IDENTITY-005 with the real Users BC and PostgreSQL. */
 @SpringBootTest
+@ExtendWith(OutputCaptureExtension.class)
 class FirstLoginTest extends UsersDatabaseTest {
 
 	private static final String ISSUER = "https://issuer.test/realms/liqidator";
@@ -48,7 +53,7 @@ class FirstLoginTest extends UsersDatabaseTest {
 	private final String email = subject + "@example.com";
 
 	@Test
-	void aVerifiedEmailCreatesAndLinksTheUser() {
+	void aVerifiedEmailCreatesAndLinksTheUser(CapturedOutput output) {
 		assertThat(identity.registration(login("Ada")).state()).isEqualTo(RegistrationState.NOT_STARTED);
 
 		assertThat(identity.completeLogin(login("Ada"))).isEqualTo(RegistrationState.REGISTERED);
@@ -57,6 +62,7 @@ class FirstLoginTest extends UsersDatabaseTest {
 		assertThat(users.find(linkedUser())).contains(new UserProfile(linkedUser(), email, "Ada", "Lovelace"));
 		assertThat(dateOfBirth()).isEqualTo(BORN);
 		assertThat(pendingRows()).isZero();
+		assertThat(output).doesNotContain(email, BORN.toString());
 	}
 
 	@Test
@@ -117,7 +123,7 @@ class FirstLoginTest extends UsersDatabaseTest {
 			}
 		}
 		assertThat(usersWithEmail()).isOne();
-		assertThat(linkedUser()).isNotNull();
+		assertThat(dateOfBirth()).isEqualTo(BORN);
 		assertThat(pendingRows()).isZero();
 	}
 
@@ -144,6 +150,25 @@ class FirstLoginTest extends UsersDatabaseTest {
 
 		assertThat(linkedUser()).isEqualTo(userId);
 		assertThat(usersWithEmail()).isOne();
+	}
+
+	@Test
+	void aStopAfterTheEmailIsVerifiedContinuesWithTheLastSavedData() {
+		var account = new ExternalAccount(ISSUER, subject);
+		var now = java.time.Instant.now();
+		var retyped = new Profile(email, "Ada", "Lovelace", BORN.plusDays(1));
+		var verified = new Profile(email, "Ada", "Lovelace", BORN.plusDays(2));
+		registrations.insertPending(PendingRegistration.awaiting(VerificationCode.random(), account,
+				new Profile(email, "Ada", "Lovelace", BORN), now));
+
+		registrations.replaceCode(
+				registrations.findPending(account).orElseThrow().awaitingNext(VerificationCode.random(), retyped, now));
+		var pending = registrations.findPending(account).orElseThrow();
+		assertThat(pending.profile()).isEqualTo(retyped);
+
+		registrations.markVerified(pending, pending.verifiedAs(verified));
+		assertThat(identity.completeLogin(login("Augusta"))).isEqualTo(RegistrationState.REGISTERED);
+		assertThat(dateOfBirth()).isEqualTo(BORN.plusDays(2));
 	}
 
 	@Test

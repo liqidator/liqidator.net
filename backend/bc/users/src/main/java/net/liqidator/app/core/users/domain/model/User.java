@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
  */
 public record User(UUID id, String email, String firstName, String lastName, LocalDate dateOfBirth) {
 
+	// Identity's Profile leaves out what is refused here. A stricter rule must reach it
+	// first, or registrations that are already saved can never finish.
 	private static final LocalDate EARLIEST_DATE_OF_BIRTH = LocalDate.of(1900, 1, 1);
 
 	// Shape only: whether the address exists is proven by verification in Identity
