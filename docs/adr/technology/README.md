@@ -26,3 +26,4 @@
 - [Resilience of remote calls](024-remote-call-resilience.md) — Accepted
 - [Email delivery by SMTP](025-email-delivery.md) — Accepted
 - [Metrics and alerts](026-metrics-and-alerts.md) — Accepted
+- [Keycloak extension and own image](027-keycloak-extension.md) — Accepted

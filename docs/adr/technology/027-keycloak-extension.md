@@ -1,0 +1,37 @@
+# TECHNOLOGY-027: Keycloak extension and own image
+
+**Status:** Accepted  
+**Date:** 2026-12-26  
+**Amends:** ARCHITECTURE-004 and ARCHITECTURE-015 (a new kind of project and its package root)  
+**Related:** BUSINESS/IDENTITY-003, BUSINESS/IDENTITY-005; ARCHITECTURE-012; TECHNOLOGY-001, -007, -012, -013, -025  
+
+## Context
+People register themselves with a password, passkeys or both (IDENTITY-005). Keycloak 26.8 does almost all of it: form, verified email, passkeys, recovery and account console. It cannot, by configuration alone:
+- let a person choose a passkey instead of a password while registering;
+- refuse to remove the last login method;
+- recover an account without forcing a password on it;
+- hide on the registration form that an email address already has an account.
+
+## Decision
+A small Keycloak extension fills these four gaps. It is built with the backend and packed, together with our themes, into our own Keycloak image.
+
+## Rules and responsibilities
+- **As little as possible.** Use a realm setting where one exists. The extension calls Keycloak's own passkey and password steps and never implements WebAuthn, password hashing, tokens or sessions itself.
+- **Project.** `:keycloak:extension` in `backend/keycloak/extension`, packages `net.liqidator.app.keycloak..`. It depends on no other project and no other project depends on it; `verifyProjectGraph` and `verifyPackageLayout` enforce both.
+- **Java.** Compiled for the Java version of the Keycloak image (21), not for the 25 of our applications (TECHNOLOGY-001). Keycloak libraries are compile-only, in exactly the version of the image. No other runtime dependency.
+- **No business rules and no data of ours.** It holds no profile rules beyond the check of the form, does not call the BFF or the core, and has no tables. Identity knows nothing of it: the contract is still the token (IDENTITY-003).
+- **Image.** `infra/keycloak`: the official image pinned by digest, plus the extension and the themes. No secret in it.
+- **Upgrades.** Keycloak and the extension change version together, and only with the extension's tests green. Security releases are applied promptly.
+
+## Alternatives
+- **Settings and themes only:** people with a passkey would need a password as well, and the form would tell anyone who has an account.
+- **Our own registration in Angular and the BFF, with Keycloak's admin interface:** gives our backend the right to change every account, and rebuilds registration, verification and recovery.
+- **A finished third-party extension:** none was found that covers these gaps; it would add another party to the most sensitive component.
+
+## Consequences
+- Some of the classes used are not a stable public interface of Keycloak. An upgrade can break the extension, so it costs more than changing a version.
+- We operate and patch our own image.
+- Replacing Keycloak (IDENTITY-003) means replacing the extension as well.
+
+## Verification
+Tests run against a real Keycloak container with the realm file and the extension in every build. Browser tests with a virtual passkey device cover registration, login and recovery. A throwaway trial on 26.8.4 proved the four gaps can be closed this way (`docs/superpowers/specs/2026-12-26-passkey-registration-design.md`, section 7).

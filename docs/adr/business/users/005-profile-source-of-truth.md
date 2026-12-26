@@ -1,19 +1,20 @@
 # BUSINESS/USERS-005: Users: profile source of truth versus Keycloak
 
 **Status:** Accepted  
-**Date:** 2026-12-13
+**Date:** 2026-12-13  
+**Amended:** 2026-12-26: date of birth; how profile editing in Keycloak is prevented.
 
 ## Context
-Keycloak keeps its own email, first name and last name per user, which overlaps with the profile owned by Users (USERS-003).
+Keycloak keeps its own email, first name, last name and, after self-registration, date of birth per user, which overlaps with the profile owned by Users (USERS-003).
 
 ## Decision
 Users is the only source of truth for the profile. Keycloak profile claims are used once, to pre-fill the profile at registration (IDENTITY-005).
 
 ## Rules and responsibilities
-After registration the application never reads profile data from Keycloak. Profile edits happen through the application only; profile editing in the Keycloak account console is disabled or ignored. No profile sync from Keycloak to Users.
+After registration the application never reads profile data from Keycloak. Profile edits happen through the application only; profile editing in the Keycloak account console is disabled: accounts do not have the role that allows it, and the console does not offer the page. No profile sync from Keycloak to Users.
 
 ## Consequences
-Keycloak's copy may become stale; nothing may rely on it.
+Keycloak's copy may become stale; nothing may rely on it. The one exception is the email, which stays the login name and the address for recovery at Keycloak; changing it is not supported yet.
 
 ## Verification
 Changes require review against this ADR, corresponding tests and documentation updates.
