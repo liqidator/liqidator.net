@@ -21,7 +21,7 @@
 7. **Project and image:** `:keycloak:extension`, build rules, dependency checks, own image in `compose.yaml`; `run.sh` and README build it first. The realm file stays local only and is not part of the image; a deployed realm starts with registration off.
    - Check: the normal build tests the extension against a real Keycloak container. Playwright with a virtual passkey device covers the pages; it runs against the local stack, as today, and before every pull request.
 8. **Login methods and recovery.**
-   - Check: password only, one passkey, several, both, going back, left halfway, lost passkey, other sessions ended, also that of the app after its token expires, link used twice, old password removed, old passkeys offered for removal.
+   - Check: password only, one passkey, several, both, going back, left halfway, lost passkey, other sessions ended, also that of the app after its token expires, link used twice, link opened in another browser than the one that asked for it, old password removed, old passkeys offered for removal.
 9. **Last login method.**
    - Check: console, direct action and account API all refuse it.
 10. **Registration and recovery without revealing accounts**, with the step "Your details".

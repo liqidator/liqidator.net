@@ -78,7 +78,7 @@ If the link is opened in another browser, that browser finishes the account and 
 - It is not in `ListUsers`, not on any page yet, and not in `toString()`. The list and a single user share one type today, so the date stays out of `UserProfile` and of the gRPC contract until a page needs it.
 
 ## 7. What the trial showed
-A throwaway extension on Keycloak 26.8.4, with a real browser and a virtual passkey device. All six scenarios passed: passkey only, password with the link opened in another browser, known address, lost passkey, left halfway, registering twice.
+A throwaway extension on Keycloak 26.8.4, with a real browser and a virtual passkey device. All six scenarios passed: passkey only, password with the link opened in another browser, known address, lost passkey, left halfway, registering twice. The first of them also showed that the last passkey cannot be removed.
 
 Its realm had no `UPDATE_PROFILE` action, so it did not test that way to change a profile. The step "Your details", keeping an unfinished account and sending after the answer were decided after the trial; pull request 3 proves them.
 
