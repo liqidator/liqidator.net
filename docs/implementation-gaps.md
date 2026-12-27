@@ -1,6 +1,5 @@
 # Explicit implementation gaps
 - Decided, but not built: login of a mobile app (ARCHITECTURE-012), mTLS between BFF and core (TECHNOLOGY-008, -012: the call has TLS and the user's token), health checks for the core and BFF images (TECHNOLOGY-013).
-- Settings at GitHub that only the owner can change, off on 2026-12-27: branch protection of `main` with the required checks `build` and `secrets` (ARCHITECTURE-011), and secret scanning with push protection (TECHNOLOGY-022).
 - The images of the core and the BFF are built and started in CI, but not published anywhere, and nothing deploys them.
 - Shared projects and reliability (ARCHITECTURE-015, ARCHITECTURE-016, TECHNOLOGY-023, TECHNOLOGY-024): `idempotency-spring-boot-starter` is used for creating a user. Its keys never expire; the retention period, `app.reliability.idempotency.retention` and the cleanup job come with the first operation whose keys expire. The starters for messages and outbox are used for one message, the command that sends a verification code. Still missing: the inbox (comes with the first consumer that needs it), the resilience starter, and a load test of the outbox. No events are published.
 - How to find, retry or skip a failed message, and what each alert means: `docs/outbox-operations.md`.
