@@ -29,7 +29,7 @@ A key never replaces a business invariant. A rule such as "one order per cart" s
 | `result` | what is needed to repeat the answer: ids and status, no personal data |
 | `created_at` | start of the retention period |
 
-The code is in `liqidator-idempotency-spring-boot-starter` (ARCHITECTURE-015).
+The code is in `idempotency-spring-boot-starter` (ARCHITECTURE-015).
 
 **Flow, in one transaction.**
 1. Insert the key with `INSERT ... ON CONFLICT DO NOTHING`.
@@ -54,7 +54,7 @@ The native SQL is justified under TECHNOLOGY-016 point 6: a plain insert that vi
 
 **Limits.** The operation must be a local transaction of one BC. A call to another system inside it is not covered; such work goes through the outbox.
 
-**Retention.** Default 24 hours, configurable (`liqidator.reliability.idempotency.retention`). After that a key counts as new. Expired rows are deleted by a scheduled job. An operation can declare that its keys never expire, when a late repetition would break a business guarantee; this is part of the operation's code, not configuration.
+**Retention.** Default 24 hours, configurable (`app.reliability.idempotency.retention`). After that a key counts as new. Expired rows are deleted by a scheduled job. An operation can declare that its keys never expire, when a late repetition would break a business guarantee; this is part of the operation's code, not configuration.
 
 ## User registration: `registrationId` is replaced
 `registrationId` only detects repetition, so creating a user becomes the first action with an idempotency key.

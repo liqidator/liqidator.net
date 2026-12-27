@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: 'Liqidator public API: identity'
+  title: 'Public API: identity'
   version: 1.0.0
   description: |
     Public HTTP contract of the shared BFF for the first login and the login methods (BUSINESS/IDENTITY-005), as pages and actions

@@ -17,10 +17,10 @@ backend/
   apps/  bc/  bff/  platform/
   shared/
     contracts/users-v1                 generated Java code of the network contracts (moved from backend/contracts)
-    libs/liqidator-messaging-spring-boot-starter     message metadata, correlation
-    libs/liqidator-outbox-spring-boot-starter        outbox and inbox
-    libs/liqidator-idempotency-spring-boot-starter   idempotency keys
-    libs/liqidator-resilience-spring-boot-starter    retry and circuit breaker for remote calls
+    libs/messaging-spring-boot-starter     message metadata, correlation
+    libs/outbox-spring-boot-starter        outbox and inbox
+    libs/idempotency-spring-boot-starter   idempotency keys
+    libs/resilience-spring-boot-starter    retry and circuit breaker for remote calls
 ```
 
 The Gradle paths are `:shared:contracts:<name>` and `:shared:libs:<name>`.
@@ -48,24 +48,24 @@ The contract sources (`contracts/integration/proto`, `contracts/external`) stay 
 - A new library needs a second real user, or an ADR that names it. A project is created only when its first class appears.
 
 **Starters.**
-- Name: `liqidator-<topic>-spring-boot-starter`. The name never begins with `spring-boot`, which Spring reserves.
+- Name: `<topic>-spring-boot-starter`. The name never begins with `spring-boot`, which Spring reserves.
 - One Gradle project per starter, holding both the code and the auto-configuration. Split it only when the auto-configuration gets optional parts.
 - Auto-configuration classes are listed in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. Adding the dependency is enough; an application can replace a bean (`@ConditionalOnMissingBean`).
 - No component scan, `@EntityScan` or `@EnableJpaRepositories` in a starter: they would change what the application itself scans.
 - **What belongs to one BC is not guessed.** Each BC has its own data source and transaction manager (TECHNOLOGY-014). The starter configures the shared parts, and the BC's persistence configuration in the core app declares one bean that names its data source, transaction manager and schema.
 - SQL for a starter's tables is shipped as a template outside `db/migration`. Each BC copies it into its own migrations (the core app for the schema `outbox`), and startup fails if a table is missing.
 
-**Packages.** Libraries use `net.liqidator.app.shared.<topic>`, for example `net.liqidator.app.shared.messaging`; the auto-configuration is in its subpackage `autoconfigure`. This is outside `net.liqidator.app.core`, so Spring Modulith does not take a library for a BC. Generated contract packages are unchanged.
+**Packages.** Libraries use `app.shared.<topic>`, for example `app.shared.messaging`; the auto-configuration is in its subpackage `autoconfigure`. This is outside `app.core`, so Spring Modulith does not take a library for a BC. Generated contract packages are unchanged.
 
-**BC `api` packages** may use `MessageMetadata` from `liqidator-messaging-spring-boot-starter`, because a published event carries its metadata. The package `net.liqidator.app.shared.messaging` therefore uses the JDK only; Spring appears only in its `autoconfigure` subpackage, which `api` must not use.
+**BC `api` packages** may use `MessageMetadata` from `messaging-spring-boot-starter`, because a published event carries its metadata. The package `app.shared.messaging` therefore uses the JDK only; Spring appears only in its `autoconfigure` subpackage, which `api` must not use.
 
-**Configuration.** A library owns the prefix `liqidator.<library group>.*`, here `liqidator.reliability.<topic>.*`. The rest of TECHNOLOGY-021 applies unchanged.
+**Configuration.** A library owns the prefix `app.<library group>.*`, here `app.reliability.<topic>.*`. The rest of TECHNOLOGY-021 applies unchanged.
 
 **Extraction.** A BC that is extracted takes the libraries along as ordinary dependencies. This decision does not make extraction more or less likely; that stays a human decision (ARCHITECTURE-003).
 
 ## Alternatives
 - **`shared/` at the repository root:** backend Gradle projects must stay inside `backend/` (ARCHITECTURE-008).
-- **One `liqidator-reliability` starter:** the BFF would receive JDBC and transaction code it cannot use.
+- **One `app-reliability` starter:** the BFF would receive JDBC and transaction code it cannot use.
 - **Plain libraries with configuration in each app:** no auto-configuration to understand, but every app and every later extracted BC repeats the wiring.
 - **Copies per BC:** no coupling, but subtle concurrency code would be fixed in one place and forgotten in others.
 - **Published, versioned artifacts:** needed only when BCs are released separately.
@@ -79,4 +79,4 @@ The contract sources (`contracts/integration/proto`, `contracts/external`) stay 
 2. Add each library together with its first use.
 
 ## Verification
-`verifyProjectGraph` enforces the table and `verifyPackageLayout` the package root. ArchUnit rules check that libraries use no `net.liqidator.app.core`, `.bff` or `.contracts` class and that the messaging package outside `autoconfigure` uses only the JDK. Each starter has `ApplicationContextRunner` tests: active by default, replaced by the application's own bean, disabled, and invalid configuration. Whether a library's content is technical is review.
+`verifyProjectGraph` enforces the table and `verifyPackageLayout` the package root. ArchUnit rules check that libraries use no `app.core`, `.bff` or `.contracts` class and that the messaging package outside `autoconfigure` uses only the JDK. Each starter has `ApplicationContextRunner` tests: active by default, replaced by the application's own bean, disabled, and invalid configuration. Whether a library's content is technical is review.

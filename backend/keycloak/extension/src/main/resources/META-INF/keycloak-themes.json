@@ -1,1 +1,1 @@
-{ "themes": [{ "name": "liqidator", "types": ["login", "email", "account"] }] }
+{ "themes": [{ "name": "app", "types": ["login", "email", "account"] }] }

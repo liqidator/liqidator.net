@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: 'Liqidator public API: users'
+  title: 'Public API: users'
   version: 1.0.0
   description: |
     Public HTTP contract of the shared BFF for the user management slice, as pages and actions (ARCHITECTURE-014). The browser holds only a session cookie

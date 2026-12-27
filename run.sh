@@ -5,10 +5,10 @@ cd "$(dirname "$0")"
 
 [ -f .env ] || { echo "Missing .env: run 'cp .env.example .env' and change the values." >&2; exit 1; }
 set -a; . ./.env; set +a
-for name in LIQIDATOR_IDENTITY_DB_PASSWORD LIQIDATOR_OUTBOX_DB_PASSWORD; do
+for name in APP_IDENTITY_DB_PASSWORD APP_OUTBOX_DB_PASSWORD; do
   : "${!name:?$name is missing in .env, see .env.example and 'Existing local database' in README.md}"
 done
-[ "${#LIQIDATOR_TEST_USER_PASSWORD}" -ge 12 ] || { echo "LIQIDATOR_TEST_USER_PASSWORD in .env needs at least 12 characters: Keycloak refuses to start otherwise." >&2; exit 1; }
+[ "${#APP_TEST_USER_PASSWORD}" -ge 12 ] || { echo "APP_TEST_USER_PASSWORD in .env needs at least 12 characters: Keycloak refuses to start otherwise." >&2; exit 1; }
 
 cat <<EOF
 
@@ -17,18 +17,18 @@ URLs
   BFF                http://localhost:8080
   Core (gRPC only)   localhost:9090
   Keycloak console   http://localhost:8180
-  PostgreSQL         localhost:5432, database liqidator
+  PostgreSQL         localhost:5432, database app
   Mailpit            http://localhost:8025   (every email the app and Keycloak send)
 
 Credentials (user / password)
-  Application login  tester   / $LIQIDATOR_TEST_USER_PASSWORD
-  Unverified         newcomer / $LIQIDATOR_TEST_USER_PASSWORD   (no verified email: gets a link in Mailpit)
-  Keycloak console   admin    / $LIQIDATOR_KEYCLOAK_ADMIN_PASSWORD
-  PostgreSQL admin   postgres / $LIQIDATOR_POSTGRES_ADMIN_PASSWORD
-  PostgreSQL app     users    / $LIQIDATOR_USERS_DB_PASSWORD
-  PostgreSQL app     identity / $LIQIDATOR_IDENTITY_DB_PASSWORD
-  PostgreSQL app     outbox   / $LIQIDATOR_OUTBOX_DB_PASSWORD
-  BFF client secret  $LIQIDATOR_BFF_CLIENT_SECRET
+  Application login  tester   / $APP_TEST_USER_PASSWORD
+  Unverified         newcomer / $APP_TEST_USER_PASSWORD   (no verified email: gets a link in Mailpit)
+  Keycloak console   admin    / $APP_KEYCLOAK_ADMIN_PASSWORD
+  PostgreSQL admin   postgres / $APP_POSTGRES_ADMIN_PASSWORD
+  PostgreSQL app     users    / $APP_USERS_DB_PASSWORD
+  PostgreSQL app     identity / $APP_IDENTITY_DB_PASSWORD
+  PostgreSQL app     outbox   / $APP_OUTBOX_DB_PASSWORD
+  BFF client secret  $APP_BFF_CLIENT_SECRET
 
 EOF
 read -rp "Press Enter to start (Ctrl+C to cancel)... "

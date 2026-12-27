@@ -1,17 +1,17 @@
-# Core deployment contract (TECHNOLOGY-021). ${LIQIDATOR_*} values are required, have no default and differ per
+# Core deployment contract (TECHNOLOGY-021). ${APP_*} values are required, have no default and differ per
 # environment; a missing one stops the startup. Every change needs a restart. Plaintext gRPC exists only in the `local` profile (application-local.yml).
 spring:
   # Mail server for all emails (TECHNOLOGY-025), used by Notifications. Startup fails without host or port; it does not
   # connect, so an unreachable server shows up as retried messages, not as a failed start.
   mail:
-    # Host name, checked against the server's certificate. Not secret. Env LIQIDATOR_SMTP_HOST.
-    host: ${LIQIDATOR_SMTP_HOST}
-    # Submission port with STARTTLS, normally 587. Not secret. Env LIQIDATOR_SMTP_PORT.
-    port: ${LIQIDATOR_SMTP_PORT}
-    # Account at the mail provider. Not secret. Env LIQIDATOR_SMTP_USERNAME.
-    username: ${LIQIDATOR_SMTP_USERNAME}
-    # Secret: supply it from a secret store; rotate it at the provider, then restart. Env LIQIDATOR_SMTP_PASSWORD.
-    password: ${LIQIDATOR_SMTP_PASSWORD}
+    # Host name, checked against the server's certificate. Not secret. Env APP_SMTP_HOST.
+    host: ${APP_SMTP_HOST}
+    # Submission port with STARTTLS, normally 587. Not secret. Env APP_SMTP_PORT.
+    port: ${APP_SMTP_PORT}
+    # Account at the mail provider. Not secret. Env APP_SMTP_USERNAME.
+    username: ${APP_SMTP_USERNAME}
+    # Secret: supply it from a secret store; rotate it at the provider, then restart. Env APP_SMTP_PASSWORD.
+    password: ${APP_SMTP_PASSWORD}
     properties:
       mail:
         smtp:
@@ -32,8 +32,8 @@ spring:
       ssl:
         # Name of the Spring Boot SSL bundle (spring.ssl.bundle.*, supplied by the deployment) with the core's gRPC
         # server certificate and key; TECHNOLOGY-018. The name is not secret, the bundle's key is. The BFF must trust
-        # the certificate. Env LIQIDATOR_GRPC_SSL_BUNDLE.
-        bundle: ${LIQIDATOR_GRPC_SSL_BUNDLE}
+        # the certificate. Env APP_GRPC_SSL_BUNDLE.
+        bundle: ${APP_GRPC_SSL_BUNDLE}
       # ARCHITECTURE-012: no unauthenticated gRPC service. Health probes are decided in Phase 7. Both stay off in
       # every environment; turning one on exposes an unauthenticated service and needs an architecture decision.
       reflection:
@@ -44,15 +44,15 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          # OIDC issuer whose access tokens the core accepts, e.g. https://idp.example/realms/liqidator; a token's
+          # OIDC issuer whose access tokens the core accepts, e.g. https://idp.example/realms/app; a token's
           # `iss` must match exactly. The BFF reads the same variable for its login and must be given the same
-          # issuer. Not secret. Env LIQIDATOR_OIDC_ISSUER_URI.
-          issuer-uri: ${LIQIDATOR_OIDC_ISSUER_URI}
+          # issuer. Not secret. Env APP_OIDC_ISSUER_URI.
+          issuer-uri: ${APP_OIDC_ISSUER_URI}
           # Audience an access token must contain (ARCHITECTURE-012: it must include the core). It must match what
-          # the identity provider adds to the BFF client's tokens (the `audience-liqidator-core` mapper in
-          # infra/keycloak/realm-liqidator.json); a mismatch rejects every call. Same in every environment unless
+          # the identity provider adds to the BFF client's tokens (the `audience-core` mapper in
+          # infra/keycloak/realm.json); a mismatch rejects every call. Same in every environment unless
           # the provider is set up differently. Env SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES.
-          audiences: liqidator-core
+          audiences: core
 # Message delivery (TECHNOLOGY-023). The first four settings are required by the outbox starter or by the migrations in
 # db/migration/outbox; do not change them per environment.
 namastack:
@@ -69,7 +69,7 @@ namastack:
       delete-completed-records: true # a delivered message, with its personal data, is gone at once
     # 240 retries: 2 s, doubling up to 30 s, together about 2 hours. A code is valid for 15 minutes and a waiting message
     # holds back the next one, so longer pauses would outlast it. Then the message stays as FAILED, with a
-    # warning in the log, until an operator acts (META-INF/liqidator/outbox-*.sql in the outbox starter).
+    # warning in the log, until an operator acts (META-INF/app/outbox-*.sql in the outbox starter).
     retry:
       max-retries: 240
       policy: exponential
@@ -89,18 +89,18 @@ management:
     metrics:
       export:
         # Full address, e.g. https://metrics.example/api/v1/otlp/v1/metrics. HTTPS, except on localhost; MetricsConfiguration
-        # checks it. It appears in the log, so put no credentials into it. Env LIQIDATOR_METRICS_URL.
-        url: ${LIQIDATOR_METRICS_URL}
+        # checks it. It appears in the log, so put no credentials into it. Env APP_METRICS_URL.
+        url: ${APP_METRICS_URL}
         headers:
-          # Secret: the whole header value the server expects, e.g. "Bearer <token>". Env LIQIDATOR_METRICS_AUTHORIZATION.
-          Authorization: ${LIQIDATOR_METRICS_AUTHORIZATION}
+          # Secret: the whole header value the server expects, e.g. "Bearer <token>". Env APP_METRICS_AUTHORIZATION.
+          Authorization: ${APP_METRICS_AUTHORIZATION}
         step: 30s
   opentelemetry:
     # Otherwise OTEL_* variables, which some platforms set for every container, override the address or switch the metrics
     # off without a word.
     map-environment-variables: false
     resource-attributes:
-      service.name: liqidator-core
+      service.name: core
       # Each instance measures only its share of the messages, so their numbers must not overwrite each other.
       service.instance.id: ${random.uuid}
   metrics:
@@ -110,36 +110,36 @@ management:
       outbox.records: true
       outbox.instance.records.oldest.age: true
       outbox.metrics.collection.last.success.timestamp: true
-      liqidator.notifications.email.given.up: true
+      app.notifications.email.given.up: true
 # Users BC database connection (TECHNOLOGY-014): its own role, pool and Flyway run. The three keys are documented and
 # validated in UsersDataSourceProperties (and the generated metadata); the password is a secret. Any other Hikari
 # setting may be added under the prefix, with Hikari's default otherwise, e.g. maximum-pool-size (default 10, env
-# LIQIDATOR_USERS_DATASOURCE_MAXIMUMPOOLSIZE). Schema `users` and its role come from db/provision.sql, run once per
+# APP_USERS_DATASOURCE_MAXIMUMPOOLSIZE). Schema `users` and its role come from db/provision.sql, run once per
 # existing database by an administrator, who then sets the role's password; do this before the first start.
-liqidator:
+app:
   users:
     datasource:
-      jdbc-url: ${LIQIDATOR_USERS_DB_URL}
-      username: ${LIQIDATOR_USERS_DB_USERNAME}
-      password: ${LIQIDATOR_USERS_DB_PASSWORD}
+      jdbc-url: ${APP_USERS_DB_URL}
+      username: ${APP_USERS_DB_USERNAME}
+      password: ${APP_USERS_DB_PASSWORD}
   # Identity BC, the same way: IdentityDataSourceProperties, role and schema `identity` from db/provision.sql.
   identity:
     datasource:
-      jdbc-url: ${LIQIDATOR_IDENTITY_DB_URL}
-      username: ${LIQIDATOR_IDENTITY_DB_USERNAME}
-      password: ${LIQIDATOR_IDENTITY_DB_PASSWORD}
+      jdbc-url: ${APP_IDENTITY_DB_URL}
+      username: ${APP_IDENTITY_DB_USERNAME}
+      password: ${APP_IDENTITY_DB_PASSWORD}
   # Sender of all emails: EmailProperties of the Notifications BC.
   notifications:
     email:
-      from: ${LIQIDATOR_EMAIL_FROM}
+      from: ${APP_EMAIL_FROM}
   # Role and schema `outbox` from db/provision.sql, in the same database as the BCs: OutboxDataSourceProperties of the
   # outbox starter.
   reliability:
     outbox:
       datasource:
-        jdbc-url: ${LIQIDATOR_OUTBOX_DB_URL}
-        username: ${LIQIDATOR_OUTBOX_DB_USERNAME}
-        password: ${LIQIDATOR_OUTBOX_DB_PASSWORD}
-  # Idempotency keys (ARCHITECTURE-016): liqidator.reliability.idempotency.* is documented and validated in
+        jdbc-url: ${APP_OUTBOX_DB_URL}
+        username: ${APP_OUTBOX_DB_USERNAME}
+        password: ${APP_OUTBOX_DB_PASSWORD}
+  # Idempotency keys (ARCHITECTURE-016): app.reliability.idempotency.* is documented and validated in
   # IdempotencyProperties of the idempotency starter; its defaults apply. wait-limit (default 2s) must stay below the
-  # BFF's liqidator.bff.core.deadline (default 5s). Env LIQIDATOR_RELIABILITY_IDEMPOTENCY_WAITLIMIT.
+  # BFF's app.bff.core.deadline (default 5s). Env APP_RELIABILITY_IDEMPOTENCY_WAITLIMIT.

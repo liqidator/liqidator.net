@@ -34,18 +34,18 @@ Today. In the last hour at least one person did not get their code in time. They
 Today. In the last hour the mail server refused at least 5 addresses for good. The log shows its answer code. One or two are typing errors; a series usually means that the server refuses us, for example a blocked account or a sender address that is not allowed. Look into the mail provider's console. These emails are not sent again; the persons must ask for a new code.
 
 ### OutboxNotMeasured
-Now. For 5 minutes, or since a start more than a minute ago, nobody has been able to tell whether messages are delivered. Check in this order: does the core run, does it reach its database, does it reach the metrics server (warning `Failed to publish metrics` in its log), is `LIQIDATOR_METRICS_AUTHORIZATION` still valid?
+Now. For 5 minutes, or since a start more than a minute ago, nobody has been able to tell whether messages are delivered. Check in this order: does the core run, does it reach its database, does it reach the metrics server (warning `Failed to publish metrics` in its log), is `APP_METRICS_AUTHORIZATION` still valid?
 
 ## A failed message
 1. Read `failure_reason`, and fix the cause, for example the mail server's address or password.
-2. Run one of these scripts from `backend/shared/libs/liqidator-outbox-spring-boot-starter/src/main/resources/META-INF/liqidator/` with the id:
+2. Run one of these scripts from `backend/shared/libs/outbox-spring-boot-starter/src/main/resources/META-INF/app/` with the id:
 
-       psql -h <host> -U outbox -d liqidator -v id=<id> -f outbox-retry-failed.sql   # deliver it again
-       psql -h <host> -U outbox -d liqidator -v id=<id> -f outbox-skip-failed.sql    # delete it for good
+       psql -h <host> -U outbox -d app -v id=<id> -f outbox-retry-failed.sql   # deliver it again
+       psql -h <host> -U outbox -d app -v id=<id> -f outbox-skip-failed.sql    # delete it for good
 
    Without `psql` on your machine, use the local container from the repository root:
 
-       docker compose exec -T postgres psql -U outbox -d liqidator -v id=<id> < <path of the script>
+       docker compose exec -T postgres psql -U outbox -d app -v id=<id> < <path of the script>
 
    Each answers `UPDATE 1` or `DELETE 1`; `0` means that no failed message has this id.
 
@@ -55,4 +55,4 @@ A verification code that has expired by then is not sent; retrying it only remov
 - A message class or handler id is stored with the message. Do not rename, move or remove one while rows with it exist.
 - Update Namastack only when its own SQL schema matches our migrations in `db/migration/outbox`.
 - An upgrade may rename a metric; then `MetricsTest` fails, and the rules must change with it.
-- The core needs `LIQIDATOR_METRICS_URL` and `LIQIDATOR_METRICS_AUTHORIZATION`, documented in its `application.yml`. The metrics server must accept OTLP, turn names into Prometheus style (`outbox_records`), and run the rule file.
+- The core needs `APP_METRICS_URL` and `APP_METRICS_AUTHORIZATION`, documented in its `application.yml`. The metrics server must accept OTLP, turn names into Prometheus style (`outbox_records`), and run the rule file.

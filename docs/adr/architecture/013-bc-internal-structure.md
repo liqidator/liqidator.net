@@ -9,7 +9,7 @@
 TECHNOLOGY-004 and ARCHITECTURE-005 put a BC's public API in its root package and everything else under `internal`. They did not say how `internal` is organised. The Users BC grew `internal.domain`, `internal.application`, `internal.persistence` and `internal.grpc` with ad-hoc names, and its persistence types became hard to tell apart (`JpaUserRepository` next to `UserJpaRepository`). The other three BCs had only a facade. Only part of the layering was checked automatically.
 
 ## Decision
-Every Java BC (`net.liqidator.app.core.<bc>`, one Gradle project each, ARCHITECTURE-007) uses these packages. A package exists only once a class belongs in it.
+Every Java BC (`app.core.<bc>`, one Gradle project each, ARCHITECTURE-007) uses these packages. A package exists only once a class belongs in it.
 
 - `api`: the BC's public Java contract. `<Bc>Facade` and the records and exceptions it uses. A Spring Modulith named interface (`@NamedInterface("api")` in `package-info.java`), and the only package other modules may use.
 - `application`: implements the use cases. `Default<Bc>Facade` implements the facade, orchestrates domain objects and ports, and owns use-case transactions.
@@ -43,7 +43,7 @@ Forbidden:
 Framework use per layer:
 - **domain:** no Spring, JPA, Hibernate, JDBC, gRPC, Protobuf or generated contract classes.
 - **application:** Spring is allowed (`@Service`, `@Transactional`); persistence frameworks, gRPC, Protobuf and contract classes are not.
-- **api:** technology-independent; the only framework type is the `@NamedInterface` annotation. Published messages also use `MessageMetadata` from `liqidator-messaging-spring-boot-starter`, whose package uses the JDK only (ARCHITECTURE-015, TECHNOLOGY-023).
+- **api:** technology-independent; the only framework type is the `@NamedInterface` annotation. Published messages also use `MessageMetadata` from `messaging-spring-boot-starter`, whose package uses the JDK only (ARCHITECTURE-015, TECHNOLOGY-023).
 - **infrastructure:** any framework it adapts.
 
 Further rules:
@@ -78,7 +78,7 @@ Done in the change that introduced this ADR:
 - **Unchanged:** the gRPC and HTTP contracts, Flyway migrations, the database schema and behaviour.
 
 ## Verification
-`ArchitectureTest` in the core app, over all production classes under `net.liqidator.app.core.*`, so a new BC is covered automatically. ArchUnit fails rules that match no class. The rules:
+`ArchitectureTest` in the core app, over all production classes under `app.core.*`, so a new BC is covered automatically. ArchUnit fails rules that match no class. The rules:
 - every BC class sits in one of the layer packages above, and infrastructure classes sit in a technology subpackage;
 - the layer dependency rules and no layer cycles;
 - domain, application and api framework limits;

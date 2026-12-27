@@ -1,0 +1,10 @@
+/* Space between the texts, forms and links of our own pages, and around "Choose another way". */
+.app > * + * {
+  margin-block-start: var(--pf-v5-global--spacer--md);
+}
+.app h2 {
+  font-weight: var(--pf-v5-global--FontWeight--bold);
+}
+.app-back {
+  padding: 0 var(--pf-v5-global--spacer--2xl) var(--pf-v5-global--spacer--xl);
+}

@@ -3,7 +3,7 @@
 Decision and full rules: ARCHITECTURE-013 (`docs/adr/architecture/013-bc-internal-structure.md`). `ArchitectureTest` enforces it.
 
 ```
-net.liqidator.app.core.<bc>
+app.core.<bc>
   api                               <Bc>Facade, its records and exceptions; @NamedInterface("api")
   application                       Default<Bc>Facade: use cases, transactions
   domain.model                      aggregates, value objects        e.g. User

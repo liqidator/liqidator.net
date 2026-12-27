@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test';
 
 import { expectApp, openLink } from './keycloak';
 
-const password = process.env['LIQIDATOR_TEST_USER_PASSWORD'];
+const password = process.env['APP_TEST_USER_PASSWORD'];
 
 test('an account without a verified email proves it before the first login', async ({ page, request }) => {
-  expect(password, 'set LIQIDATOR_TEST_USER_PASSWORD (from .env)').toBeTruthy();
+  expect(password, 'set APP_TEST_USER_PASSWORD (from .env)').toBeTruthy();
 
   await page.goto('/');
   await page.locator('#username').fill('newcomer');

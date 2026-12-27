@@ -22,7 +22,7 @@ A throwaway spike on 2026-12-22 ran it with PostgreSQL 18, JPA, two BCs, separat
 The first and third layout passed: rollback, retry with backoff, permanent failure, redelivery after a lost acknowledgement, delivery after a restart, and 200 messages on two instances with one handler call each.
 
 ## Decision
-1. **Outbox:** Namastack Outbox with its JDBC module, wrapped by `liqidator-outbox-spring-boot-starter`.
+1. **Outbox:** Namastack Outbox with its JDBC module, wrapped by `outbox-spring-boot-starter`.
 2. **One technical schema `outbox`** in the same database, with its own role and Flyway history. It holds messages in transit, never business data.
 3. **Same transaction:** the starter replaces Namastack's `outboxJdbcTemplate` and `outboxTransactionTemplate`. While a BC's transaction is open, both use that transaction's connection. Otherwise (polling, coordination) they use the outbox role's own connection.
 4. **Grant:** each publishing BC role gets `USAGE` on schema `outbox` and `INSERT` on `outbox_record`, and nothing else. It cannot read, change or delete messages.
@@ -50,7 +50,7 @@ sequenceDiagram
 - Application code publishes through the interface `MessagePublisher` of the messaging starter, inside its BC's transaction.
 - A consumer is an adapter in `infrastructure.messaging`. It opens its BC's transaction, checks the inbox and calls the BC's facade.
 
-**Message metadata.** Every message has a component `MessageMetadata metadata` from `liqidator-messaging-spring-boot-starter`:
+**Message metadata.** Every message has a component `MessageMetadata metadata` from `messaging-spring-boot-starter`:
 
 | Field | Meaning |
 |---|---|
@@ -86,7 +86,7 @@ sequenceDiagram
 
 **Cleanup.** Completed messages are deleted, which also limits how long personal data stays. Inbox rows are kept longer than a message can still be delivered again.
 
-**Configuration.** Namastack's own keys (`namastack.outbox.*`) are set in `application.yml` and documented there, not duplicated. `liqidator.reliability.outbox.*` holds what is ours: the outbox role's connection and the inbox retention. Startup fails when the outbox is disabled while a handler exists or when a table or grant is missing. A BC that publishes without being registered with the starter is found by a test in the build, because the starter cannot know at startup which BC will publish; publishing from it fails.
+**Configuration.** Namastack's own keys (`namastack.outbox.*`) are set in `application.yml` and documented there, not duplicated. `app.reliability.outbox.*` holds what is ours: the outbox role's connection and the inbox retention. Startup fails when the outbox is disabled while a handler exists or when a table or grant is missing. A BC that publishes without being registered with the starter is found by a test in the build, because the starter cannot know at startup which BC will publish; publishing from it fails.
 
 **Monitoring.** Alerts on the number of failed messages, the age of the oldest undelivered one, work a consumer gave up without a failure, and missing measurements (TECHNOLOGY-026).
 

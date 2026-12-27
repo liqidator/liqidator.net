@@ -15,17 +15,17 @@ tasks.named<JavaCompile>("compileJava") { options.release.set(libs.versions.keyc
 val image = tasks.register<Sync>("image") {
  description = "Collects the files of the Keycloak image in build/image"
  from(rootDir.parentFile.resolve("infra/keycloak")) { include("Dockerfile", "common-passwords.txt") }
- from(tasks.named("jar")) { rename { "liqidator-keycloak.jar" } }
+ from(tasks.named("jar")) { rename { "app-keycloak.jar" } }
  into(layout.buildDirectory.dir("image"))
 }
-val testImage = "liqidator-keycloak-test"
+val testImage = "app-keycloak-test"
 val buildTestImage = tasks.register<Exec>("buildTestImage") {
  dependsOn(image)
  commandLine("docker", "build", "-q", "-t", testImage, layout.buildDirectory.dir("image").get().asFile.path)
 }
 tasks.named<Test>("test") {
  dependsOn(buildTestImage)
- val realm = rootDir.parentFile.resolve("infra/keycloak/realm-liqidator.json")
+ val realm = rootDir.parentFile.resolve("infra/keycloak/realm.json")
  inputs.files(image, realm)
  systemProperty("keycloak.image", testImage)
  systemProperty("keycloak.version", libs.versions.keycloak.asProvider().get())
