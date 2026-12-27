@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
  */
 public record User(UUID id, String email, String firstName, String lastName, LocalDate dateOfBirth) {
 
+	// The Keycloak extension and the realm file repeat these limits and the earliest date
+	// for their form (TECHNOLOGY-027); change them together.
 	public static final int MAX_EMAIL_LENGTH = 254;
 
 	public static final int MAX_NAME_LENGTH = 100;

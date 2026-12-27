@@ -20,12 +20,12 @@ jobs:
           distribution: temurin
           java-version: '25'
       - run: backend/gradlew -p backend build
-      # TECHNOLOGY-013: each image starts its application as a user other than root. Without settings the start must fail
+      # TECHNOLOGY-013: each image starts its application as the user 10001, not root. Without settings the start must fail
       # and name the first missing one (TECHNOLOGY-021), which also proves that no environment value is in the image.
       - run: |
           for app in core bff; do
             docker build -q -f backend/apps/Dockerfile -t "$app" "backend/apps/$app-app/build/libs"
-            test "$(docker run --rm --entrypoint id "$app" -u)" != 0
+            test "$(docker run --rm --entrypoint id "$app" -u)" = 10001
             if docker run --rm "$app" > "$app.log" 2>&1; then exit 1; fi
             grep -E 'APP_[A-Z_]+' "$app.log" || { cat "$app.log"; exit 1; }
           done

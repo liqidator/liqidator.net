@@ -2,6 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-26  
+**Amended:** 2026-12-27: applies only to products with self-registration; which rules of Users the extension and the realm file repeat; the image contains the product's name.  
 **Amends:** ARCHITECTURE-004 and ARCHITECTURE-015 (a new kind of project and its package root)  
 **Related:** BUSINESS/IDENTITY-003, BUSINESS/IDENTITY-005; ARCHITECTURE-012; TECHNOLOGY-001, -007, -012, -013, -025  
 
@@ -19,7 +20,7 @@ A small Keycloak extension fills these four gaps. It is built with the backend a
 - **As little as possible.** Use a realm setting where one exists. The extension calls Keycloak's own passkey and password steps and never implements WebAuthn, password hashing, tokens or sessions itself.
 - **Project.** `:keycloak:extension` in `backend/keycloak/extension`, packages `app.keycloak..`. It depends on no other project (except `:platform`) and no other project depends on it; `verifyProjectGraph` and `verifyPackageLayout` enforce both.
 - **Java.** Compiled for the Java version of the Keycloak image (21), not for the 25 of our applications (TECHNOLOGY-001). Keycloak libraries are compile-only, in exactly the version of the image. No other runtime dependency.
-- **No business rules and no data of ours.** It holds no profile rules beyond the check of the form, which repeats the earliest date of birth of USERS-003 so that the person can correct it (the exception in TECHNOLOGY-021 Section 3; the realm file repeats it for the browser's calendar), does not call the BFF or the core, and has no tables. Identity knows nothing of it: the contract is still the token (IDENTITY-003).
+- **No business rules and no data of ours.** It holds no profile rules beyond the check of the form, which repeats limits of Users so that the person can correct the input (the exception in TECHNOLOGY-021 Section 3): the earliest date of birth and the length of the email in the extension, and both with the length of the names in the realm file, does not call the BFF or the core, and has no tables. Identity knows nothing of it: the contract is still the token (IDENTITY-003).
 - **Image.** `infra/keycloak`: the official image pinned by digest, plus the extension, the themes and the product's name (ARCHITECTURE-004). No secret in it.
 - **Upgrades.** Keycloak and the extension change version together, and only with the extension's tests green. Security releases are applied promptly.
 

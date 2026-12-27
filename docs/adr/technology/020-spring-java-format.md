@@ -4,6 +4,7 @@
 **Date:** 2026-12-16  
 **Scope:** All Java sources (production and test) in the Gradle build  
 **Supersedes:** none  
+**Amended:** 2026-12-27: everyone runs `format` before finishing a task, until now only in the agent instructions; finished migration steps removed.  
 
 ## Context
 Without automated formatting, style depends on authors and reviewers, and formatting noise can hide real changes in reviews, including those of AI agents. A formatter adds a build-time tool and supply-chain surface, so it needs an ADR (ARCHITECTURE-017).

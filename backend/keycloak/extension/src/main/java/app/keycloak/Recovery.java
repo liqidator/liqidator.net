@@ -17,6 +17,7 @@ import org.keycloak.sessions.AuthenticationSessionModel;
  */
 public class Recovery extends StepFactory {
 
+	/** A copy of the limit in Users (BUSINESS/USERS-003), see TECHNOLOGY-027. */
 	private static final int MAX_EMAIL_LENGTH = 254;
 
 	@Override
