@@ -72,7 +72,7 @@ tests:
         exp_alerts: []
       - eval_time: 7m
         alertname: OutboxMessageFailed
-        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "A message between BCs failed for good and waits for a person.", runbook_url: "docs/outbox-operations.md#outboxmessagefailed" } }]
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "A message between BCs failed for good and waits for a person.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxmessagefailed" } }]
       - eval_time: 7m
         alertname: OutboxDeliveryDelayed
         exp_alerts: []
@@ -119,7 +119,7 @@ tests:
         exp_alerts: []
       - eval_time: 5m30s
         alertname: OutboxDeliveryDelayed
-        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "A message between BCs has waited for more than 5 minutes.", runbook_url: "docs/outbox-operations.md#outboxdeliverydelayed" } }]
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "A message between BCs has waited for more than 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxdeliverydelayed" } }]
       - eval_time: 5m30s
         alertname: EmailsExpired
         exp_alerts: []
@@ -161,7 +161,7 @@ tests:
         exp_alerts: []
       - eval_time: 11m
         alertname: EmailsExpired
-        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour an email was not sent in time.", runbook_url: "docs/outbox-operations.md#emailsexpired" } }]
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour an email was not sent in time.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsexpired" } }]
       - eval_time: 11m
         alertname: EmailsRejected
         exp_alerts: []
@@ -218,7 +218,7 @@ tests:
         exp_alerts: []
       - eval_time: 61m
         alertname: EmailsRejected
-        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour the mail server rejected at least 5 addresses.", runbook_url: "docs/outbox-operations.md#emailsrejected" } }]
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour the mail server rejected at least 5 addresses.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsrejected" } }]
       - eval_time: 61m
         alertname: OutboxNotMeasured
         exp_alerts: []
@@ -334,7 +334,7 @@ tests:
         exp_alerts: []
       - eval_time: 15m30s
         alertname: OutboxNotMeasured
-        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "docs/outbox-operations.md#outboxnotmeasured" } }]
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
   - name: "never one successful measurement"
     interval: 30s
     input_series:
@@ -358,7 +358,7 @@ tests:
         exp_alerts: []
       - eval_time: 2m
         alertname: OutboxNotMeasured
-        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "docs/outbox-operations.md#outboxnotmeasured" } }]
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
   - name: "the core stops"
     interval: 30s
     input_series:
@@ -397,7 +397,7 @@ tests:
         exp_alerts: []
       - eval_time: 15m30s
         alertname: OutboxNotMeasured
-        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "docs/outbox-operations.md#outboxnotmeasured" } }]
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
       - eval_time: 1h
         alertname: OutboxMessageFailed
         exp_alerts: []
@@ -412,7 +412,7 @@ tests:
         exp_alerts: []
       - eval_time: 1h
         alertname: OutboxNotMeasured
-        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "docs/outbox-operations.md#outboxnotmeasured" } }]
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
   - name: "one of two instances stops"
     interval: 30s
     input_series:
@@ -460,7 +460,7 @@ tests:
         exp_alerts: []
       - eval_time: 2m
         alertname: OutboxNotMeasured
-        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "docs/outbox-operations.md#outboxnotmeasured" } }]
+        exp_alerts: [{ exp_labels: { severity: now }, exp_annotations: { summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured" } }]
   - name: "emails given up before the first value of a new start arrives"
     interval: 30s
     input_series:
@@ -481,10 +481,10 @@ tests:
         exp_alerts: []
       - eval_time: 14m
         alertname: EmailsExpired
-        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour an email was not sent in time.", runbook_url: "docs/outbox-operations.md#emailsexpired" } }]
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour an email was not sent in time.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsexpired" } }]
       - eval_time: 14m
         alertname: EmailsRejected
-        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour the mail server rejected at least 5 addresses.", runbook_url: "docs/outbox-operations.md#emailsrejected" } }]
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour the mail server rejected at least 5 addresses.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsrejected" } }]
       - eval_time: 14m
         alertname: OutboxNotMeasured
         exp_alerts: []
@@ -576,10 +576,10 @@ tests:
         exp_alerts: []
       - eval_time: 10m
         alertname: EmailsExpired
-        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour an email was not sent in time.", runbook_url: "docs/outbox-operations.md#emailsexpired" } }]
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour an email was not sent in time.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsexpired" } }]
       - eval_time: 10m
         alertname: EmailsRejected
-        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour the mail server rejected at least 5 addresses.", runbook_url: "docs/outbox-operations.md#emailsrejected" } }]
+        exp_alerts: [{ exp_labels: { severity: today }, exp_annotations: { summary: "In the last hour the mail server rejected at least 5 addresses.", runbook_url: "https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsrejected" } }]
       - eval_time: 10m
         alertname: OutboxNotMeasured
         exp_alerts: []

@@ -26,7 +26,7 @@ Packages must be predictable for module discovery. The product's name can still 
 
 **Other technical names.** Configuration keys `app.*`, environment variables `APP_*`, metrics `app.*`, the identity provider's realm `app`, clients and audiences `bff` and `core`, protobuf packages `<name>.v<n>`.
 
-**The product's name** reaches emails through `app.notifications.product-name`, and the login pages and passkeys through `PRODUCT_NAME` in our Keycloak image. No other file contains it. Two exceptions: finished plans and reviews, and the address of the repository.
+**The product's name** reaches emails through `app.notifications.product-name`, and the login pages and passkeys through `PRODUCT_NAME` in our Keycloak image. No other file contains it. Two exceptions: finished plans and reviews, and links to the repository on GitHub, such as those in the alert rules.
 
 **Names that belong to a replaceable product** (Keycloak) stay where that product is configured or extended: TECHNOLOGY-007.
 
@@ -40,4 +40,4 @@ Packages must be predictable for module discovery. The product's name can still 
 - If a library is ever published, it needs a package root of its own.
 
 ## Verification
-`verifyPackageLayout` checks the package roots. `verifyProductName` fails if the product's name appears in any other file.
+`verifyPackageLayout` checks the package roots. `verifyProductName` fails if the product's name appears in any other file, apart from those two exceptions.

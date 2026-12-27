@@ -42,7 +42,7 @@ Rules:
 - A value shared across BCs, or between BFF and core, MUST be part of a published contract: the BC `api` package (ARCHITECTURE-005), protobuf (`contracts/`, TECHNOLOGY-008) or OpenAPI (`contracts/external/`). Duplicating it by hand on both sides is not allowed.
   - A limit that a contract states (`maxLength`, `pattern`) is checked by each side of the contract. Each side names it once.
   - Another BC's rule is asked for through its `api`, not copied.
-  - One reviewed exception: code that runs inside another product and cannot use ours (the Keycloak extension, TECHNOLOGY-027) may repeat a rule to help the person filling in a form. The owner still decides, and both places name each other's ADR.
+  - One reviewed exception: code that runs inside another product and cannot use ours (the Keycloak extension, TECHNOLOGY-027) may repeat a rule to help the person filling in a form. The owner still decides, and both places name TECHNOLOGY-027.
 - The product's name is neither a constant nor written twice: ARCHITECTURE-004.
 
 ### 4. Configuration ownership and binding (Java)

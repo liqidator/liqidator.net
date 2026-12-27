@@ -182,12 +182,12 @@ val verifyProductName = tasks.register("verifyProductName") {
         // Finished plans and reviews keep the words of their time.
         val process = ProcessBuilder("git", "-C", repo.path, "grep", "--untracked", "-nIiF", name, "--", ".", ":!backend/gradle.properties",
             ":!docs/superpowers", ":!.claude/reviews", ":!.claude/retired").redirectErrorStream(true).start()
-        val found = process.inputStream.bufferedReader().readText()
-        when (process.waitFor()) {
-            0 -> throw GradleException("The product's name belongs only into gradle.properties (ARCHITECTURE-004):\n$found")
-            1 -> Unit // no match
-            else -> throw GradleException("git grep failed:\n$found")
-        }
+        val lines = process.inputStream.bufferedReader().readLines()
+        if (process.waitFor() > 1) throw GradleException("git grep failed:\n" + lines.joinToString("\n")) // 1 means no match
+        // The repository's address may contain the name: links have to open.
+        val address = Regex("""https://github\.com/[\w.-]+/[\w.-]+""")
+        val found = lines.filter { it.replace(address, "").contains(name, ignoreCase = true) }
+        if (found.isNotEmpty()) throw GradleException("The product's name belongs only into gradle.properties (ARCHITECTURE-004):\n" + found.joinToString("\n"))
     }
 }
 tasks.named("check") { dependsOn(verifyProductName) }

@@ -19,6 +19,7 @@ Leave out what does not apply, and its entry in the index:
 2. References to `BUSINESS/...`, `USERS-...`, `IDENTITY-...` and `NOTIFICATIONS-...`: they are examples or reasons from this product. Replace them with your own, or remove them. `grep -rnE '(BUSINESS|USERS|IDENTITY|AUTHORIZATION|NOTIFICATIONS)[-/]' architecture technology` lists them. Class names such as `User` or `EmailSender` are examples too.
 3. Dates and versions: check whether a version named in an ADR is still supported.
 4. `productName` in `backend/gradle.properties` (ARCHITECTURE-004). Technical names are neutral and can stay.
+5. The links to the repository in `infra/monitoring` (`runbook_url`).
 
 ## Bring the checks
 Many "Verification" sections rely on code, not on people. Copy it as well, or change those sections to say that the check does not exist yet:

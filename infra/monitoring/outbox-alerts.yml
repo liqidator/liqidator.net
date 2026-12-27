@@ -13,7 +13,7 @@ groups:
         labels: { severity: today }
         annotations:
           summary: "A message between BCs failed for good and waits for a person."
-          runbook_url: docs/outbox-operations.md#outboxmessagefailed
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxmessagefailed
       # Below the 15 minutes a code is valid: then its message completes without an email and this alert ends.
       # A minute of patience, because a message that an operator retries is old at once.
       - alert: OutboxDeliveryDelayed
@@ -22,7 +22,7 @@ groups:
         labels: { severity: now }
         annotations:
           summary: "A message between BCs has waited for more than 5 minutes."
-          runbook_url: docs/outbox-operations.md#outboxdeliverydelayed
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxdeliverydelayed
       - alert: EmailsExpired
         expr: >-
           sum(max_over_time(app_notifications_email_given_up_total{reason="expired"}[1h])
@@ -31,7 +31,7 @@ groups:
         labels: { severity: today }
         annotations:
           summary: "In the last hour an email was not sent in time."
-          runbook_url: docs/outbox-operations.md#emailsexpired
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsexpired
       # One or two are typing errors.
       - alert: EmailsRejected
         expr: >-
@@ -41,7 +41,7 @@ groups:
         labels: { severity: today }
         annotations:
           summary: "In the last hour the mail server rejected at least 5 addresses."
-          runbook_url: docs/outbox-operations.md#emailsrejected
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#emailsrejected
       # The second half: no data at all, or never one successful measurement (NaN).
       - alert: OutboxNotMeasured
         expr: >-
@@ -51,4 +51,4 @@ groups:
         labels: { severity: now }
         annotations:
           summary: "Nobody can tell whether messages are delivered: no measurement for 5 minutes."
-          runbook_url: docs/outbox-operations.md#outboxnotmeasured
+          runbook_url: https://github.com/liqidator/liqidator.net/blob/main/docs/outbox-operations.md#outboxnotmeasured
