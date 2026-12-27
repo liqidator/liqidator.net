@@ -1,6 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { CODE_DIGITS, CODE_VALID_MINUTES, MAX_EMAIL_LENGTH } from '../limits';
 import { ActionResponse, navigateTo } from '../page-navigation';
 import { problemCode } from '../problem';
 import { RegistrationApi, RegistrationState } from './registration.api';
@@ -34,7 +35,7 @@ const REFUSALS = new Map([
           <form (submit)="$event.preventDefault(); submitEmail()">
             <label>
               Email
-              <input name="email" type="email" autocomplete="email" required maxlength="254" [value]="email()" (input)="email.set(value($event))" />
+              <input name="email" type="email" autocomplete="email" required [attr.maxlength]="maxEmailLength" [value]="email()" (input)="email.set(value($event))" />
             </label>
             <button type="submit" [disabled]="busy()">Send code</button>
           </form>
@@ -44,7 +45,7 @@ const REFUSALS = new Map([
         }
         @case ('CODE_SENT') {
           <p>
-            We sent a 6-digit code to <strong>{{ sentTo() }}</strong>. It is valid for 15 minutes. If it does not arrive, check
+            We sent a {{ codeDigits }}-digit code to <strong>{{ sentTo() }}</strong>. It is valid for {{ codeValidMinutes }} minutes. If it does not arrive, check
             the address and your spam folder.
           </p>
           <form (submit)="$event.preventDefault(); submitCode()">
@@ -78,6 +79,10 @@ export class RegistrationComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+
+  protected readonly maxEmailLength = MAX_EMAIL_LENGTH;
+  protected readonly codeDigits = CODE_DIGITS;
+  protected readonly codeValidMinutes = CODE_VALID_MINUTES;
 
   readonly state = signal<RegistrationState | null>(null);
   /** The page or the last step could not be loaded; there is nothing to correct in the form. */
@@ -146,7 +151,7 @@ export class RegistrationComponent implements OnInit {
     this.start();
     this.api.registrationCodeSubmitted({ code: this.code().replace(/\s/g, '') }).subscribe({
       next: (response) => this.proceed(response),
-      error: (e: HttpErrorResponse) => this.refuse(e, 'The code has 6 digits.'),
+      error: (e: HttpErrorResponse) => this.refuse(e, `The code has ${CODE_DIGITS} digits.`),
     });
   }
 
@@ -180,12 +185,12 @@ export class RegistrationComponent implements OnInit {
   /** The person can correct the form or try again; what they typed stays. */
   private refuse(e: HttpErrorResponse, invalid: string): void {
     this.busy.set(false);
-    if (e.status === 401) return;
-    this.error.set(e.status === 400 ? invalid : (REFUSALS.get(problemCode(e) ?? '') ?? 'That did not work. Try again.'));
+    if (e.status === HttpStatusCode.Unauthorized) return;
+    this.error.set(e.status === HttpStatusCode.BadRequest ? invalid : (REFUSALS.get(problemCode(e) ?? '') ?? 'That did not work. Try again.'));
   }
 
   private fail(e: HttpErrorResponse): void {
     this.busy.set(false);
-    if (e.status !== 401) this.failed.set(true);
+    if (e.status !== HttpStatusCode.Unauthorized) this.failed.set(true);
   }
 }

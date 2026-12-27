@@ -42,7 +42,6 @@ micrometer-registry-otlp = { module = "io.micrometer:micrometer-registry-otlp" }
 micrometer-core = { module = "io.micrometer:micrometer-core" }
 testcontainers = { module = "org.testcontainers:testcontainers" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
-lombok = { module = "org.projectlombok:lombok" } # version from the Boot BOM; compile-time only (TECHNOLOGY-019)
 hikari = { module = "com.zaxxer:HikariCP" }
 spring-data-jpa = { module = "org.springframework.data:spring-data-jpa" }
 hibernate-core = { module = "org.hibernate.orm:hibernate-core" }

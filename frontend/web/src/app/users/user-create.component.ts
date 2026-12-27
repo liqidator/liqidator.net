@@ -1,6 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { MAX_NAME_LENGTH } from '../limits';
 import { navigateTo } from '../page-navigation';
 import { problemCode } from '../problem';
 import { FormMemory } from './form-memory';
@@ -99,7 +100,7 @@ export class UserCreateComponent implements OnInit {
     this.api.userManagementPage().subscribe({
       next: (response) => this.users.set(response.users),
       error: (e: HttpErrorResponse) => {
-        if (e.status !== 401) this.listFailed.set(true);
+        if (e.status !== HttpStatusCode.Unauthorized) this.listFailed.set(true);
       },
     });
   }
@@ -114,9 +115,9 @@ export class UserCreateComponent implements OnInit {
     this.api.userManagementDeleteRequested({ userId: user.userId }).subscribe({
       next: (response) => (response.refresh === 'PAGE' ? reload() : this.deleting.set(false)),
       error: (e: HttpErrorResponse) => {
-        if (e.status === 404) return reload(); // already gone
+        if (e.status === HttpStatusCode.NotFound) return reload(); // already gone
         this.deleting.set(false);
-        if (e.status !== 401) this.deleteFailed.set(true);
+        if (e.status !== HttpStatusCode.Unauthorized) this.deleteFailed.set(true);
       },
     });
   }
@@ -143,9 +144,9 @@ export class UserCreateComponent implements OnInit {
           if (problemCode(e) === 'userDeleted') {
             this.idempotencyKey = crypto.randomUUID();
             this.notice.set('That user was deleted. The form is ready to create it again.');
-          } else if (e.status === 400) {
-            this.error.set('The email must be an address, and the names at most 100 characters.');
-          } else if (e.status !== 401) {
+          } else if (e.status === HttpStatusCode.BadRequest) {
+            this.error.set(`The email must be an address, and the names at most ${MAX_NAME_LENGTH} characters.`);
+          } else if (e.status !== HttpStatusCode.Unauthorized) {
             this.error.set('Could not create the user. Try again.');
           }
         },

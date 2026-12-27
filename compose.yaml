@@ -4,18 +4,18 @@ services:
   postgres:
     image: postgres@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58 # 18-alpine
     environment:
-      POSTGRES_DB: liqidator
-      POSTGRES_PASSWORD: ${LIQIDATOR_POSTGRES_ADMIN_PASSWORD:?copy .env.example to .env}
-      LIQIDATOR_USERS_DB_PASSWORD: ${LIQIDATOR_USERS_DB_PASSWORD:?copy .env.example to .env}
-      LIQIDATOR_IDENTITY_DB_PASSWORD: ${LIQIDATOR_IDENTITY_DB_PASSWORD:?add it to .env, see .env.example}
-      LIQIDATOR_OUTBOX_DB_PASSWORD: ${LIQIDATOR_OUTBOX_DB_PASSWORD:?add it to .env, see .env.example}
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: ${APP_POSTGRES_ADMIN_PASSWORD:?copy .env.example to .env}
+      APP_USERS_DB_PASSWORD: ${APP_USERS_DB_PASSWORD:?copy .env.example to .env}
+      APP_IDENTITY_DB_PASSWORD: ${APP_IDENTITY_DB_PASSWORD:?add it to .env, see .env.example}
+      APP_OUTBOX_DB_PASSWORD: ${APP_OUTBOX_DB_PASSWORD:?add it to .env, see .env.example}
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       # TECHNOLOGY-014: roles and schemas are provisioned by an administrator, not by the application.
       - ./backend/apps/core-app/src/main/resources/db/provision.sql:/docker-entrypoint-initdb.d/01-provision.sql:ro
       - ./infra/postgres/02-role-passwords.sh:/docker-entrypoint-initdb.d/02-role-passwords.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d liqidator"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
       interval: 3s
       retries: 20
 
@@ -29,14 +29,14 @@ services:
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${LIQIDATOR_KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${APP_KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env}
       KC_HEALTH_ENABLED: "true"
-      # Substituted into the realm file at import (infra/keycloak/realm-liqidator.json).
-      LIQIDATOR_BFF_CLIENT_SECRET: ${LIQIDATOR_BFF_CLIENT_SECRET:?copy .env.example to .env}
-      LIQIDATOR_TEST_USER_PASSWORD: ${LIQIDATOR_TEST_USER_PASSWORD:?copy .env.example to .env}
+      # Substituted into the realm file at import (infra/keycloak/realm.json).
+      APP_BFF_CLIENT_SECRET: ${APP_BFF_CLIENT_SECRET:?copy .env.example to .env}
+      APP_TEST_USER_PASSWORD: ${APP_TEST_USER_PASSWORD:?copy .env.example to .env}
     ports: ["127.0.0.1:8180:8080"]
     volumes:
-      - ./infra/keycloak/realm-liqidator.json:/opt/keycloak/data/import/realm-liqidator.json:ro
+      - ./infra/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
     healthcheck: # the image has no curl: speak HTTP to the management port with bash
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000; printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; read -r line <&3; [[ $$line == *200* ]]"]
       interval: 5s

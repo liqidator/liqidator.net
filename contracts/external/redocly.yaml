@@ -9,7 +9,7 @@ rules:
     subject:
       type: Paths
     assertions:
-      pattern: '/^\/(api\/[a-z0-9]+(-[a-z0-9]+)*\/v\d+\/pages\/[a-z0-9]+(-[a-z0-9]+)*(\/fragments\/[a-z0-9]+(-[a-z0-9]+)*|\/actions\/[a-z][a-zA-Z0-9]*)?|oauth2\/authorization\/keycloak|logout)$/'
+      pattern: '/^\/(api\/[a-z0-9]+(-[a-z0-9]+)*\/v\d+\/pages\/[a-z0-9]+(-[a-z0-9]+)*(\/fragments\/[a-z0-9]+(-[a-z0-9]+)*|\/actions\/[a-z][a-zA-Z0-9]*)?|oauth2\/authorization\/oidc|logout)$/'
     message: Paths are /api/{category}/v1/pages/{page-name}[/fragments/{fragment-name} or /actions/{actionName}]
     severity: error
   rule/page-api-methods:

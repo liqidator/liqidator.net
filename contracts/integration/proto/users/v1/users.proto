@@ -1,6 +1,6 @@
 syntax = "proto3";
-package liqidator.users.v1;
-option java_package = "net.liqidator.app.contracts.users.v1";
+package users.v1;
+option java_package = "app.contracts.users.v1";
 option java_multiple_files = true;
 
 // Every call needs a valid user access token (ARCHITECTURE-012). Ids travel as UUID strings.

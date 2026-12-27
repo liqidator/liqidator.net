@@ -18,7 +18,7 @@ Run the phases in order. Don't stop to ask for approval between ordinary steps.
 - Creating a BC, extracting a BC into a microservice, and merging a pull request are HUMAN ONLY.
 - Never weaken any of these:
   - Spring Modulith verification (`ArchitectureTest`)
-  - the build's structural checks: `verifyProjectGraph`, `verifyPackageLayout`, `verifyLocksMatchCatalog`, `verifyProtoContracts`
+  - the build's structural checks: `verifyProjectGraph`, `verifyPackageLayout`, `verifyLocksMatchCatalog`, `verifyLombokUsage`, `verifyProductName`, `verifyProtoContracts`, `verifyHttpContracts`, `verifyAlertRules`, `checkFormat`
   - BC and package boundaries
   - security
   - existing tests

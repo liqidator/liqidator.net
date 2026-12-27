@@ -85,7 +85,7 @@ export async function expectApp(page: Page, address: string, born = BORN): Promi
 
 /** Number of users and their date of birth. No page shows the date (USERS-003), so this asks PostgreSQL. */
 function usersInDatabase(address: string): string {
-  const psql = ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'liqidator', '-tA'];
+  const psql = ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'app', '-tA'];
   return execFileSync('docker', [...psql, '-v', `address=${address}`], {
     input: "SELECT count(*), min(date_of_birth) FROM users.app_user WHERE email = :'address'",
     encoding: 'utf8',

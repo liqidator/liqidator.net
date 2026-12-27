@@ -21,7 +21,7 @@ spring:
       ssl:
         # Plaintext gRPC on the default port 9090, insecure by design and acceptable only here. It listens on all
         # interfaces, so it is reachable from the local network (calls still need a valid token). With TLS off the
-        # bundle is never read; the empty name only replaces the unresolved ${LIQIDATOR_GRPC_SSL_BUNDLE}.
+        # bundle is never read; the empty name only replaces the unresolved ${APP_GRPC_SSL_BUNDLE}.
         enabled: false
         bundle: ""
   security:
@@ -29,7 +29,7 @@ spring:
       resourceserver:
         jwt:
           # The Keycloak container from compose.yaml (port 8180) with the realm imported from infra/keycloak.
-          issuer-uri: http://localhost:8180/realms/liqidator
+          issuer-uri: http://localhost:8180/realms/app
 # No metrics server for development.
 management:
   otlp:
@@ -37,26 +37,26 @@ management:
       export:
         enabled: false
 # The PostgreSQL container from compose.yaml with the role provisioned there; the keys are documented in application.yml.
-liqidator:
+app:
   users:
     datasource:
-      jdbc-url: jdbc:postgresql://localhost:5432/liqidator
+      jdbc-url: jdbc:postgresql://localhost:5432/app
       username: users
       # From .env (copy .env.example), loaded by run.sh. The container set the role's password from it at its first
       # start only; after changing .env, recreate the database volume (`docker compose down -v`, which deletes the local
       # data) or alter the role's password by hand.
-      password: ${LIQIDATOR_USERS_DB_PASSWORD}
+      password: ${APP_USERS_DB_PASSWORD}
   identity:
     datasource:
-      jdbc-url: jdbc:postgresql://localhost:5432/liqidator
+      jdbc-url: jdbc:postgresql://localhost:5432/app
       username: identity
-      password: ${LIQIDATOR_IDENTITY_DB_PASSWORD} # from .env, like the one above
+      password: ${APP_IDENTITY_DB_PASSWORD} # from .env, like the one above
   notifications:
     email:
-      from: no-reply@liqidator.localhost
+      from: no-reply@app.localhost
   reliability:
     outbox:
       datasource:
-        jdbc-url: jdbc:postgresql://localhost:5432/liqidator
+        jdbc-url: jdbc:postgresql://localhost:5432/app
         username: outbox
-        password: ${LIQIDATOR_OUTBOX_DB_PASSWORD} # from .env, like the others
+        password: ${APP_OUTBOX_DB_PASSWORD} # from .env, like the others

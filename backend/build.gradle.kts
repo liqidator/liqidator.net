@@ -12,7 +12,7 @@ plugins {
     alias(libs.plugins.protobuf) apply false // on the locked, verified root classpath; applied by :shared:contracts:*
     alias(libs.plugins.spring.javaformat) apply false // TECHNOLOGY-020; applied to every Java subproject below
 }
-allprojects { group = "net.liqidator.app"; version = "0.1.0-SNAPSHOT" }
+allprojects { group = "app"; version = "0.1.0-SNAPSHOT" }
 val javaVersion = libs.versions.java.get().toInt()
 allprojects {
     dependencyLocking { lockAllConfigurations() }
@@ -39,6 +39,9 @@ subprojects {
             add("testImplementation", platform(project(":platform")))
         }
         tasks.withType<Test>().configureEach { useJUnitPlatform() }
+        // The configuration processor reads descriptions from Javadoc in the source. An incremental compile hands it an
+        // unchanged properties record as bytecode, which drops them (ConfigurationMetadataTest), so compile fully.
+        tasks.named<JavaCompile>("compileJava") { options.isIncremental = false }
     }
 }
 
@@ -71,7 +74,7 @@ tasks.named("check") { dependsOn(verifyLocksMatchCatalog) }
 // Allowed Gradle project edges, encoding only what the ADRs state.
 val forbiddenBcEdges = setOf(":bc:users" to ":bc:identity")              // IDENTITY-005
 // ARCHITECTURE-015: the BFF has no database, so it may not use the starters that need one.
-val databaseStarters = setOf(":shared:libs:liqidator-outbox-spring-boot-starter", ":shared:libs:liqidator-idempotency-spring-boot-starter")
+val databaseStarters = setOf(":shared:libs:outbox-spring-boot-starter", ":shared:libs:idempotency-spring-boot-starter")
 fun isBff(project: String) = project.startsWith(":bff:") || project == ":apps:bff-app"
 fun edgeAllowed(from: String, to: String) = when {
     to == ":platform" -> true                                            // TECHNOLOGY-002
@@ -110,13 +113,13 @@ val verifyProjectGraph = tasks.register("verifyProjectGraph") {
 tasks.named("check") { dependsOn(verifyProjectGraph) }
 
 // ARCHITECTURE-004, -015: each project's Java sources stay in its own package root.
-val starterName = Regex(":shared:libs:liqidator-([a-z]+)-spring-boot-starter")
+val starterName = Regex(":shared:libs:([a-z]+)-spring-boot-starter")
 fun packageAllowed(project: String, file: String, bcs: List<String>) = when {
-    project.startsWith(":bc:") -> file.startsWith("net/liqidator/app/core/${project.removePrefix(":bc:")}/")
-    project.startsWith(":bff:") || project == ":apps:bff-app" -> file.startsWith("net/liqidator/app/bff/")
-    project == ":apps:core-app" -> file.startsWith("net/liqidator/app/core/") && bcs.none { file.startsWith("net/liqidator/app/core/$it/") }
-    project == ":keycloak:extension" -> file.startsWith("net/liqidator/app/keycloak/")
-    starterName.matches(project) -> file.startsWith("net/liqidator/app/shared/${starterName.matchEntire(project)!!.groupValues[1]}/")
+    project.startsWith(":bc:") -> file.startsWith("app/core/${project.removePrefix(":bc:")}/")
+    project.startsWith(":bff:") || project == ":apps:bff-app" -> file.startsWith("app/bff/")
+    project == ":apps:core-app" -> file.startsWith("app/core/") && bcs.none { file.startsWith("app/core/$it/") }
+    project == ":keycloak:extension" -> file.startsWith("app/keycloak/")
+    starterName.matches(project) -> file.startsWith("app/shared/${starterName.matchEntire(project)!!.groupValues[1]}/")
     else -> false                                                        // no Java sources expected elsewhere
 }
 val verifyPackageLayout = tasks.register("verifyPackageLayout") {
@@ -144,7 +147,7 @@ val verifyPackageLayout = tasks.register("verifyPackageLayout") {
 }
 tasks.named("check") { dependsOn(verifyPackageLayout) }
 
-// TECHNOLOGY-019 / .claude/rules/lombok.md: prohibited Lombok usage. Lombok annotations have source retention, so this scans sources, not bytecode.
+// TECHNOLOGY-019: prohibited Lombok usage. Lombok annotations have source retention, so this scans sources, not bytecode.
 // shortcut: regex on source text (no comment/string parsing, fully qualified names not caught outside imports); upgrade if false hits or misses appear
 val verifyLombokUsage = tasks.register("verifyLombokUsage") {
     group = "verification"
@@ -159,7 +162,7 @@ val verifyLombokUsage = tasks.register("verifyLombokUsage") {
                 val path = f.relativeTo(rootDir).invariantSeparatorsPath
                 listOfNotNull(
                     "$path: SneakyThrows, Cleanup, Synchronized, UtilityClass and val/var are prohibited".takeIf { everywhere.containsMatchIn(text) },
-                    "$path: Data, Setter, Value and EqualsAndHashCode are prohibited in ..domain..".takeIf { Regex("/net/liqidator/app/core/[^/]+/domain/").containsMatchIn(path) && domain.containsMatchIn(text) },
+                    "$path: Data, Setter, Value and EqualsAndHashCode are prohibited in ..domain..".takeIf { Regex("/app/core/[^/]+/domain/").containsMatchIn(path) && domain.containsMatchIn(text) },
                     "$path: Data and EqualsAndHashCode are prohibited on JPA entities".takeIf { Regex("""@(jakarta\.persistence\.)?Entity\b""").containsMatchIn(text) && entity.containsMatchIn(text) },
                 )
             }
@@ -168,6 +171,28 @@ val verifyLombokUsage = tasks.register("verifyLombokUsage") {
     }
 }
 tasks.named("check") { dependsOn(verifyLombokUsage) }
+
+// ARCHITECTURE-004: the name people see is written in gradle.properties only, so that renaming the product is one edit.
+val verifyProductName = tasks.register("verifyProductName") {
+    group = "verification"
+    notCompatibleWithConfigurationCache("runs git")
+    val name = providers.gradleProperty("productName").get()
+    val repo = rootDir.parentFile
+    doLast {
+        // Finished plans and reviews keep the words of their time.
+        val process = ProcessBuilder("git", "-C", repo.path, "grep", "--untracked", "-nIiF", name, "--", ".", ":!backend/gradle.properties",
+            ":!docs/superpowers", ":!.claude/reviews", ":!.claude/retired",
+            ":!contracts/integration/proto/buf.yaml") // until its reviewed exception is deleted
+            .redirectErrorStream(true).start()
+        val found = process.inputStream.bufferedReader().readText()
+        when (process.waitFor()) {
+            0 -> throw GradleException("The product's name belongs only into gradle.properties (ARCHITECTURE-004):\n$found")
+            1 -> Unit // no match
+            else -> throw GradleException("git grep failed:\n$found")
+        }
+    }
+}
+tasks.named("check") { dependsOn(verifyProductName) }
 
 // TECHNOLOGY-008, ARCHITECTURE-011: buf lint and breaking-change check of the proto contracts against main.
 // buf 1.76.0, pinned by digest; needs Docker. Repo mounted read-only.

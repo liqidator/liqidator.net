@@ -4,7 +4,7 @@ plugins { id("com.google.protobuf") }
 
 // The plugin ignores include filters on a source directory and would generate every contract, so copy ours out first.
 val contractProto = tasks.register<Sync>("contractProto") {
-    from(rootDir.parentFile.resolve("contracts/integration/proto")) { include("liqidator/identity/**") }
+    from(rootDir.parentFile.resolve("contracts/integration/proto")) { include("identity/**") }
     into(layout.buildDirectory.dir("contract-proto"))
 }
 sourceSets { main { proto { srcDir(contractProto) } } }

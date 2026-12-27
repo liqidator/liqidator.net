@@ -1,7 +1,9 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { NAVIGATE } from './auth.interceptor';
+
+const ACCOUNT_SECURITY = '/api/identity/v1/pages/account-security';
 
 /** contracts/external/identity-v1.yaml */
 interface AccountSecurityPageResponse {
@@ -42,10 +44,10 @@ export class App {
   /** Passkeys and the password are managed at the identity provider; only the BFF knows where that is. */
   openAccountSecurity(): void {
     this.failed.set(false);
-    this.http.get<AccountSecurityPageResponse>('/api/identity/v1/pages/account-security').subscribe({
+    this.http.get<AccountSecurityPageResponse>(ACCOUNT_SECURITY).subscribe({
       next: ({ url }) => this.navigate(url),
       // After a 401 the interceptor has already started the login.
-      error: (e: HttpErrorResponse) => this.failed.set(e.status !== 401),
+      error: (e: HttpErrorResponse) => this.failed.set(e.status !== HttpStatusCode.Unauthorized),
     });
   }
 

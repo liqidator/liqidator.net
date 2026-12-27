@@ -4,22 +4,24 @@
 **Date:** 2026-12-16  
 **Scope:** Java bounded contexts (domain, application, infrastructure)  
 **Supersedes:** none  
+**Amended:** 2026-12-27: the coding standard is part of this ADR; `@Value` and `@Setter` are prohibited in the whole domain layer, as the build already checks; when the dependency is added.  
 
 ## Context
-The backend uses DDD and hexagonal architecture (TECHNOLOGY-016, ARCHITECTURE-005). Constructor injection, loggers, getters and builders add repetitive code, mostly in the application and infrastructure layers. Java records already remove most boilerplate for immutable data. Lombok is not yet a dependency of the project.
+The backend uses DDD and hexagonal architecture (TECHNOLOGY-016, ARCHITECTURE-005). Constructor injection, loggers, getters and builders add repetitive code, mostly in the application and infrastructure layers. Java records already remove most boilerplate for immutable data.
 
 ## Decision
-1. Allow Lombok as a compile-time-only annotation processor, applied selectively per the coding standard in [`.claude/rules/lombok.md`](../../../.claude/rules/lombok.md).
-2. **Domain:** records for value objects; regular classes for entities and aggregates; invariants enforced explicitly. `@Getter` is selective, `@Value` only where a record is unsuitable, `@Builder` only when every construction preserves all invariants. `@Data`, class-level `@Setter` and Lombok-generated equality on entities are prohibited.
+1. Allow Lombok as a compile-time-only annotation processor, applied selectively as follows. Records come first.
+2. **Domain:** records for value objects; regular classes for entities and aggregates; invariants enforced explicitly. `@Getter` is selective, `@Builder` only when every construction preserves all invariants. `@Data`, `@Setter`, `@Value` and `@EqualsAndHashCode` are prohibited in the whole domain layer; the identity equality of entities and aggregates is written by hand.
 3. **Application:** records for immutable DTOs, commands and queries. `@RequiredArgsConstructor`, `@Slf4j` and `@Builder` (complex immutable structures) are allowed.
-4. **Infrastructure:** selective use. `@Data` on JPA entities is prohibited; equality must not derive from mutable JPA fields; sensitive data and relationships are excluded from `toString()`.
-5. Adoption requires a separate dependency change (version catalog, dependency locks, verification metadata) per `docs/README.md`. This ADR does not make that change.
+4. **Infrastructure:** selective use. `@Data` on JPA entities is prohibited; equality must not derive from mutable JPA fields; secrets, personal data and relationships are excluded from `toString()` (`@ToString(onlyExplicitlyIncluded = true)` or none).
+5. **Everywhere:** no `@SneakyThrows`, `@Cleanup`, `val`/`var`, `@Synchronized` or `@UtilityClass`.
+6. A project gets the dependency with the first class that uses it, not before (version catalog, dependency locks, verification metadata, per `docs/README.md`).
 
 ## Why Lombok over fully manual code, in selected cases
 Constructor injection, loggers and builders for large immutable structures are mechanical and carry no domain meaning. Generating them reduces noise and removes a class of copy-paste errors (a forgotten field in a constructor). The standard limits Lombok to places where generated code has no hidden semantics.
 
 ## Why records stay preferred for value objects
-Records are standard Java, need no annotation processor, are immutable by design, and give value-based equality and `toString` that is visible in the language specification. Lombok `@Value` is kept only as a fallback (for example, when inheritance-free but non-record shape or a builder is needed).
+Records are standard Java, need no annotation processor, are immutable by design, and give value-based equality and `toString` that is visible in the language specification.
 
 ## Alternatives
 - **No Lombok, records plus manual code:** most portable and tool-independent, but leaves repetitive constructors, loggers and builders.
@@ -34,9 +36,5 @@ Records are standard Java, need no annotation processor, are immutable by design
 - Generated code can hide behavior, so the prohibitions above are essential.
 
 ## Verification
-- Review changes against this ADR and the coding standard.
-- Existing `ArchitectureTest` rules keep applying unchanged. Lombok-specific rules (for example forbidding `lombok.Data` and `lombok.Setter` in `..internal.domain..`, and `lombok.Data` on `@Entity` classes) can be added as ArchUnit tests when this ADR is accepted and Lombok is adopted. They are not part of this change.
-- Dependency adoption follows the dependency change procedure in `docs/README.md`.
-
-## Migration
-None; existing code is not rewritten. New code follows the standard once the ADR is accepted.
+- `verifyLombokUsage` in the build rejects the prohibited annotations.
+- `ArchitectureTest` applies unchanged.

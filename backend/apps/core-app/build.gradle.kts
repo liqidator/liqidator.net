@@ -1,7 +1,7 @@
 plugins { id("org.springframework.boot") }
 dependencies {
- implementation(project(":shared:libs:liqidator-idempotency-spring-boot-starter"))
- implementation(project(":shared:libs:liqidator-outbox-spring-boot-starter"))
+ implementation(project(":shared:libs:idempotency-spring-boot-starter"))
+ implementation(project(":shared:libs:outbox-spring-boot-starter"))
  implementation(project(":bc:users"))
  implementation(project(":bc:identity"))
  implementation(project(":bc:authorization"))
@@ -33,7 +33,10 @@ dependencies {
  testImplementation(project(":shared:contracts:identity-v1"))
  testRuntimeOnly(libs.junit.launcher)
 }
+// The product's name has one source, gradle.properties (ARCHITECTURE-004).
+tasks.named<ProcessResources>("processResources") {
+ val names = mapOf("productName" to providers.gradleProperty("productName").get())
+ inputs.properties(names)
+ filesMatching("product.properties") { expand(names) }
+}
 tasks.named<Test>("test") { inputs.dir(rootDir.resolve("../infra/monitoring")) } // MetricsTest runs the alert rules
-// The configuration processor reads descriptions from Javadoc in the source. An incremental compile hands it an
-// unchanged properties record as bytecode, which drops the descriptions (ConfigurationMetadataTest), so compile fully.
-tasks.named<JavaCompile>("compileJava") { options.isIncremental = false }

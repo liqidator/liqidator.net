@@ -14,7 +14,7 @@ The core sends metrics by OTLP, with Micrometer and Spring Boot, to a metrics se
 - The core opens no port for metrics and gets no web server for them (ARCHITECTURE-012).
 - Only metrics that a rule uses are sent; everything else is switched off by configuration. A new metric comes with its rule.
 - Labels have few, fixed values, such as status, reason and instance. Never an address, user id, message key or error text.
-- A library's own metrics are preferred to our own queries. The outbox numbers come from Namastack's observability module, used only inside `liqidator-outbox-spring-boot-starter`.
+- A library's own metrics are preferred to our own queries. The outbox numbers come from Namastack's observability module, used only inside `outbox-spring-boot-starter`.
 - A BC that gives up work without a failure, as Notifications does with an expired code or a rejected address, counts it.
 - Every alert needs a person to act, names its section in the operator guide, and is tested. Missing measurements raise an alert too.
 - Address and access token of the metrics server come from the environment and have no default (TECHNOLOGY-021); the token is a secret. Deployed environments use HTTPS. The `local` profile sends nothing.

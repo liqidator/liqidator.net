@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: 'Liqidator public API: identity'
+  title: 'Public API: identity'
   version: 1.0.0
   description: |
     Public HTTP contract of the shared BFF for the first login and the login methods (BUSINESS/IDENTITY-005), as pages and actions
@@ -300,7 +300,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Unauthenticated:
-      description: No valid session. The SPA navigates to `/oauth2/authorization/keycloak`.
+      description: No valid session. The SPA navigates to `/oauth2/authorization/oidc`.
       content:
         application/problem+json:
           schema:

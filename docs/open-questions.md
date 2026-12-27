@@ -2,7 +2,8 @@
 - Login eligibility ownership in Identity is proposed, awaiting human confirmation.
 - Hard delete semantics and retention are not approved; deletion is a soft delete (USERS-004). No UserDeleted event is defined or emitted.
 - Exact supported patched versions of runtime/plugins require validation before CI/release.
-- Protocol/gRPC adapter implementation and HTTP/2 TLS deployment tests are not yet implemented.
+- Health probes of the core and the BFF: which endpoint, and how it stays compatible with "no unauthenticated service" (ARCHITECTURE-012, TECHNOLOGY-013).
+- HTTP/2 and TLS are not tested in a deployment.
 - Mobile frontend framework remains open (web: TECHNOLOGY-017).
 - Web session store for multiple BFF instances (ARCHITECTURE-012).
 - How the Angular app is served in production (same origin as the BFF, so the session cookie and the redirect URIs work without the dev proxy).

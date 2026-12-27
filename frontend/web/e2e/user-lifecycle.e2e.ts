@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-const password = process.env['LIQIDATOR_TEST_USER_PASSWORD'];
+const password = process.env['APP_TEST_USER_PASSWORD'];
 
 test('create, show, delete and recreate a user', async ({ page }) => {
-  expect(password, 'set LIQIDATOR_TEST_USER_PASSWORD (from .env)').toBeTruthy();
+  expect(password, 'set APP_TEST_USER_PASSWORD (from .env)').toBeTruthy();
 
   // 1. Log in through Keycloak: the user list answers 401 and the app starts the login.
   await page.goto('/');
