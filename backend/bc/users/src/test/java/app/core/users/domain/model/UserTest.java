@@ -55,4 +55,27 @@ class UserTest {
 			.doesNotContain("a@b.io", "Ada", "Lovelace", "1990");
 	}
 
+	/** Identity relies on this: what is usable can always be registered. */
+	@Test
+	void onlyWhatRegisterTakesIsUsable() {
+		var longestName = "x".repeat(User.MAX_NAME_LENGTH);
+		var longestEmail = "x".repeat(User.MAX_EMAIL_LENGTH - 2) + "@y";
+
+		assertThat(User.usableName(" " + longestName + " ")).isEqualTo(longestName);
+		assertThat(User.usableEmail(longestEmail)).isEqualTo(longestEmail);
+		assertThat(User.usableDateOfBirth(LocalDate.of(1900, 1, 1), TODAY)).isEqualTo(LocalDate.of(1900, 1, 1));
+		assertThat(User.usableDateOfBirth(TODAY, TODAY)).isEqualTo(TODAY);
+		User.register(longestEmail, longestName, longestName, LocalDate.of(1900, 1, 1), TODAY);
+
+		for (var name : new String[] { null, " ", longestName + "x", "a\u0000b" }) {
+			assertThat(User.usableName(name)).isNull();
+		}
+		for (var email : new String[] { null, "ada", "x" + longestEmail }) {
+			assertThat(User.usableEmail(email)).isNull();
+		}
+		for (var date : new LocalDate[] { null, LocalDate.of(1899, 12, 31), TODAY.plusDays(1) }) {
+			assertThat(User.usableDateOfBirth(date, TODAY)).isNull();
+		}
+	}
+
 }
