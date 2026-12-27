@@ -181,9 +181,7 @@ val verifyProductName = tasks.register("verifyProductName") {
     doLast {
         // Finished plans and reviews keep the words of their time.
         val process = ProcessBuilder("git", "-C", repo.path, "grep", "--untracked", "-nIiF", name, "--", ".", ":!backend/gradle.properties",
-            ":!docs/superpowers", ":!.claude/reviews", ":!.claude/retired",
-            ":!contracts/integration/proto/buf.yaml") // until its reviewed exception is deleted
-            .redirectErrorStream(true).start()
+            ":!docs/superpowers", ":!.claude/reviews", ":!.claude/retired").redirectErrorStream(true).start()
         val found = process.inputStream.bufferedReader().readText()
         when (process.waitFor()) {
             0 -> throw GradleException("The product's name belongs only into gradle.properties (ARCHITECTURE-004):\n$found")

@@ -1,1 +1,0 @@
-GET /oauth2/authorization/keycloak API path removed without deprecation

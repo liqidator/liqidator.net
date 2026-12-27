@@ -5,7 +5,3 @@ lint:
 breaking:
   use:
     - FILE
-  # Reviewed exception for the neutral package names (ARCHITECTURE-004); delete it once the change is on main.
-  ignore:
-    - liqidator
-    - users/v1/users.proto
