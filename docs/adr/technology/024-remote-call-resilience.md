@@ -26,7 +26,7 @@ The shared parts live in `resilience-spring-boot-starter` (ARCHITECTURE-015).
 - **Retry only what is safe to repeat:** a read, a naturally idempotent operation, or one with a business id or idempotency key. Retry only transient errors (`UNAVAILABLE`, not `INVALID_ARGUMENT`). All attempts together stay within the caller's deadline.
 - **BFF to core:** the core is the BFF's only backend, so an open breaker would still mean an error page. The deadline already limits waiting. Turn the breaker on if measurements show the BFF running out of threads.
 - **Breaker and durable messages:** an open breaker counts as a technical failure. The entry stays in the outbox and is retried later.
-- **No remote call inside a database transaction** (`.claude/rules/persistence.md`).
+- **No remote call inside a database transaction** (TECHNOLOGY-016).
 - **Bulkhead:** only when one slow integration can exhaust threads or connections that others need.
 - **Rate limiting** of public traffic belongs at the ingress. A limiter in the application is for respecting an external system's quota.
 

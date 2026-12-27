@@ -11,7 +11,7 @@ Need architectural enforcement.
 Core root app.core; BC modules are direct subpackages; API in the BC's `api` package, exposed as a Spring Modulith named interface; implementation in `application`, `domain` and `infrastructure` (ARCHITECTURE-013).
 
 ## Rules and responsibilities
-Test ApplicationModules.of(CoreApplication.class).verify(); named interfaces only where explicitly needed; do not treat Gradle subprojects as automatically discovered modules.
+Test `ApplicationModules.of(<the core's application class>).verify()`; named interfaces only where explicitly needed; do not treat Gradle subprojects as automatically discovered modules.
 
 ## Consequences
 Only checks same runtime classpath.

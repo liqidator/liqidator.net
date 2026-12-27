@@ -6,7 +6,7 @@
 **Related:** BUSINESS/NOTIFICATIONS-001, BUSINESS/IDENTITY-005; TECHNOLOGY-012, -021, -022, -023, -024  
 
 ## Context
-Notifications has to send its first email, the verification code of IDENTITY-005. No mail provider has been chosen.
+The product has to send emails, first of all verification codes (IDENTITY-005). No mail provider has been chosen. This ADR applies only to a product that sends email.
 
 ## Decision
 Notifications sends email by SMTP with Spring Boot's mail starter (`spring-boot-starter-mail`). Mailpit receives the mail locally and in tests.

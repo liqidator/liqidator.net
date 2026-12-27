@@ -6,7 +6,7 @@
 - [Spring Modulith package discovery and verification](004-spring-modulith.md) — Accepted
 - [PostgreSQL persistence and BC data ownership](005-postgresql.md) — Accepted direction
 - [Flyway OSS migrations per BC](006-flyway.md) — Accepted
-- [Keycloak adapter and identity brokering](007-keycloak.md) — Accepted direction
+- [Keycloak as OpenID Connect provider](007-keycloak.md) — Accepted
 - [gRPC and protobuf for internal network APIs](008-grpc-protobuf.md) — Accepted
 - [HTTP/2 for public BFF transport](009-http2-public.md) — Accepted
 - [CycloneDX SBOM generation](010-cyclonedx.md) — Deprecated (2026-12-14, not binding)
@@ -27,3 +27,4 @@
 - [Email delivery by SMTP](025-email-delivery.md) — Accepted
 - [Metrics and alerts](026-metrics-and-alerts.md) — Accepted
 - [Keycloak extension and own image](027-keycloak-extension.md) — Accepted
+- [Java documentation](028-java-documentation.md) — Accepted

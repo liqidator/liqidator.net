@@ -11,7 +11,7 @@ A message between BCs must be saved together with the business change that cause
 
 Namastack Outbox 2.1.0 (Apache-2.0, built on Spring Boot 4.2.0) has backoff, order per key and coordination between instances. It also expects one database, but the two beans through which it reaches the database can be replaced.
 
-A throwaway spike on 2026-12-22 ran it with PostgreSQL 18, JPA, two BCs, separate schemas and separate Flyway histories:
+A throwaway trial on 2026-12-22 ran it with PostgreSQL 18, JPA, two BCs, separate schemas and separate Flyway histories:
 
 | Layout | Result |
 |---|---|

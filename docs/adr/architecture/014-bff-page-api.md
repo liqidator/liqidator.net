@@ -5,7 +5,7 @@
 **Amended:** 2026-12-22: selected actions may require an `Idempotency-Key` header (ARCHITECTURE-016); before, the header was excluded.  
 
 ## Context
-ARCHITECTURE-002 and ARCHITECTURE-008 give the frontends one BFF and its public contract, but not the shape of that API. The first contract mirrors resources (`/api/v1/users/{userId}`, verbs on entities), so the API follows the backend's data rather than what a user does on a screen.
+ARCHITECTURE-002 and ARCHITECTURE-008 give the frontends one BFF and its public contract, but not the shape of that API. A contract that mirrors resources (`/api/v1/users/{userId}`, verbs on entities) follows the backend's data rather than what a user does on a screen.
 
 ## Decision
 Angular talks to the BFF in logical pages and frontend events. A GET loads a page; a POST reports something the user did. A page is a stable user experience, not an Angular component.
@@ -37,7 +37,7 @@ Category, page and fragment names are kebab-case; action names are camelCase and
 
 **Errors** are RFC 9457 problem details with a meaningful status, never 200. A business error adds a top-level `code` (409 `userDeleted`). A validation error (400) adds `errors: [{ field?, code, message }]`. 401, 403, 404, 502 and 504 need neither. `message` never repeats personal data.
 
-**Duplicates.** Angular disables a submit while it is in flight and never retries a POST by itself. An action whose repetition would do harm names its protection in the contract description: natural idempotency, a business id in the body, or the `Idempotency-Key` header. Creating a user moves from `registrationId` to the header. ARCHITECTURE-016 says which one to use and how keys are stored.
+**Duplicates.** Angular disables a submit while it is in flight and never retries a POST by itself. An action whose repetition would do harm names its protection in the contract description: natural idempotency, a business id in the body, or the `Idempotency-Key` header. ARCHITECTURE-016 says which one to use and how keys are stored.
 
 The header is not part of every POST and never part of a GET. An action that needs it declares it in the contract as a required header with a UUID value; other actions do not declare it. For an action that requires it:
 - The client creates one key per user intention, sends the same key when the user submits the unchanged form again, and creates a new one when the form changes.
@@ -56,7 +56,7 @@ The header is not part of every POST and never part of a GET. An action that nee
 ## Consequences
 - Contracts change when a user experience changes, not when Angular components are refactored.
 - A page needed by two screens is composed twice, on purpose.
-- The existing users contract is replaced once; the breaking-change check gets a reviewed exception for it.
+- An intended break of a contract needs a reviewed exception for the breaking-change check, deleted once it is on `main`.
 
 ## Verification
-`verifyHttpContracts` lints every contract with the rules in `contracts/external/redocly.yaml`. `ContractConventionTest` in the BFF app checks what the linter cannot express (names derived from paths, identifier and action response shapes). BFF tests validate requests and responses against the contract. GET safety is tested and reviewed. When the first action requires `Idempotency-Key`, `ContractConventionTest` also checks that the header appears only on POST actions, is required and is a UUID.
+`verifyHttpContracts` lints every contract with the rules in `contracts/external/redocly.yaml`. `ContractConventionTest` in the BFF app checks what the linter cannot express (names derived from paths, identifier and action response shapes). BFF tests validate requests and responses against the contract. GET safety is tested and reviewed. `ContractConventionTest` also checks for `Idempotency-Key` that the header appears only on POST actions, is required and is a UUID.

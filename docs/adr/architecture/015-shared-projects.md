@@ -3,11 +3,12 @@
 **Status:** Accepted  
 **Date:** 2026-12-22  
 **Amended:** 2026-12-26: the Keycloak extension (TECHNOLOGY-027).  
+**Amended:** 2026-12-27: the tree shows what exists; the history of the first migration is removed.  
 **Amends:** ARCHITECTURE-004 (a package root for shared code), ARCHITECTURE-013 (what `api` may use), TECHNOLOGY-021 (configuration prefix of a shared library)  
 **Related:** ARCHITECTURE-001, -003, -006, -007, -008; TECHNOLOGY-002, -008, -023, -024  
 
 ## Context
-Two kinds of code belong to no single BC and not to the BFF: generated contract code, and technical code that several BCs or the BFF need in the same form, first of all reliability (TECHNOLOGY-023, -024). The contracts have a Gradle project (`backend/contracts/users-v1`). Technical libraries have no place, and `verifyProjectGraph` rejects a new kind of project until a rule exists.
+Two kinds of code belong to no single BC and not to the BFF: generated contract code, and technical code that several BCs or the BFF need in the same form, first of all reliability (TECHNOLOGY-023, -024). `verifyProjectGraph` rejects a new kind of project until a rule exists.
 
 ## Decision
 The backend gets a third area next to `bc` and `bff`:
@@ -16,11 +17,11 @@ The backend gets a third area next to `bc` and `bff`:
 backend/
   apps/  bc/  bff/  platform/
   shared/
-    contracts/users-v1                 generated Java code of the network contracts (moved from backend/contracts)
+    contracts/<name>-v<n>                  generated Java code of one network contract
     libs/messaging-spring-boot-starter     message metadata, correlation
     libs/outbox-spring-boot-starter        outbox and inbox
     libs/idempotency-spring-boot-starter   idempotency keys
-    libs/resilience-spring-boot-starter    retry and circuit breaker for remote calls
+    libs/resilience-spring-boot-starter    retry and circuit breaker for remote calls (comes with its first use, TECHNOLOGY-024)
 ```
 
 The Gradle paths are `:shared:contracts:<name>` and `:shared:libs:<name>`.
@@ -65,18 +66,13 @@ The contract sources (`contracts/integration/proto`, `contracts/external`) stay 
 
 ## Alternatives
 - **`shared/` at the repository root:** backend Gradle projects must stay inside `backend/` (ARCHITECTURE-008).
-- **One `app-reliability` starter:** the BFF would receive JDBC and transaction code it cannot use.
+- **One starter for all reliability topics:** the BFF would receive JDBC and transaction code it cannot use.
 - **Plain libraries with configuration in each app:** no auto-configuration to understand, but every app and every later extracted BC repeats the wiring.
 - **Copies per BC:** no coupling, but subtle concurrency code would be fixed in one place and forgotten in others.
 - **Published, versioned artifacts:** needed only when BCs are released separately.
 
 ## Consequences
 - A change in a library affects every BC at once; its tests must cover it without relying on a BC.
-- Moving `users-v1` changes the project path in the build files and moves its lock file; packages and contracts stay the same.
-
-## Migration
-1. Move `backend/contracts/users-v1` to `backend/shared/contracts/users-v1`; extend `verifyProjectGraph` and `verifyPackageLayout`; update `contracts/integration/README.md` and `docs/implementation-gaps.md`.
-2. Add each library together with its first use.
 
 ## Verification
 `verifyProjectGraph` enforces the table and `verifyPackageLayout` the package root. ArchUnit rules check that libraries use no `app.core`, `.bff` or `.contracts` class and that the messaging package outside `autoconfigure` uses only the JDK. Each starter has `ApplicationContextRunner` tests: active by default, replaced by the application's own bean, disabled, and invalid configuration. Whether a library's content is technical is review.

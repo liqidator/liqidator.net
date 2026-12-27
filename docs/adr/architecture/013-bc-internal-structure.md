@@ -3,16 +3,17 @@
 **Status:** Accepted  
 **Date:** 2026-12-16  
 **Amends:** TECHNOLOGY-004 and ARCHITECTURE-005 (where the public API and the private implementation of a BC live)  
+**Amended:** 2026-12-27: ports to external systems live in `application`; the history of the first migration is removed.  
 **Amended:** 2026-12-22: `api` may use `MessageMetadata` of the messaging starter (ARCHITECTURE-015).  
 
 ## Context
-TECHNOLOGY-004 and ARCHITECTURE-005 put a BC's public API in its root package and everything else under `internal`. They did not say how `internal` is organised. The Users BC grew `internal.domain`, `internal.application`, `internal.persistence` and `internal.grpc` with ad-hoc names, and its persistence types became hard to tell apart (`JpaUserRepository` next to `UserJpaRepository`). The other three BCs had only a facade. Only part of the layering was checked automatically.
+TECHNOLOGY-004 and ARCHITECTURE-005 put a BC's public API in its root package and everything else under `internal`. They did not say how `internal` is organised. Without a rule every BC invents its own names, persistence types become hard to tell apart (`JpaUserRepository` next to `UserJpaRepository`), and only part of the layering can be checked automatically.
 
 ## Decision
 Every Java BC (`app.core.<bc>`, one Gradle project each, ARCHITECTURE-007) uses these packages. A package exists only once a class belongs in it.
 
 - `api`: the BC's public Java contract. `<Bc>Facade` and the records and exceptions it uses. A Spring Modulith named interface (`@NamedInterface("api")` in `package-info.java`), and the only package other modules may use.
-- `application`: implements the use cases. `Default<Bc>Facade` implements the facade, orchestrates domain objects and ports, and owns use-case transactions.
+- `application`: implements the use cases. `Default<Bc>Facade` implements the facade, orchestrates domain objects and ports, and owns use-case transactions. A port to an external system that only a use case needs, such as `EmailSender`, is an interface here, in JDK, domain and `api` types only; its adapter is in `infrastructure.<technology>`.
 - `domain`: the business model and its invariants.
   - `domain.model`: aggregates, entities, value objects and domain services.
   - `domain.repository`: repository ports (`<Aggregate>Repository`), in domain and JDK types only.
@@ -24,6 +25,7 @@ Every Java BC (`app.core.<bc>`, one Gradle project each, ARCHITECTURE-007) uses 
     - `<Aggregate>JpaEntity`: the JPA mapping.
     - `<Aggregate>JpaRepository`: the Spring Data interface.
     - `<Aggregate>RepositoryAdapter`: implements the domain port and maps between aggregate and entity.
+  - `infrastructure.mail` and the like: an adapter to an external system.
   - `infrastructure.messaging`: consumers of other BCs' messages (TECHNOLOGY-023).
   - Further subpackages only for a real integration.
 
@@ -52,11 +54,10 @@ Further rules:
 - **Mapping:** stays in the adapter (and in the entity's two conversion methods) until it is big enough to deserve its own `<Aggregate>…Mapper` class. Separate mapper classes are not created in advance.
 - **Use cases:** one `Default<Bc>Facade` per BC while its operations are small and cohesive. Split it into `<UseCase>Service` classes behind the facade once it mixes unrelated responsibilities.
 - **Wiring:** adapters are package-private Spring beans. Persistence wiring that must name packages (the per-BC EntityManagerFactory, TECHNOLOGY-014) stays in the core app and names `<bc>.infrastructure.persistence.jpa`.
-- **Older texts:** names such as `..internal.domain..` in older ADR texts (TECHNOLOGY-019) mean the corresponding layer package here.
 
 ## Alternatives
 - **Keep `internal` with free-form subpackages:** no rules to break, but this is what produced the confusing names.
-- **Hexagonal `adapter.in` / `adapter.out`:** the BCs have exactly two adapter technologies (gRPC in, JPA out). Naming the package after the technology tells a reader more than its direction, and the hexagonal port still exists as `domain.repository`.
+- **Hexagonal `adapter.in` / `adapter.out`:** a BC has few adapters. Naming the package after the technology tells a reader more than its direction, and the hexagonal ports still exist in `domain.repository` and `application`.
 - **One Gradle project per layer:** compile-time enforcement, but four times the projects and build configuration for rules that ArchUnit already checks. Layers are packages; Gradle projects stay one per BC.
 
 ## Relationship with Spring Modulith
@@ -70,12 +71,6 @@ Further rules:
 - The same names in every BC; a new BC follows the pattern without a decision.
 - Moving a class to the wrong layer fails the build instead of waiting for review.
 - ArchUnit cannot judge whether a rule belongs in the domain or the application. That remains review.
-
-## Migration
-Done in the change that introduced this ADR:
-- **Users:** split into the four layers. Renamed: `UserEntity` → `UserJpaEntity`, `UserEntityRepository` → `UserJpaRepository`, `UserPersistenceAdapter` → `UserRepositoryAdapter`. The port moved from `application` to `domain.repository`.
-- **Identity, Authorization, Notifications:** facade to `api`, implementation to `application`.
-- **Unchanged:** the gRPC and HTTP contracts, Flyway migrations, the database schema and behaviour.
 
 ## Verification
 `ArchitectureTest` in the core app, over all production classes under `app.core.*`, so a new BC is covered automatically. ArchUnit fails rules that match no class. The rules:

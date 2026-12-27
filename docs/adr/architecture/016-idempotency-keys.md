@@ -2,10 +2,11 @@
 
 **Status:** Accepted  
 **Date:** 2026-12-22  
-**Related:** ARCHITECTURE-002, -012, -014, -015; TECHNOLOGY-006, -008, -014, -016, -023; BUSINESS/IDENTITY-005, BUSINESS/USERS-004  
+**Related:** ARCHITECTURE-002, -012, -014, -015; TECHNOLOGY-006, -008, -014, -016, -023; BUSINESS/USERS-006  
+**Amended:** 2026-12-27: the part about user registration moved to BUSINESS/USERS-006.  
 
 ## Context
-ARCHITECTURE-014 now allows an `Idempotency-Key` header on selected actions. Something has to remember the keys. The BFF has no database and owns no domain state (ARCHITECTURE-002). A key stored apart from the business change could also be saved without the change, or the change without the key.
+ARCHITECTURE-014 allows an `Idempotency-Key` header on selected actions. Something has to remember the keys. The BFF has no database and owns no domain state (ARCHITECTURE-002). A key stored apart from the business change could also be saved without the change, or the change without the key.
 
 ## Decision
 The BFF checks and forwards the key. The BC that executes the operation stores it, in its own schema and in the same local transaction as the business change.
@@ -56,27 +57,15 @@ The native SQL is justified under TECHNOLOGY-016 point 6: a plain insert that vi
 
 **Retention.** Default 24 hours, configurable (`app.reliability.idempotency.retention`). After that a key counts as new. Expired rows are deleted by a scheduled job. An operation can declare that its keys never expire, when a late repetition would break a business guarantee; this is part of the operation's code, not configuration.
 
-## User registration: `registrationId` is replaced
-`registrationId` only detects repetition, so creating a user becomes the first action with an idempotency key.
-
-- **HTTP:** `userSubmitted` requires the header, and `registrationId` leaves the body. This is an intended breaking change of `users-v1.yaml`, with a reviewed oasdiff exception (ARCHITECTURE-014).
-- **gRPC:** `CreateUserRequest` gets `idempotency_key`; `registration_id` is marked deprecated and ignored. It is not removed, because `buf` treats that as breaking within `v1`.
-- **Module API:** `UsersFacade.register` takes the caller and the key instead of `registrationId`.
-- **Keys of this operation never expire.** IDENTITY-005 promises exactly one user per external account. Identity calls Users and stores the link afterwards; if it fails in between and the person returns after days, an expired key would create a second user. Identity therefore saves its key with the pending registration before the call and reuses it.
-- **Changed behavior:** the same key with different data was answered with the first user; it is now a 422.
-- **Unchanged behavior:** repeating the registration of a user who was deleted since is a 409 (USERS-004). Its code changes from `registrationDeleted` to `userDeleted`.
-- **Database:** one migration creates the key table and makes `app_user.registration_id` nullable. A later release drops the column (TECHNOLOGY-006, expand-contract). Old ids are not copied: a form that was submitted before the release and is submitted again after it could create a second user.
-
 ## Alternatives
 - **Store in the BFF:** needs a database for the BFF, cannot be atomic with the business change, and needs an "in progress" state with recovery after a crash.
 - **Redis or another shared store:** a new technology with the same atomicity problem.
-- **Business ids only (ARCHITECTURE-014 before this change):** every operation without a natural id invents one, as `registrationId` did, and solves conflicts and results again.
+- **Business ids only:** every operation without a natural id invents one and solves conflicts and results again.
 - **gRPC metadata instead of a field:** no change per message, but invisible to the contract and to `buf`.
 
 ## Consequences
 - Each BC with such an action adds the table in its own migration.
 - A key protects one operation in one BC, not a process across several.
-- The contract, BFF, web app and Users BC change together for registration.
 
 ## Verification
-PostgreSQL tests with Testcontainers for each operation with a key: repeated request, concurrent requests, different request with the same key, another caller with the same key, rollback after a rejection, crash before commit, expiry. For registration also: a key older than the retention still returns the first user, and the existing concurrency test keeps passing. BFF tests cover the header and the status codes. Implemented for creating a user; expiry is not built yet (`docs/implementation-gaps.md`).
+PostgreSQL tests with Testcontainers for each operation with a key: repeated request, concurrent requests, different request with the same key, another caller with the same key, rollback after a rejection, crash before commit, expiry. BFF tests cover the header and the status codes.

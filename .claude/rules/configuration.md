@@ -1,15 +1,12 @@
 # Constants and configuration
+Rules: TECHNOLOGY-021, names: ARCHITECTURE-004.
 
-Decision: TECHNOLOGY-021 (`docs/adr/technology/021-constants-and-configuration.md`). The ADR has the full rules; this is the checklist.
-
-- Classify each value: domain constant, technical constant, application configuration or secret (Section 1).
-- No magic literals whose meaning is not obvious; no constants that only rename a value (`ONE = 1`). Trivial literals stay literals.
-- Constants live with their owner: a domain type first, then the single class that uses them. No global constants class or module. Cross-BC or BFF/core values only through published contracts (`api`, protobuf, OpenAPI).
-- Own configuration: an immutable `@ConfigurationProperties` record under `app.<bc|bff>.*` (shared library: `app.<library group>.*`), validated with Bean Validation, in `application` or `infrastructure`, never in `domain` or `api`.
-- Never `@Value` for configuration or `System.getenv`/`System.getProperty` in production code.
-- No defaults for secrets or environment endpoints: leave `${APP_<NAME>}` without a default so startup fails.
-- One `application.yml` per app. No new profiles or `application-<env>.yml`; `local` is the single developer-only exception and never runs in a deployed environment.
-- Every property is documented in the same change (record Javadoc, or a comment next to Spring keys in YAML; `.env.example` for local variables). No hand-written catalog.
-- The record's `@param` text becomes the metadata description: plain sentences, no `{@code}`. A module with its first record adds `annotationProcessor(platform(project(":platform")))` and `annotationProcessor(libs.spring.boot.configuration.processor)` and turns off incremental `compileJava` (as in `bff/gateway`; an incremental compile drops the descriptions), then relocks.
-- Secrets never in Git, images, logs or the frontend. Local secrets live in `.env`. A fake value a scanner flags goes into `.gitleaks.toml`; a real one is rotated first (TECHNOLOGY-022).
-- Frontend: no `environment.*.ts` per environment, no secrets, no copies of backend business rules.
+- No magic literals whose meaning is not obvious, and no constants that only rename a value.
+- A constant lives with its owner: a domain type first, then the single class that uses it. No global constants class. Another BC's rule is asked for through its `api`.
+- Own configuration: an immutable, validated `@ConfigurationProperties` record under `app.<bc|bff|library group>.*`, never in `domain` or `api`. Never `@Value` or `System.getenv`.
+- No default for a secret or an environment's endpoint: `${APP_<NAME>}` without default.
+- Document every property in the same change (record Javadoc, comment in YAML, `.env.example`).
+- A module with its first record adds `annotationProcessor(platform(project(":platform")))` and `annotationProcessor(libs.spring.boot.configuration.processor)`, then relocks.
+- One `application.yml` per app; `local` is the only profile and never deployed.
+- The product's name only in `backend/gradle.properties`. Keycloak only where TECHNOLOGY-007 allows it.
+- Web app: no `environment.*.ts`; values of the contract that a form repeats only in `limits.ts`.
