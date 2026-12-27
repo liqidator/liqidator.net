@@ -24,7 +24,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface EmailAddress {
 
-	/** As in the contracts; checked by ContractConventionTest. */
+	/** As in the contracts; checked by ContractLimitsTest. */
 	int MAX_LENGTH = 254;
 
 	String message() default "must be an email address";

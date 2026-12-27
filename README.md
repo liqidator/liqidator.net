@@ -29,9 +29,10 @@ Anyone can register with the "Register" link on the login page, and manage passk
    docker compose exec postgres psql -U postgres -d app -c "CREATE ROLE outbox LOGIN" -c "CREATE SCHEMA outbox AUTHORIZATION outbox"
    docker compose exec -e POSTGRES_USER=postgres postgres bash /docker-entrypoint-initdb.d/02-role-passwords.sh
    ```
-   **Existing local environment from before the neutral names** (variables in `.env` started with the product's name instead of `APP`): rename the variables in `.env`, then rename the database, before the first start:
+   **Existing local environment from before the neutral names** (variables in `.env` started with the product's name instead of `APP`): stop the app. Rename the variables in `.env`. Undelivered messages hold old class names and would stop all deliveries, so the first query below must return 0. If it does not, let the old version deliver them, or delete the rows of `outbox.outbox_record`; whoever waits for a code then asks for a new one. Rename the database before the first start:
    ```
    docker compose up -d --wait postgres
+   docker compose exec postgres psql -U postgres -d <old name> -c "SELECT count(*) FROM outbox.outbox_record"
    docker compose exec postgres psql -U postgres -c "ALTER DATABASE <old name> RENAME TO app"
    ```
    Then recreate Keycloak as described next. Its realm has a new name too, so everyone registers again; their old users stay in the database without a login.

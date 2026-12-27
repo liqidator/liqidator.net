@@ -31,7 +31,7 @@ The application uses DDD, hexagonal architecture, Spring Boot and Spring Modulit
 - Each BC has its own transaction manager, so every `@Transactional` names it. An unqualified one fails or binds the wrong BC.
 - No network call (gRPC, identity provider, HTTP, mail) inside a database transaction.
 - No transaction spans two BCs (TECHNOLOGY-014). Work across BCs uses module APIs or messages and is safe to repeat (ARCHITECTURE-009).
-- A use case with more than one write has its transaction at the application service. A single statement may keep it in the adapter.
+- A use case with more than one write has its transaction at the application service. A single statement may keep it in the adapter. A read-only query that needs a transaction uses `readOnly = true`.
 
 **Mapping and schema.**
 - Flyway owns the schema; Hibernate only validates it (`hbm2ddl.auto=validate`). Column lengths, nullability and constraints agree with the domain's validation.

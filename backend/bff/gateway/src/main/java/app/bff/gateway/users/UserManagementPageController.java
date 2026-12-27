@@ -29,8 +29,8 @@ class UserManagementPageController {
 	/** Required by actions whose repetition would do harm (ARCHITECTURE-016). */
 	static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
-	/** As in the contract; checked by ContractConventionTest. */
-	private static final int MAX_NAME_LENGTH = 100;
+	/** As in the contract; checked by ContractLimitsTest. */
+	static final int MAX_NAME_LENGTH = 100;
 
 	private final UsersClient users;
 
