@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
@@ -26,6 +26,6 @@ export const registrationGuard: CanActivateFn = () => {
         return memory.registered || router.createUrlTree(['/registration']);
       }),
       // After a 401 the interceptor has already started the login.
-      catchError((e: HttpErrorResponse) => of(e.status !== 401)),
+      catchError((e: HttpErrorResponse) => of(e.status !== HttpStatusCode.Unauthorized)),
     );
 };

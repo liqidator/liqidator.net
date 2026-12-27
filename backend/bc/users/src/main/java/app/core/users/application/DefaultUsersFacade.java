@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import app.core.users.api.ProposedProfile;
 import app.core.users.api.UserNotFoundException;
 import app.core.users.api.UserProfile;
 import app.core.users.api.UsersFacade;
@@ -50,6 +51,13 @@ class DefaultUsersFacade implements UsersFacade {
 					users.insert(user);
 					return user.id().toString();
 				}));
+	}
+
+	@Override
+	public ProposedProfile usable(ProposedProfile proposed) {
+		return new ProposedProfile(User.usableEmail(proposed.email()), User.usableName(proposed.firstName()),
+				User.usableName(proposed.lastName()),
+				User.usableDateOfBirth(proposed.dateOfBirth(), LocalDate.now(clock)));
 	}
 
 	@Override

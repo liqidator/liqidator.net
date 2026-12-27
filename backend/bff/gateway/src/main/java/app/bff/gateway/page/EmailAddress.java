@@ -18,11 +18,14 @@ import java.lang.annotation.Target;
 @Documented
 @Constraint(validatedBy = {})
 @ReportAsSingleViolation
-@Size(max = 254)
+@Size(max = EmailAddress.MAX_LENGTH)
 @Pattern(regexp = "[^@\\s]+@[^@\\s]+")
 @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface EmailAddress {
+
+	/** As in the contracts; checked by ContractConventionTest. */
+	int MAX_LENGTH = 254;
 
 	String message() default "must be an email address";
 

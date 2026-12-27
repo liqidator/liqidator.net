@@ -23,9 +23,7 @@ public final class ValidationProblem {
 	}
 
 	public static ProblemDetail malformed() {
-		var problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
-		problem.setTitle("The request is malformed");
-		return problem;
+		return Problems.of(HttpStatus.BAD_REQUEST, "The request is malformed");
 	}
 
 	/**

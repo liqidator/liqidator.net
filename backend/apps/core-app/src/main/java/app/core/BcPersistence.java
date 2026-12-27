@@ -18,6 +18,11 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
  */
 final class BcPersistence {
 
+	/** Pattern of a set value: anything but a placeholder that Spring left unresolved. */
+	static final String SET = "(?!\\$\\{).*";
+
+	static final String UNSET = "is not set: its environment variable is missing";
+
 	private BcPersistence() {
 	}
 

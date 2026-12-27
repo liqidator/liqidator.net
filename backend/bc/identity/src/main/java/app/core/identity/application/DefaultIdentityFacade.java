@@ -1,7 +1,6 @@
 package app.core.identity.application;
 
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -19,6 +18,7 @@ import app.core.identity.domain.model.PendingRegistration;
 import app.core.identity.domain.model.Profile;
 import app.core.identity.domain.model.VerificationCode;
 import app.core.identity.domain.repository.RegistrationRepository;
+import app.core.users.api.ProposedProfile;
 import app.core.users.api.UsersFacade;
 
 import org.springframework.stereotype.Service;
@@ -96,8 +96,8 @@ class DefaultIdentityFacade implements IdentityFacade {
 	@Override
 	public RegistrationState submitEmail(ExternalLogin login, String email) {
 		var account = account(login);
-		var entered = Profile.entered(email, login.firstName(), login.lastName(), login.dateOfBirth(),
-				LocalDate.now(clock));
+		var entered = profile(login, email)
+			.orElseThrow(() -> new IllegalArgumentException("email is missing or not an address"));
 		if (verifiedProfile(login).isPresent()) {
 			return completeLogin(login);
 		}
@@ -194,8 +194,16 @@ class DefaultIdentityFacade implements IdentityFacade {
 	}
 
 	private Optional<Profile> verifiedProfile(ExternalLogin login) {
-		return Profile.verified(login.email(), login.emailVerified(), login.firstName(), login.lastName(),
-				login.dateOfBirth(), LocalDate.now(clock));
+		return login.emailVerified() ? profile(login, login.email()) : Optional.empty();
+	}
+
+	/**
+	 * Takes over what Users accepts. An unusable name or date of birth is left out
+	 * instead of blocking the registration for good.
+	 */
+	private Optional<Profile> profile(ExternalLogin login, String email) {
+		var usable = users.usable(new ProposedProfile(email, login.firstName(), login.lastName(), login.dateOfBirth()));
+		return Profile.of(usable.email(), usable.firstName(), usable.lastName(), usable.dateOfBirth());
 	}
 
 }

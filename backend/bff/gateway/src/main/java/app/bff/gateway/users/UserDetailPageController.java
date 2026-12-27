@@ -46,7 +46,7 @@ class UserDetailPageController {
 	UserDetailDeleteRequestedResponse deleteRequested(@Valid @RequestBody UserDetailDeleteRequestedRequest request) {
 		users.delete(UUID.fromString(request.userId()));
 		return new UserDetailDeleteRequestedResponse(ActionStatus.COMPLETED, Refresh.NONE,
-				new Navigation("user-management", null));
+				Navigation.toUserManagement());
 	}
 
 	private static UUID uuid(String value) {

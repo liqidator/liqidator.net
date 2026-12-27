@@ -22,6 +22,9 @@ import org.springframework.util.StringUtils;
 @EnableConfigurationProperties(EmailProperties.class)
 class SmtpEmailSender implements EmailSender {
 
+	/** SMTP replies from here on are final; 4xx may be tried again (RFC 5321). */
+	private static final int PERMANENT_FAILURE = 500;
+
 	private final JavaMailSenderImpl mail;
 
 	private final EmailProperties properties;
@@ -67,7 +70,7 @@ class SmtpEmailSender implements EmailSender {
 			var rejected = causes(e).filter(SMTPAddressFailedException.class::isInstance)
 				.map(SMTPAddressFailedException.class::cast)
 				.findFirst();
-			if (rejected.isPresent() && rejected.get().getReturnCode() >= 500) {
+			if (rejected.isPresent() && rejected.get().getReturnCode() >= PERMANENT_FAILURE) {
 				throw new RecipientRejectedException(
 						"the mail server rejected the address with code " + rejected.get().getReturnCode());
 			}

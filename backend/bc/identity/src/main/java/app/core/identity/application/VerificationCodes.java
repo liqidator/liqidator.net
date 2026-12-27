@@ -31,13 +31,13 @@ class VerificationCodes {
 		this.clock = clock;
 	}
 
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	public void sendFirst(PendingRegistration registration, VerificationCode code) {
 		registrations.insertPending(registration);
 		publish(registration, code);
 	}
 
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	public void sendNext(PendingRegistration registration, VerificationCode code) {
 		registrations.replaceCode(registration);
 		publish(registration, code);

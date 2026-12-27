@@ -12,9 +12,11 @@ import app.core.notifications.application.EmailSender.RecipientRejectedException
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 
 @Service
+@EnableConfigurationProperties(NotificationsProperties.class)
 class DefaultNotificationsFacade implements NotificationsFacade {
 
 	private static final Logger LOG = LoggerFactory.getLogger(DefaultNotificationsFacade.class);
@@ -23,14 +25,18 @@ class DefaultNotificationsFacade implements NotificationsFacade {
 
 	private final EmailSender emails;
 
+	private final NotificationsProperties properties;
+
 	private final Clock clock;
 
 	private final Counter expired;
 
 	private final Counter rejected;
 
-	DefaultNotificationsFacade(EmailSender emails, Clock clock, MeterRegistry metrics) {
+	DefaultNotificationsFacade(EmailSender emails, NotificationsProperties properties, Clock clock,
+			MeterRegistry metrics) {
 		this.emails = emails;
+		this.properties = properties;
 		this.clock = clock;
 		this.expired = givenUp(metrics, "expired");
 		this.rejected = givenUp(metrics, "rejected");
@@ -63,7 +69,7 @@ class DefaultNotificationsFacade implements NotificationsFacade {
 			return;
 		}
 		try {
-			emails.send(command.recipient(), "Your Liqidator verification code", """
+			emails.send(command.recipient(), "Your %s verification code".formatted(properties.productName()), """
 					Your verification code is %s
 
 					Enter it on the registration page. It is valid until %s.

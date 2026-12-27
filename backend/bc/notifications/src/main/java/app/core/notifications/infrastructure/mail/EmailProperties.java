@@ -7,14 +7,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * How Notifications sends email (TECHNOLOGY-025), prefix
- * {@code app.notifications.email}. The mail server is configured with
- * {@code spring.mail.*}. Bound and validated once at startup; a change needs a restart.
+ * How Notifications sends email (TECHNOLOGY-025), prefix {@code app.notifications.email}.
+ * The mail server is configured with {@code spring.mail.*}. Bound and validated once at
+ * startup; a change needs a restart.
  *
  * @param from Sender address of every email, for example no-reply@example.com. Required.
  * The mail server must be allowed to send for its domain (SPF and DKIM), otherwise emails
- * are rejected or end up as spam. Not sensitive. Environment variable
- * APP_EMAIL_FROM.
+ * are rejected or end up as spam. Not sensitive. Environment variable APP_EMAIL_FROM.
  */
 @Validated
 @ConfigurationProperties("app.notifications.email")

@@ -6,10 +6,6 @@ dependencies {
  implementation(libs.spring.data.jpa)
  implementation(libs.spring.security.oauth2.jose)
  implementation(libs.hibernate.core)
- compileOnly(platform(project(":platform")))
- compileOnly(libs.lombok)
- annotationProcessor(platform(project(":platform")))
- annotationProcessor(libs.lombok)
  testImplementation(libs.spring.boot.test)
  testRuntimeOnly(libs.junit.launcher)
 }

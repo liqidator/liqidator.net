@@ -1,5 +1,7 @@
 package app.bff.gateway.security;
 
+import app.bff.gateway.IdentityProviderProperties;
+import app.bff.gateway.page.Problems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -51,14 +53,14 @@ class WebSecurityConfiguration {
 			.logout(l -> l.logoutSuccessHandler(logout))
 			.exceptionHandling(e -> e
 				.defaultAuthenticationEntryPointFor(
-						(req, res, ex) -> problem(res, HttpStatus.UNAUTHORIZED, "No valid session"),
+						(req, res, ex) -> problem(res, HttpStatus.UNAUTHORIZED, Problems.NO_SESSION),
 						PathPatternRequestMatcher.withDefaults().matcher("/api/**"))
 				// Without a session the CSRF check fails first; the caller must log in,
 				// not fix a header.
 				.accessDeniedHandler((req, res, ex) -> {
 					var who = SecurityContextHolder.getContext().getAuthentication();
 					if (who == null || who instanceof AnonymousAuthenticationToken) {
-						problem(res, HttpStatus.UNAUTHORIZED, "No valid session");
+						problem(res, HttpStatus.UNAUTHORIZED, Problems.NO_SESSION);
 					}
 					else {
 						problem(res, HttpStatus.FORBIDDEN, "Forbidden");
@@ -82,14 +84,15 @@ class WebSecurityConfiguration {
 
 	/**
 	 * TECHNOLOGY-021: fail at startup, not at the first login. Spring keeps an unset
-	 * {@code ${APP_BFF_CLIENT_SECRET}} as literal text, so that is rejected too.
-	 * The message never contains the value.
+	 * {@code ${APP_BFF_CLIENT_SECRET}} as literal text, so that is rejected too. The
+	 * message never contains the value.
 	 */
 	private static void requireClientSecret(ClientRegistrationRepository registrations) {
-		var secret = registrations.findByRegistrationId("keycloak").getClientSecret();
+		var secret = registrations.findByRegistrationId(IdentityProviderProperties.REGISTRATION_ID).getClientSecret();
 		if (!StringUtils.hasText(secret) || secret.startsWith("${")) {
-			throw new IllegalStateException("spring.security.oauth2.client.registration.keycloak.client-secret "
-					+ "is not set: environment variable APP_BFF_CLIENT_SECRET is missing or empty");
+			throw new IllegalStateException("spring.security.oauth2.client.registration."
+					+ IdentityProviderProperties.REGISTRATION_ID
+					+ ".client-secret is not set: environment variable APP_BFF_CLIENT_SECRET is missing or empty");
 		}
 	}
 

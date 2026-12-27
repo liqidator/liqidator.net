@@ -36,6 +36,13 @@ public interface UsersFacade {
 			LocalDate dateOfBirth);
 
 	/**
+	 * What {@link #register} would take of these values today: usable ones without
+	 * surrounding spaces, and null for every other. For callers that must not fail
+	 * because of a bad name or date. Reads and changes nothing.
+	 */
+	ProposedProfile usable(ProposedProfile proposed);
+
+	/**
 	 * The user's profile, or empty when the id is unknown or the user has been deleted
 	 * (BUSINESS/USERS-004).
 	 */

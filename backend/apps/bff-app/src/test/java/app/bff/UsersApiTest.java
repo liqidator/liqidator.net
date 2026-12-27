@@ -349,7 +349,7 @@ class UsersApiTest extends BffTestSupport {
 	}
 
 	@Test
-	void logoutEndsSessionAndRedirectsToKeycloakEndSession() throws Exception {
+	void logoutEndsSessionAndRedirectsToTheProvidersEndSession() throws Exception {
 		var session = session(login(), registrations, false);
 		mvc.perform(writing(post("/logout")).session(session).with(authentication(login())))
 			.andExpect(status().isFound())
@@ -362,7 +362,7 @@ class UsersApiTest extends BffTestSupport {
 
 	@Test
 	void loginStartRedirectsToTheIdentityProvider() throws Exception {
-		mvc.perform(get("/oauth2/authorization/keycloak"))
+		mvc.perform(get("/oauth2/authorization/oidc"))
 			.andExpect(status().isFound())
 			.andExpect(header().string("Location", org.hamcrest.Matchers.startsWith(OIDC.issuer() + "/authorize")));
 		assertThat(URI.create(OIDC.issuer()).getPath()).isEqualTo("/realms/test");

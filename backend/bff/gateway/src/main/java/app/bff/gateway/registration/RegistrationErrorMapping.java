@@ -2,6 +2,7 @@ package app.bff.gateway.registration;
 
 import io.grpc.StatusRuntimeException;
 import app.bff.gateway.core.SessionExpiredException;
+import app.bff.gateway.page.Problems;
 import app.bff.gateway.page.ValidationProblem;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -17,11 +18,11 @@ class RegistrationErrorMapping {
 	@ExceptionHandler(StatusRuntimeException.class)
 	ProblemDetail grpc(StatusRuntimeException e) {
 		return switch (e.getStatus().getCode()) {
-			case ABORTED -> business("The registration is still running", "requestInProgress");
-			case DEADLINE_EXCEEDED -> problem(HttpStatus.GATEWAY_TIMEOUT, "The core did not answer in time");
+			case ABORTED -> Problems.requestInProgress("The registration is still running");
+			case DEADLINE_EXCEEDED -> Problems.coreTimeout();
 			// UNAUTHENTICATED included, as for the users pages: a 401 would loop the
 			// login.
-			default -> problem(HttpStatus.BAD_GATEWAY, "The core failed or refused the call");
+			default -> Problems.coreFailed();
 		};
 	}
 
@@ -50,24 +51,16 @@ class RegistrationErrorMapping {
 
 	@ExceptionHandler(UnknownStateException.class)
 	ProblemDetail unknownState(UnknownStateException e) {
-		return problem(HttpStatus.BAD_GATEWAY, "The core failed or refused the call");
+		return Problems.coreFailed();
 	}
 
 	@ExceptionHandler(SessionExpiredException.class)
 	ProblemDetail sessionExpired(SessionExpiredException e) {
-		return problem(HttpStatus.UNAUTHORIZED, "No valid session");
+		return Problems.noSession();
 	}
 
 	private static ProblemDetail business(String title, String code) {
-		var problem = problem(HttpStatus.CONFLICT, title);
-		problem.setProperty("code", code);
-		return problem;
-	}
-
-	private static ProblemDetail problem(HttpStatus status, String title) {
-		var problem = ProblemDetail.forStatus(status);
-		problem.setTitle(title);
-		return problem;
+		return Problems.business(HttpStatus.CONFLICT, title, code);
 	}
 
 }

@@ -17,9 +17,9 @@ class ClientSecretStartupTest extends BffTestSupport {
 	void missingClientSecretStopsStartup(String secret) {
 		// Command-line arguments, because default properties rank below application.yml.
 		assertThatThrownBy(() -> new SpringApplicationBuilder(BffApplication.class)
-			.run("--server.port=0", "--spring.security.oauth2.client.provider.keycloak.issuer-uri=" + OIDC.issuer(),
+			.run("--server.port=0", "--spring.security.oauth2.client.provider.oidc.issuer-uri=" + OIDC.issuer(),
 					"--spring.grpc.client.channel.core.target=static://localhost:" + CORE.port(),
-					"--spring.security.oauth2.client.registration.keycloak.client-secret=" + secret)
+					"--spring.security.oauth2.client.registration.oidc.client-secret=" + secret)
 			.close()).rootCause().hasMessageContaining("APP_BFF_CLIENT_SECRET is missing or empty");
 	}
 

@@ -314,7 +314,7 @@
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://localhost:4200/login/oauth2/code/keycloak"],
+      "redirectUris": ["http://localhost:4200/login/oauth2/code/oidc"],
       "webOrigins": [],
       "attributes": { "post.logout.redirect.uris": "http://localhost:4200/" },
       "protocolMappers": [

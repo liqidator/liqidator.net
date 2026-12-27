@@ -57,6 +57,12 @@ public class ChooseLoginMethods implements RequiredActionProvider, RequiredActio
 
 	private static final String NEW_PASSWORD = "app.new-password";
 
+	/** Attribute of {@code footer.ftl}. */
+	private static final String BACK_BUTTON = "chooseAnotherWay";
+
+	/** Keeps a used link blocked a little longer than it is valid on any server. */
+	private static final int CLOCK_DIFFERENCE_SECONDS = 60;
+
 	static void startRecovery(AuthenticationFlowContext context) {
 		var session = context.getAuthenticationSession();
 		var ids = LoginMethods.passkeys(context.getUser())
@@ -204,7 +210,7 @@ public class ChooseLoginMethods implements RequiredActionProvider, RequiredActio
 		var link = session.getAuthNote(AuthenticationManager.INVALIDATE_ACTION_TOKEN);
 		if (link != null) {
 			var secondsLeft = DefaultActionTokenKey.from(link).getExp() - Time.currentTime();
-			context.getSession().revokedTokens().put(link, Math.max(1, secondsLeft + 60));
+			context.getSession().revokedTokens().put(link, Math.max(1, secondsLeft + CLOCK_DIFFERENCE_SECONDS));
 			session.removeAuthNote(AuthenticationManager.INVALIDATE_ACTION_TOKEN);
 		}
 	}
@@ -215,7 +221,7 @@ public class ChooseLoginMethods implements RequiredActionProvider, RequiredActio
 
 	/** Read by {@code footer.ftl}, so that Keycloak's own pages need no copy. */
 	private static void showBackButton(RequiredActionContext context) {
-		context.form().setAttribute("chooseAnotherWay", true);
+		context.form().setAttribute(BACK_BUTTON, true);
 	}
 
 	private static void showChoice(RequiredActionContext context) {
@@ -226,7 +232,7 @@ public class ChooseLoginMethods implements RequiredActionProvider, RequiredActio
 			.map(passkey -> new Passkey(passkey.getId(), passkey.getUserLabel(), old.contains(passkey.getId())))
 			.toList();
 		context.challenge(context.form()
-			.setAttribute("chooseAnotherWay", false)
+			.setAttribute(BACK_BUTTON, false)
 			.setAttribute("passkeys", passkeys)
 			.setAttribute("hasPassword", LoginMethods.hasPassword(context.getUser()))
 			.setAttribute("recovery", isRecovery(context))

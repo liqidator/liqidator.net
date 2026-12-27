@@ -11,9 +11,11 @@ import java.util.regex.Pattern;
 /** The six digits that prove an email address belongs to the person who entered it. */
 public record VerificationCode(String value) {
 
-	private static final Pattern SIX_DIGITS = Pattern.compile("[0-9]{6}");
+	private static final int DIGITS = 6;
 
-	private static final int POSSIBLE_CODES = 1_000_000;
+	private static final Pattern FORMAT = Pattern.compile("[0-9]{" + DIGITS + "}");
+
+	private static final int POSSIBLE_CODES = (int) Math.pow(10, DIGITS);
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -21,13 +23,13 @@ public record VerificationCode(String value) {
 	 * @throws IllegalArgumentException if this is not six digits
 	 */
 	public VerificationCode {
-		if (value == null || !SIX_DIGITS.matcher(value).matches()) {
+		if (value == null || !FORMAT.matcher(value).matches()) {
 			throw new IllegalArgumentException("the code is not six digits");
 		}
 	}
 
 	public static VerificationCode random() {
-		return new VerificationCode("%06d".formatted(RANDOM.nextInt(POSSIBLE_CODES)));
+		return new VerificationCode(("%0" + DIGITS + "d").formatted(RANDOM.nextInt(POSSIBLE_CODES)));
 	}
 
 	/**

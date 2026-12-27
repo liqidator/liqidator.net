@@ -19,9 +19,11 @@ import org.keycloak.models.KeycloakSession;
 public class LastPasskeyGuard extends WebAuthnPasswordlessCredentialProviderFactory {
 
 	/** Above Keycloak's own provider, which has the same id. */
+	private static final int ORDER = 100;
+
 	@Override
 	public int order() {
-		return 100;
+		return ORDER;
 	}
 
 	@Override

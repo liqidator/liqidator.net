@@ -25,7 +25,9 @@ import app.core.identity.api.RegistrationRefusedException;
 import app.shared.idempotency.RequestInProgressException;
 
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.stereotype.Component;
 
 /**
@@ -133,11 +135,13 @@ class IdentityGrpcService extends IdentityServiceGrpc.IdentityServiceImplBase {
 	private static ExternalLogin login() {
 		var authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication != null && authentication.getPrincipal() instanceof Jwt token
-				&& hasText(token.getClaimAsString("iss")) && hasText(token.getSubject())) {
-			return new ExternalLogin(token.getClaimAsString("iss"), token.getSubject(), token.getClaimAsString("email"),
-					Boolean.TRUE.equals(token.getClaimAsBoolean("email_verified")),
-					token.getClaimAsString("given_name"), token.getClaimAsString("family_name"),
-					date(token.getClaimAsString("birthdate")));
+				&& hasText(token.getClaimAsString(JwtClaimNames.ISS)) && hasText(token.getSubject())) {
+			return new ExternalLogin(token.getClaimAsString(JwtClaimNames.ISS), token.getSubject(),
+					token.getClaimAsString(StandardClaimNames.EMAIL),
+					Boolean.TRUE.equals(token.getClaimAsBoolean(StandardClaimNames.EMAIL_VERIFIED)),
+					token.getClaimAsString(StandardClaimNames.GIVEN_NAME),
+					token.getClaimAsString(StandardClaimNames.FAMILY_NAME),
+					date(token.getClaimAsString(StandardClaimNames.BIRTHDATE)));
 		}
 		throw Status.UNAUTHENTICATED.withDescription("the access token names no user").asRuntimeException();
 	}

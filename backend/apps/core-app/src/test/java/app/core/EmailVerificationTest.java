@@ -232,7 +232,7 @@ class EmailVerificationTest extends UsersDatabaseTest {
 			.filter(type -> type.getDirectDependenciesFromSelf()
 				.stream()
 				.anyMatch(dependency -> dependency.getTargetClass().isEquivalentTo(MessagePublisher.class)))
-			.map(type -> type.getPackageName().split("[.]")[4])
+			.map(type -> type.getPackageName().split("[.]")[2])
 			.collect(Collectors.toSet());
 
 		assertThat(publishingBcs).extracting(PublishingBc::name).containsExactlyInAnyOrderElementsOf(publishers);

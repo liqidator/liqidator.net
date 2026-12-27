@@ -45,7 +45,7 @@ class KeycloakTest {
 
 	private static final String APP = "http://localhost:4200/";
 
-	private static final String CALLBACK = APP + "login/oauth2/code/keycloak";
+	private static final String CALLBACK = APP + "login/oauth2/code/oidc";
 
 	private static final String SECRET = "test-client-secret";
 
@@ -624,8 +624,8 @@ class KeycloakTest {
 	}
 
 	private static int refresh(String token) {
-		return form("app", Map.of("grant_type", "refresh_token", "refresh_token", token, "client_id",
-				"bff", "client_secret", SECRET))
+		return form("app", Map.of("grant_type", "refresh_token", "refresh_token", token, "client_id", "bff",
+				"client_secret", SECRET))
 			.statusCode();
 	}
 

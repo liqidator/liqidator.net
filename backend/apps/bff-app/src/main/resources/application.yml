@@ -26,14 +26,14 @@ spring:
     oauth2:
       client:
         registration:
-          # Registration id `keycloak` is used in code (CoreCalls) and in the login and callback URLs: renaming it is
+          # Registration id `oidc` is used in code (IdentityProviderProperties) and in the login and callback URLs: renaming it is
           # a code change. The login uses the OIDC authorization code flow (ARCHITECTURE-012); provider, scope and
           # grant type are fixed by that decision and the same in every environment.
-          keycloak:
-            provider: keycloak
+          oidc:
+            provider: oidc
             # Client id of the BFF at the identity provider (`bff` in infra/keycloak/realm.json).
             # Must match the provider's client; change it only with the provider's setup. Not secret. Env
-            # SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENTID.
+            # SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENTID.
             client-id: bff
             # Secret of that client. Supply it from a secret store, never commit it. A missing or empty value stops
             # the startup (WebSecurityConfiguration); it must not start with ${, which is read as an unset variable.
@@ -43,10 +43,10 @@ spring:
             scope: openid
             authorization-grant-type: authorization_code
             # Spring fills in {baseUrl} from the request. The provider's client must allow
-            # <public origin>/login/oauth2/code/keycloak, and behind a proxy the BFF must see the public origin.
+            # <public origin>/login/oauth2/code/oidc, and behind a proxy the BFF must see the public origin.
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
         provider:
-          keycloak:
+          oidc:
             # OIDC issuer for the login, e.g. https://idp.example/realms/app; the core reads the same variable
             # and must be given the same issuer. The BFF reads the provider's discovery document at startup, so the
             # provider must be reachable then. Not secret. Env APP_OIDC_ISSUER_URI.
@@ -62,3 +62,9 @@ spring:
           ssl:
             # TLS to the core (TECHNOLOGY-018); the BFF must trust the core's certificate. Off only in `local`.
             enabled: true
+app:
+  bff:
+    # The only setting that depends on the product used as identity provider (TECHNOLOGY-007); documented in
+    # IdentityProviderProperties. This is the page of Keycloak's account console.
+    identity-provider:
+      account-security-path: /account/account-security/signing-in

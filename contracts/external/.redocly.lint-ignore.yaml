@@ -3,5 +3,5 @@
 users-v1.yaml:
   # Reviewed exception: login and logout are browser redirects (302) by design, they have no 2xx response.
   operation-2xx-response:
-    - '#/paths/~1oauth2~1authorization~1keycloak/get/responses'
+    - '#/paths/~1oauth2~1authorization~1oidc/get/responses'
     - '#/paths/~1logout/post/responses'

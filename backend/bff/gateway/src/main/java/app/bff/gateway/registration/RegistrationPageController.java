@@ -99,7 +99,7 @@ class RegistrationPageController {
 
 	/** Null if the person is not registered yet: the reloaded page then says why. */
 	private static Navigation nextPage(RegistrationState state) {
-		return State.of(state) == State.REGISTERED ? new Navigation("user-management", null) : null;
+		return State.of(state) == State.REGISTERED ? Navigation.toUserManagement() : null;
 	}
 
 	private static Refresh refresh(Navigation next) {

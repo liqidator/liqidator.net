@@ -1,5 +1,7 @@
 package app.bff.gateway.account;
 
+import app.bff.gateway.IdentityProviderProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,16 +13,16 @@ import org.springframework.web.bind.annotation.RestController;
  * its page is.
  */
 @RestController
+@EnableConfigurationProperties(IdentityProviderProperties.class)
 @RequestMapping("/api/identity/v1/pages/account-security")
 class AccountSecurityPageController {
 
-	/** Below the issuer; a page of Keycloak's account console. */
-	private static final String KEYCLOAK_PAGE = "/account/account-security/signing-in";
-
 	private final String url;
 
-	AccountSecurityPageController(ClientRegistrationRepository registrations) {
-		this.url = registrations.findByRegistrationId("keycloak").getProviderDetails().getIssuerUri() + KEYCLOAK_PAGE;
+	AccountSecurityPageController(ClientRegistrationRepository registrations, IdentityProviderProperties provider) {
+		this.url = registrations.findByRegistrationId(IdentityProviderProperties.REGISTRATION_ID)
+			.getProviderDetails()
+			.getIssuerUri() + provider.accountSecurityPath();
 	}
 
 	record AccountSecurityPageResponse(String url) {

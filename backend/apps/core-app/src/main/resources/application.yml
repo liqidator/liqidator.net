@@ -1,6 +1,9 @@
 # Core deployment contract (TECHNOLOGY-021). ${APP_*} values are required, have no default and differ per
 # environment; a missing one stops the startup. Every change needs a restart. Plaintext gRPC exists only in the `local` profile (application-local.yml).
 spring:
+  # The name of the product; its only source is backend/gradle.properties.
+  config:
+    import: classpath:product.properties
   # Mail server for all emails (TECHNOLOGY-025), used by Notifications. Startup fails without host or port; it does not
   # connect, so an unreachable server shows up as retried messages, not as a failed start.
   mail:
@@ -34,7 +37,7 @@ spring:
         # server certificate and key; TECHNOLOGY-018. The name is not secret, the bundle's key is. The BFF must trust
         # the certificate. Env APP_GRPC_SSL_BUNDLE.
         bundle: ${APP_GRPC_SSL_BUNDLE}
-      # ARCHITECTURE-012: no unauthenticated gRPC service. Health probes are decided in Phase 7. Both stay off in
+      # ARCHITECTURE-012: no unauthenticated gRPC service. Health probes are not decided yet. Both stay off in
       # every environment; turning one on exposes an unauthenticated service and needs an architecture decision.
       reflection:
         enabled: false
@@ -128,8 +131,9 @@ app:
       jdbc-url: ${APP_IDENTITY_DB_URL}
       username: ${APP_IDENTITY_DB_USERNAME}
       password: ${APP_IDENTITY_DB_PASSWORD}
-  # Sender of all emails: EmailProperties of the Notifications BC.
+  # NotificationsProperties and EmailProperties (the sender of all emails) of the Notifications BC.
   notifications:
+    product-name: ${product.name}
     email:
       from: ${APP_EMAIL_FROM}
   # Role and schema `outbox` from db/provision.sql, in the same database as the BCs: OutboxDataSourceProperties of the

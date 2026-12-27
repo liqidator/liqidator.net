@@ -171,7 +171,7 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
-  /oauth2/authorization/keycloak:
+  /oauth2/authorization/oidc:
     get:
       tags: [session]
       operationId: login
@@ -405,7 +405,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Unauthenticated:
-      description: No valid session. The SPA navigates to `/oauth2/authorization/keycloak`.
+      description: No valid session. The SPA navigates to `/oauth2/authorization/oidc`.
       content:
         application/problem+json:
           schema:

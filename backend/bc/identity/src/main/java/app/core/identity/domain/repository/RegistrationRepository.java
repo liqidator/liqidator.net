@@ -20,31 +20,31 @@ public interface RegistrationRepository {
 
 	/**
 	 * Saves the first registration of an account.
-	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException
-	 * if the account has one already, or is linked
+	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException if the
+	 * account has one already, or is linked
 	 */
 	void insertPending(PendingRegistration registration);
 
 	/**
 	 * Saves a registration with a new code.
-	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException
-	 * if it was changed since it was read
+	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException if it
+	 * was changed since it was read
 	 */
 	void replaceCode(PendingRegistration registration);
 
 	/**
 	 * Counts one attempt for the code of this registration before it is checked, so that
 	 * parallel attempts cannot exceed the limit.
-	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException
-	 * if the code is used up or replaced
+	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException if the
+	 * code is used up or replaced
 	 */
 	void countAttempt(PendingRegistration registration);
 
 	/**
 	 * Saves that the email is verified.
 	 * @param before the registration with the code it was read with
-	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException
-	 * if that code was replaced or the email is verified already
+	 * @throws app.core.identity.domain.exception.ConcurrentRegistrationException if that
+	 * code was replaced or the email is verified already
 	 */
 	void markVerified(PendingRegistration before, PendingRegistration verified);
 

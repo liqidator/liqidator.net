@@ -3,6 +3,7 @@ package app.core.identity.infrastructure.persistence.jpa;
 import java.util.Optional;
 import java.util.UUID;
 
+import app.core.identity.application.IdentityTransactions;
 import app.core.identity.domain.model.Profile;
 import app.core.identity.domain.model.SentCode;
 
@@ -22,7 +23,7 @@ interface PendingRegistrationJpaRepository extends JpaRepository<PendingRegistra
 	Optional<PendingRegistrationJpaEntity> findByIssuerAndSubject(String issuer, String subject);
 
 	@Modifying
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	@Query("""
 			update PendingRegistrationJpaEntity p set p.email = :#{#profile.email}, p.firstName = :#{#profile.firstName},
 			p.lastName = :#{#profile.lastName}, p.dateOfBirth = :#{#profile.dateOfBirth},
@@ -34,14 +35,14 @@ interface PendingRegistrationJpaRepository extends JpaRepository<PendingRegistra
 			@Param("code") SentCode code);
 
 	@Modifying
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	@Query("""
 			update PendingRegistrationJpaEntity p set p.codeAttempts = p.codeAttempts + 1, p.version = p.version + 1
 			where p.id = :id and p.codeHash = :hash and p.codeAttempts < :max""")
 	int countAttempt(@Param("id") UUID id, @Param("hash") String hash, @Param("max") int max);
 
 	@Modifying
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	@Query("""
 			update PendingRegistrationJpaEntity p set p.email = :#{#profile.email}, p.firstName = :#{#profile.firstName},
 			p.lastName = :#{#profile.lastName}, p.dateOfBirth = :#{#profile.dateOfBirth},
@@ -51,7 +52,7 @@ interface PendingRegistrationJpaRepository extends JpaRepository<PendingRegistra
 	int markVerified(@Param("id") UUID id, @Param("hash") String hash, @Param("profile") Profile profile);
 
 	@Modifying
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	@Query("delete from PendingRegistrationJpaEntity p where p.id = :id")
 	int remove(@Param("id") UUID id);
 

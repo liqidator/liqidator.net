@@ -27,6 +27,13 @@ import org.springframework.data.domain.Persistable;
 @Table(name = "pending_registration")
 class PendingRegistrationJpaEntity implements Persistable<UUID> {
 
+	// Column sizes of V1__create_registration.sql and V2__add_verification_code.sql.
+	private static final int EMAIL_LENGTH = 254;
+
+	private static final int NAME_LENGTH = 100;
+
+	private static final int CODE_HASH_LENGTH = 64;
+
 	@Id
 	private UUID id;
 
@@ -39,20 +46,20 @@ class PendingRegistrationJpaEntity implements Persistable<UUID> {
 	@Column(name = "idempotency_key", nullable = false, updatable = false)
 	private UUID idempotencyKey;
 
-	@Column(nullable = false, length = 254)
+	@Column(nullable = false, length = EMAIL_LENGTH)
 	private String email;
 
-	@Column(name = "first_name", length = 100)
+	@Column(name = "first_name", length = NAME_LENGTH)
 	private String firstName;
 
-	@Column(name = "last_name", length = 100)
+	@Column(name = "last_name", length = NAME_LENGTH)
 	private String lastName;
 
 	@Column(name = "date_of_birth")
 	private LocalDate dateOfBirth;
 
 	/** Null, like the other columns of the code, once the email is verified. */
-	@Column(name = "code_hash", length = 64)
+	@Column(name = "code_hash", length = CODE_HASH_LENGTH)
 	private String codeHash;
 
 	@Column(name = "code_valid_until")

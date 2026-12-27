@@ -136,8 +136,8 @@ class MetricsTest {
 		try (var core = start("http://localhost:1/v1/metrics")) {
 			await(() -> output.toString().contains("Failed to publish metrics"));
 			core.getBean(IdentityFacade.class)
-				.submitEmail(new ExternalLogin("https://issuer.test/realms/app", UUID.randomUUID().toString(),
-						null, false, "Ada", "Lovelace", null), email);
+				.submitEmail(new ExternalLogin("https://issuer.test/realms/app", UUID.randomUUID().toString(), null,
+						false, "Ada", "Lovelace", null), email);
 			await(() -> http(UsersDatabaseTest.MAILPIT, 8025, "GET",
 					"/api/v1/search?query=" + encode("to:\"" + email + "\""), "")
 				.contains(email));

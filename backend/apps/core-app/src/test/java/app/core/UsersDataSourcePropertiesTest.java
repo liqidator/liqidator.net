@@ -44,8 +44,7 @@ class UsersDataSourcePropertiesTest {
 	@Test
 	void unsetEnvironmentVariableStopsStartup() {
 		runner
-			.withPropertyValues(URL, USERNAME,
-					"app.users.datasource.password=${APP_USERS_DB_PASSWORD_NOT_SET_IN_TEST}")
+			.withPropertyValues(URL, USERNAME, "app.users.datasource.password=${APP_USERS_DB_PASSWORD_NOT_SET_IN_TEST}")
 			.run(context -> assertThat(context).hasFailed()
 				.getFailure()
 				.rootCause()

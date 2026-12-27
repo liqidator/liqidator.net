@@ -39,6 +39,9 @@ subprojects {
             add("testImplementation", platform(project(":platform")))
         }
         tasks.withType<Test>().configureEach { useJUnitPlatform() }
+        // The configuration processor reads descriptions from Javadoc in the source. An incremental compile hands it an
+        // unchanged properties record as bytecode, which drops them (ConfigurationMetadataTest), so compile fully.
+        tasks.named<JavaCompile>("compileJava") { options.isIncremental = false }
     }
 }
 
@@ -144,7 +147,7 @@ val verifyPackageLayout = tasks.register("verifyPackageLayout") {
 }
 tasks.named("check") { dependsOn(verifyPackageLayout) }
 
-// TECHNOLOGY-019 / .claude/rules/lombok.md: prohibited Lombok usage. Lombok annotations have source retention, so this scans sources, not bytecode.
+// TECHNOLOGY-019: prohibited Lombok usage. Lombok annotations have source retention, so this scans sources, not bytecode.
 // shortcut: regex on source text (no comment/string parsing, fully qualified names not caught outside imports); upgrade if false hits or misses appear
 val verifyLombokUsage = tasks.register("verifyLombokUsage") {
     group = "verification"
@@ -168,6 +171,28 @@ val verifyLombokUsage = tasks.register("verifyLombokUsage") {
     }
 }
 tasks.named("check") { dependsOn(verifyLombokUsage) }
+
+// ARCHITECTURE-004: the name people see is written in gradle.properties only, so that renaming the product is one edit.
+val verifyProductName = tasks.register("verifyProductName") {
+    group = "verification"
+    notCompatibleWithConfigurationCache("runs git")
+    val name = providers.gradleProperty("productName").get()
+    val repo = rootDir.parentFile
+    doLast {
+        // Finished plans and reviews keep the words of their time.
+        val process = ProcessBuilder("git", "-C", repo.path, "grep", "--untracked", "-nIiF", name, "--", ".", ":!backend/gradle.properties",
+            ":!docs/superpowers", ":!.claude/reviews", ":!.claude/retired",
+            ":!contracts/integration/proto/buf.yaml") // until its reviewed exception is deleted
+            .redirectErrorStream(true).start()
+        val found = process.inputStream.bufferedReader().readText()
+        when (process.waitFor()) {
+            0 -> throw GradleException("The product's name belongs only into gradle.properties (ARCHITECTURE-004):\n$found")
+            1 -> Unit // no match
+            else -> throw GradleException("git grep failed:\n$found")
+        }
+    }
+}
+tasks.named("check") { dependsOn(verifyProductName) }
 
 // TECHNOLOGY-008, ARCHITECTURE-011: buf lint and breaking-change check of the proto contracts against main.
 // buf 1.76.0, pinned by digest; needs Docker. Repo mounted read-only.

@@ -7,8 +7,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * How the BFF calls the core over gRPC (prefix {@code app.bff.core}). Bound and
- * validated once at startup: an invalid value stops the BFF, and a change needs a restart
+ * How the BFF calls the core over gRPC (prefix {@code app.bff.core}). Bound and validated
+ * once at startup: an invalid value stops the BFF, and a change needs a restart
  * (TECHNOLOGY-021).
  *
  * <p>

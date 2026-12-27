@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { navigateTo } from '../page-navigation';
@@ -47,8 +47,8 @@ export class UserDetailComponent implements OnInit {
     this.api.userDetailPage(this.id()).subscribe({
       next: (u) => this.user.set(u),
       error: (e: HttpErrorResponse) => {
-        if (e.status === 404 || e.status === 400) this.notFound.set(true);
-        else if (e.status !== 401) this.error.set(true);
+        if (e.status === HttpStatusCode.NotFound || e.status === HttpStatusCode.BadRequest) this.notFound.set(true);
+        else if (e.status !== HttpStatusCode.Unauthorized) this.error.set(true);
       },
     });
   }
@@ -65,8 +65,8 @@ export class UserDetailComponent implements OnInit {
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
-        if (e.status === 404) this.notFound.set(true);
-        else if (e.status !== 401) this.error.set(true);
+        if (e.status === HttpStatusCode.NotFound) this.notFound.set(true);
+        else if (e.status !== HttpStatusCode.Unauthorized) this.error.set(true);
       },
     });
   }

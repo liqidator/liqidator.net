@@ -21,13 +21,13 @@ class UserJpaEntity implements Persistable<UUID> {
 	@Id
 	private UUID id;
 
-	@Column(nullable = false, length = 254)
+	@Column(nullable = false, length = User.MAX_EMAIL_LENGTH)
 	private String email;
 
-	@Column(name = "first_name", length = 100)
+	@Column(name = "first_name", length = User.MAX_NAME_LENGTH)
 	private String firstName;
 
-	@Column(name = "last_name", length = 100)
+	@Column(name = "last_name", length = User.MAX_NAME_LENGTH)
 	private String lastName;
 
 	@Column(name = "date_of_birth")

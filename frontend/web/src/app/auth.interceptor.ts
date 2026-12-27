@@ -1,8 +1,8 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpStatusCode } from '@angular/common/http';
 import { InjectionToken, inject } from '@angular/core';
 import { tap } from 'rxjs';
 
-export const LOGIN_URL = '/oauth2/authorization/keycloak';
+export const LOGIN_URL = '/oauth2/authorization/oidc';
 
 /** Navigates the browser; replaced in tests. */
 export const NAVIGATE = new InjectionToken<(url: string) => void>('NAVIGATE', {
@@ -15,7 +15,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     tap({
       error: (e) => {
-        if (e instanceof HttpErrorResponse && e.status === 401) navigate(LOGIN_URL);
+        if (e instanceof HttpErrorResponse && e.status === HttpStatusCode.Unauthorized) navigate(LOGIN_URL);
       },
     }),
   );

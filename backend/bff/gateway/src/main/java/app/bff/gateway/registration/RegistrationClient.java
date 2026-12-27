@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 
 /** The BFF's side of the Identity contract. */
 @Component
-@ImportGrpcClients(target = "core", types = IdentityServiceBlockingStub.class)
+@ImportGrpcClients(target = CoreCalls.CHANNEL, types = IdentityServiceBlockingStub.class)
 class RegistrationClient {
 
 	private final IdentityServiceBlockingStub stub;

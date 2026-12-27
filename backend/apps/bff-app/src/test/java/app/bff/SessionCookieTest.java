@@ -20,8 +20,8 @@ class SessionCookieTest extends BffTestSupport {
 	@Test
 	void sessionCookieIsHttpOnlySecureSameSiteLax() throws Exception {
 		var response = HttpClient.newHttpClient()
-			.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/oauth2/authorization/keycloak"))
-				.build(), HttpResponse.BodyHandlers.discarding());
+			.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/oauth2/authorization/oidc")).build(),
+					HttpResponse.BodyHandlers.discarding());
 		assertThat(response.headers().allValues("Set-Cookie")).filteredOn(c -> c.startsWith("JSESSIONID="))
 			.singleElement()
 			.satisfies(c -> assertThat(c).containsIgnoringCase("HttpOnly")

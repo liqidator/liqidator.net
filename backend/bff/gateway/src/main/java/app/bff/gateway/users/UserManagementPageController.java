@@ -5,7 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import app.bff.gateway.page.ActionStatus;
 import app.bff.gateway.page.EmailAddress;
@@ -30,6 +29,9 @@ class UserManagementPageController {
 	/** Required by actions whose repetition would do harm (ARCHITECTURE-016). */
 	static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
+	/** As in the contract; checked by ContractConventionTest. */
+	private static final int MAX_NAME_LENGTH = 100;
+
 	private final UsersClient users;
 
 	UserManagementPageController(UsersClient users) {
@@ -43,8 +45,8 @@ class UserManagementPageController {
 	record UserManagementPageResponse(List<UserSummary> users) {
 	}
 
-	record UserManagementUserSubmittedRequest(@NotNull @EmailAddress String email, @Size(max = 100) String firstName,
-			@Size(max = 100) String lastName) {
+	record UserManagementUserSubmittedRequest(@NotNull @EmailAddress String email,
+			@Size(max = MAX_NAME_LENGTH) String firstName, @Size(max = MAX_NAME_LENGTH) String lastName) {
 	}
 
 	record UserManagementUserSubmittedResponse(ActionStatus status, Refresh refresh, Navigation navigation) {
@@ -68,7 +70,7 @@ class UserManagementPageController {
 		var id = users.create(uuid(idempotencyKey), request.email(), orEmpty(request.firstName()),
 				orEmpty(request.lastName()));
 		return new UserManagementUserSubmittedResponse(ActionStatus.COMPLETED, Refresh.NONE,
-				new Navigation("user-detail", Map.of("userId", id.toString())));
+				Navigation.toUserDetail(id));
 	}
 
 	@PostMapping("/actions/deleteRequested")

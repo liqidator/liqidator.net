@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  * The BFF's side of the Users contract.
  */
 @Component
-@ImportGrpcClients(target = "core", types = UsersServiceBlockingStub.class)
+@ImportGrpcClients(target = CoreCalls.CHANNEL, types = UsersServiceBlockingStub.class)
 class UsersClient {
 
 	private final UsersServiceBlockingStub stub;

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import app.core.identity.application.IdentityTransactions;
 import app.core.identity.domain.model.ExternalAccount;
 import app.core.identity.domain.exception.ConcurrentRegistrationException;
 import app.core.identity.domain.model.PendingRegistration;
@@ -39,7 +40,7 @@ class RegistrationRepositoryAdapter implements RegistrationRepository {
 	}
 
 	@Override
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	public void insertPending(PendingRegistration registration) {
 		// Insert first: the unique constraint, not a prior lookup, decides a race
 		// (TECHNOLOGY-016 point 8). The domain types exclude every other violation.
@@ -80,7 +81,7 @@ class RegistrationRepositoryAdapter implements RegistrationRepository {
 	}
 
 	@Override
-	@Transactional(transactionManager = "identityTransactionManager")
+	@Transactional(transactionManager = IdentityTransactions.MANAGER)
 	public void complete(PendingRegistration registration, UUID userId, Instant now) {
 		if (pending.remove(registration.id()) == 1) {
 			accounts.save(new ExternalAccountJpaEntity(ExternalAccountId.of(registration.account()), userId, now));

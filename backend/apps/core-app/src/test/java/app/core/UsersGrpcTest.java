@@ -71,7 +71,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class UsersGrpcTest extends UsersDatabaseTest {
 
 	static final String ISSUER = "https://issuer.test/realms/app"; // as in
-																			// src/test/resources/application.properties
+																	// src/test/resources/application.properties
 	static final String AUDIENCE = "core";
 	static final RSAKey KEY = newKey("trusted");
 	static final RSAKey UNTRUSTED_KEY = newKey("untrusted"); // signs well, but is not in
@@ -246,8 +246,8 @@ class UsersGrpcTest extends UsersDatabaseTest {
 	void aMissingOrInvalidTokenIsUnauthenticated() throws Exception {
 		var soon = Instant.now().plusSeconds(300);
 		var tokens = new String[] { null, "not-a-jwt", token(KEY, ISSUER, AUDIENCE, Instant.now().minusSeconds(300)),
-				token(KEY, "https://evil.test/realms/app", AUDIENCE, soon),
-				token(KEY, ISSUER, "another-api", soon), token(UNTRUSTED_KEY, ISSUER, AUDIENCE, soon) };
+				token(KEY, "https://evil.test/realms/app", AUDIENCE, soon), token(KEY, ISSUER, "another-api", soon),
+				token(UNTRUSTED_KEY, ISSUER, AUDIENCE, soon) };
 		for (var token : tokens) {
 			var users = stub(token);
 			assertThat(code(

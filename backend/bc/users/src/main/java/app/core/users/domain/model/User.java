@@ -14,8 +14,12 @@ import java.util.regex.Pattern;
  */
 public record User(UUID id, String email, String firstName, String lastName, LocalDate dateOfBirth) {
 
-	// Identity's Profile leaves out what is refused here. A stricter rule must reach it
-	// first, or registrations that are already saved can never finish.
+	public static final int MAX_EMAIL_LENGTH = 254;
+
+	public static final int MAX_NAME_LENGTH = 100;
+
+	// Identity asks what is usable before it saves a registration. A stricter rule would
+	// stop those it has saved already.
 	private static final LocalDate EARLIEST_DATE_OF_BIRTH = LocalDate.of(1900, 1, 1);
 
 	// Shape only: whether the address exists is proven by verification in Identity
@@ -24,12 +28,12 @@ public record User(UUID id, String email, String firstName, String lastName, Loc
 
 	public User {
 		Objects.requireNonNull(id, "id");
-		email = text(email, 254, "email");
+		email = text(email, MAX_EMAIL_LENGTH, "email");
 		if (email == null || !EMAIL.matcher(email).matches()) {
 			throw new IllegalArgumentException("email is missing or not an address");
 		}
-		firstName = text(firstName, 100, "firstName");
-		lastName = text(lastName, 100, "lastName");
+		firstName = text(firstName, MAX_NAME_LENGTH, "firstName");
+		lastName = text(lastName, MAX_NAME_LENGTH, "lastName");
 		if (dateOfBirth != null && dateOfBirth.isBefore(EARLIEST_DATE_OF_BIRTH)) {
 			throw new IllegalArgumentException("dateOfBirth is too early");
 		}
@@ -48,19 +52,40 @@ public record User(UUID id, String email, String firstName, String lastName, Loc
 		return new User(UUID.randomUUID(), email, firstName, lastName, dateOfBirth);
 	}
 
+	/** The email a user may have, stripped, or null if this is not one. */
+	public static String usableEmail(String value) {
+		var email = usable(value, MAX_EMAIL_LENGTH);
+		return (email != null && EMAIL.matcher(email).matches()) ? email : null;
+	}
+
+	/** The name a user may have, stripped, or null if this is not one. */
+	public static String usableName(String value) {
+		return usable(value, MAX_NAME_LENGTH);
+	}
+
+	/** The date itself, or null if no user registered today may have it. */
+	public static LocalDate usableDateOfBirth(LocalDate value, LocalDate today) {
+		return (value == null || value.isBefore(EARLIEST_DATE_OF_BIRTH) || value.isAfter(today)) ? null : value;
+	}
+
+	private static String usable(String value, int maxLength) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		var stripped = value.strip();
+		return (stripped.length() > maxLength || stripped.chars().anyMatch(Character::isISOControl)) ? null : stripped;
+	}
+
 	/**
 	 * Stripped value, or null when blank. The message never repeats the value: it is
 	 * personal data.
 	 */
 	private static String text(String value, int maxLength, String field) {
-		if (value == null || value.isBlank()) {
-			return null;
-		}
-		var stripped = value.strip();
-		if (stripped.length() > maxLength || stripped.chars().anyMatch(Character::isISOControl)) {
+		var usable = usable(value, maxLength);
+		if (usable == null && value != null && !value.isBlank()) {
 			throw new IllegalArgumentException(field + " is too long or contains control characters");
 		}
-		return stripped;
+		return usable;
 	}
 
 	/** Without personal data. */

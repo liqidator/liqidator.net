@@ -37,7 +37,7 @@ class DefaultNotificationsFacadeTest {
 		assertThat(sent).singleElement()
 			.asString()
 			.startsWith("ada@example.com")
-			.contains("Your verification code is 012345", "valid until 10:15 UTC");
+			.contains("Your Example verification code", "Your verification code is 012345", "valid until 10:15 UTC");
 		assertGivenUp(0, 0);
 	}
 
@@ -70,7 +70,8 @@ class DefaultNotificationsFacadeTest {
 	}
 
 	private void send(Instant now, EmailSender sender) {
-		new DefaultNotificationsFacade(sender, Clock.fixed(now, ZoneOffset.UTC), metrics)
+		new DefaultNotificationsFacade(sender, new NotificationsProperties("Example"), Clock.fixed(now, ZoneOffset.UTC),
+				metrics)
 			.sendEmailVerificationCode(new SendEmailVerificationCodeV1(
 					new MessageMetadata(UUID.randomUUID(), UUID.randomUUID(), null, Instant.EPOCH), "ada@example.com",
 					"012345", VALID_UNTIL));

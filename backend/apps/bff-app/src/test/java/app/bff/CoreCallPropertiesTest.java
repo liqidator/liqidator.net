@@ -38,8 +38,7 @@ class CoreCallPropertiesTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "0s", "-1s" })
 	void invalidDeadlineStopsStartup(String value) {
-		runner.withPropertyValues("app.bff.core.deadline=" + value)
-			.run(context -> assertThat(context).hasFailed());
+		runner.withPropertyValues("app.bff.core.deadline=" + value).run(context -> assertThat(context).hasFailed());
 	}
 
 	@Configuration(proxyBeanMethods = false)

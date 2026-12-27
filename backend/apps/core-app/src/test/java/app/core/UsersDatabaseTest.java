@@ -53,8 +53,7 @@ abstract class UsersDatabaseTest {
 	 */
 	static Map<String, String> settings() {
 		var settings = new HashMap<String, String>();
-		for (var entry : Map
-			.of("users", "app.users", "identity", "app.identity", "outbox", "app.reliability.outbox")
+		for (var entry : Map.of("users", "app.users", "identity", "app.identity", "outbox", "app.reliability.outbox")
 			.entrySet()) {
 			settings.put(entry.getValue() + ".datasource.jdbc-url", POSTGRES.getJdbcUrl());
 			settings.put(entry.getValue() + ".datasource.username", entry.getKey());

@@ -1,5 +1,6 @@
 package app.bff;
 
+import app.bff.gateway.IdentityProviderProperties;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
@@ -32,7 +33,7 @@ abstract class BffTestSupport {
 
 	@DynamicPropertySource
 	static void fakes(DynamicPropertyRegistry registry) {
-		registry.add("spring.security.oauth2.client.provider.keycloak.issuer-uri", OIDC::issuer);
+		registry.add("spring.security.oauth2.client.provider.oidc.issuer-uri", OIDC::issuer);
 		registry.add("spring.grpc.client.channel.core.target", () -> "static://localhost:" + CORE.port());
 	}
 
@@ -45,7 +46,8 @@ abstract class BffTestSupport {
 		var idToken = new OidcIdToken("id-token-value", Instant.now(), Instant.now().plusSeconds(300),
 				Map.of("sub", "tester", "iss", OIDC.issuer()));
 		var authorities = AuthorityUtils.createAuthorityList("OIDC_USER");
-		return new OAuth2AuthenticationToken(new DefaultOidcUser(authorities, idToken), authorities, "keycloak");
+		return new OAuth2AuthenticationToken(new DefaultOidcUser(authorities, idToken), authorities,
+				IdentityProviderProperties.REGISTRATION_ID);
 	}
 
 	/** A session that holds the authorized client, as the login leaves it. */
@@ -55,7 +57,8 @@ abstract class BffTestSupport {
 		var token = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "access-token", issued,
 				issued.plusSeconds(expired ? 300 : 300));
 		var refresh = new OAuth2RefreshToken("refresh-1", issued);
-		var client = new OAuth2AuthorizedClient(registrations.findByRegistrationId("keycloak"), "tester", token,
+		var client = new OAuth2AuthorizedClient(
+				registrations.findByRegistrationId(IdentityProviderProperties.REGISTRATION_ID), "tester", token,
 				refresh);
 		var session = new MockHttpSession();
 		var request = new MockHttpServletRequest();
