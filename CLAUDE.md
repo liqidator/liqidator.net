@@ -6,10 +6,11 @@ Read `docs/README.md` and only the ADRs relevant to the work. The rules are in t
 - Business: `docs/adr/business/README.md`
 - Checklists for the code you touch: `.claude/rules/`
 
-## Never without a human (ARCHITECTURE-003, ARCHITECTURE-017)
-Create or extract a BC, change the meaning of an ADR, merge, or weaken a check, test, border or security rule. Ask instead.
+## Human decisions (ARCHITECTURE-003, ARCHITECTURE-017, ARCHITECTURE-018)
+Create or extract a BC, accept/change an ADR, or weaken a check, test, border or security rule: ask a human. ADR and other protected changes require human merge. Low-risk implementation PRs may be autonomously squash-merged only through the verified gate in ARCHITECTURE-018; otherwise ask a human.
 
 ## Workflow
-- Feature by feature, with the `develop-feature` skill (`/develop-feature <description>`).
+- For new architecture/requirements: `/autonomous-development <description>` with a human ADR merge gate.
+- For implementation of already approved scope: `/develop-feature <description>`.
 - Verify with `./backend/gradlew -p backend build`; web app: `npm test -- --watch=false` and `npm run build` in `frontend/web`.
 - Record what is decided but not built in `docs/implementation-gaps.md`.
