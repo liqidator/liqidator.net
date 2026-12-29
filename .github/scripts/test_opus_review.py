@@ -86,7 +86,9 @@ class ReviewTests(unittest.TestCase):
     def test_publisher_creates_only_when_no_check_exists(self, gh, write):
         gh.side_effect = [PR, {'check_runs': []}, PR]
         self.assertTrue(publish(dict(RECORD), 'o/r', 54, 123))
-        self.assertEqual(write.call_args.args[3], 'POST')
+        command = write.call_args.args[0]
+        self.assertEqual(command[3], 'POST')
+        self.assertIn('repos/o/r/check-runs', command)
 
     @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
     @patch('opus_review_publisher.subprocess.run')
@@ -94,8 +96,9 @@ class ReviewTests(unittest.TestCase):
     def test_publisher_updates_same_run(self, gh, write):
         gh.side_effect = [PR, {'check_runs': [check()]}, PR]
         self.assertTrue(publish(dict(RECORD), 'o/r', 54, 123))
-        self.assertEqual(write.call_args.args[3], 'PATCH')
-        self.assertIn('check-runs/100', write.call_args.args)
+        command = write.call_args.args[0]
+        self.assertEqual(command[3], 'PATCH')
+        self.assertIn('repos/o/r/check-runs/100', command)
 
     @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
     @patch('opus_review_publisher.subprocess.run')
