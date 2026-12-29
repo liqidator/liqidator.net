@@ -26,8 +26,8 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Run security tests
-        run: python3 -m unittest discover -s .github/scripts -p 'test_opus_review.py'
+      - name: Run all Python tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: Independent Opus review (no write credentials)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,7 +39,7 @@ jobs:
         run: python3 .github/scripts/opus_reviewer.py
       - name: Upload review result
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@6f4e25a47b9a9f2d2d31d86c8e81c84bba6a0d5d # v4.6.2
         with:
           name: opus-review-${{ github.run_id }}
           path: ${{ runner.temp }}/opus-review.json
@@ -65,11 +65,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REVIEW_ARTIFACT_ID: ${{ needs.review.outputs.artifact_id }}
           REVIEW_ARTIFACT_DIGEST: ${{ needs.review.outputs.artifact_digest }}
+          EXPECTED_WORKFLOW_SHA: ${{ github.sha }}
         run: |
-          python3 -m unittest discover -s .github/scripts -p 'test_verify_review_artifact.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py'
           python3 .github/scripts/verify_review_artifact.py
       - name: Download exact artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.review.outputs.artifact_id }}
           path: ${{ runner.temp }}/opus-review
@@ -90,7 +91,7 @@ jobs:
           PY
       - name: Generate review-only GitHub App token
         id: review-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d4d6a76a8f0d927c979d1fd0c3a99f8f8a # v2.2.2
         with:
           app-id: ${{ vars.REVIEW_APP_ID }}
           private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
