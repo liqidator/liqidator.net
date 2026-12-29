@@ -9,6 +9,8 @@ from opus_reviewer import VERDICT_FIELDS, validate_verdict
 SHA = re.compile(r'^[a-f0-9]{40}$')
 RECORD_FIELDS = VERDICT_FIELDS | {'repository', 'pullRequest', 'headSha', 'baseSha', 'model'}
 ENVELOPE_FIELDS = {'schemaVersion', 'provider', 'review', 'issuedAt', 'expiresAt', 'nonce', 'signature'}
+# Reserve space for envelope metadata and signature under the 18 KB transport cap.
+MAX_SIGNABLE_RECORD_BYTES = 17000
 
 
 def canonical(value):
@@ -27,6 +29,8 @@ def validate_review(record):
     if type(record['model']) is not str or not record['model'].startswith('claude-opus-'):
         raise ValueError('Invalid model')
     validate_verdict({key: record[key] for key in VERDICT_FIELDS})
+    if len(canonical(record)) > MAX_SIGNABLE_RECORD_BYTES:
+        raise ValueError('Review too large for signed comment transport')
     return record
 
 
@@ -45,6 +49,6 @@ def verify_envelope(envelope, public_key_b64, now=None):
         key = base64.b64decode(public_key_b64, validate=True)
         signature = base64.b64decode(envelope['signature'], validate=True)
         Ed25519PublicKey.from_public_bytes(key).verify(signature, canonical(signed))
-    except (ValueError, TypeError, Exception) as exc:
+    except Exception as exc:
         raise ValueError('Untrusted signature') from exc
     return envelope['review']
