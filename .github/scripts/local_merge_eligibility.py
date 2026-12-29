@@ -2,9 +2,35 @@
 import json
 import os
 from pathlib import Path
-from local_review_transport import validate_event
+from local_review_transport import validate_event, parse_comment, MARKER
+from hybrid_review import verify_envelope
 from automerge_policy import classify
-from trusted_merge import gh, pages, SHA
+from trusted_merge import gh, pages
+
+
+def check_unique_review(repo, number, head, base, comment_id, nonce, public_key):
+    """Require exactly one signed review for the current commit pair.
+
+    Any malformed or conflicting signed review is a reason to stop, not to
+    silently select an approval. This is a snapshot check, not a durable lock.
+    """
+    comments = pages(f'repos/{repo}/issues/{number}/comments')
+    matches = []
+    for comment in comments:
+        body = comment.get('body')
+        if not isinstance(body, str) or not body.startswith(MARKER):
+            continue
+        try:
+            envelope = parse_comment(body)
+            record = verify_envelope(envelope, public_key)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError('Unverifiable signed review comment') from exc
+        if record.get('repository') != repo or record.get('pullRequest') != number:
+            raise ValueError('Signed review identity mismatch')
+        if record.get('headSha') == head and record.get('baseSha') == base:
+            matches.append((comment.get('id'), envelope.get('nonce')))
+    if matches != [(comment_id, nonce)]:
+        raise ValueError('Duplicate, replayed or conflicting signed review')
 
 
 def evaluate(event, public_key):
@@ -13,6 +39,7 @@ def evaluate(event, public_key):
         raise ValueError('Opus did not approve')
     repo, number, head, base = (record['repository'], record['pullRequest'],
                                 record['headSha'], record['baseSha'])
+    check_unique_review(repo, number, head, base, comment_id, nonce, public_key)
     pr = gh(f'repos/{repo}/pulls/{number}')
     if (pr.get('state') != 'open' or pr.get('draft') is not False or
             pr.get('mergeable') is not True or pr.get('mergeable_state') != 'clean' or
@@ -31,7 +58,6 @@ def evaluate(event, public_key):
         expected_app = os.environ.get('TRUSTED_CI_APP_ID', '')
         if not expected_app.isdigit() or str(matching[0].get('app', {}).get('id')) != expected_app:
             raise ValueError('Untrusted CI check identity')
-    # This is a shadow result. No write credentials or merge authorization.
     return {'eligible': True, 'repository': repo, 'pr': number, 'head': head,
             'base': base, 'commentId': comment_id, 'nonce': nonce}
 
