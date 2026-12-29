@@ -1,50 +1,119 @@
-import unittest
-from unittest.mock import patch
+import json
+import os
 import sys
+import unittest
 from pathlib import Path
+from unittest.mock import patch
+
 sys.path.insert(0, str(Path(__file__).parent))
 from opus_reviewer import validate_verdict
-from opus_review_publisher import publish
+from opus_review_publisher import choose_action, existing_checks, publish
 
 SHA_A = 'a' * 40
 SHA_B = 'b' * 40
+EXTERNAL = f'opus-review:v1:o/r:54:{SHA_A}:{SHA_B}:123'
+RECORD = {'repository': 'o/r', 'pullRequest': 54, 'headSha': SHA_A, 'baseSha': SHA_B,
+          'model': 'claude-opus-test', 'verdict': 'APPROVED',
+          'blockingFindings': [], 'warnings': [], 'summary': 'ok'}
+PR = {'head': {'sha': SHA_A}, 'base': {'sha': SHA_B}, 'state': 'open'}
+
+
+def check(app=42, external=EXTERNAL, check_id=100):
+    return {'name': 'trusted-opus-review', 'id': check_id,
+            'app': {'id': app}, 'external_id': external}
 
 
 class ReviewTests(unittest.TestCase):
     def test_valid_approval(self):
-        self.assertEqual(validate_verdict({'verdict': 'APPROVED', 'blockingFindings': [], 'warnings': [], 'summary': 'ok'})['verdict'], 'APPROVED')
+        self.assertEqual(validate_verdict(RECORD)['verdict'], 'APPROVED')
 
     def test_reject_approval_with_blockers(self):
         with self.assertRaises(ValueError):
-            validate_verdict({'verdict': 'APPROVED', 'blockingFindings': ['bug'], 'warnings': [], 'summary': 'ok'})
+            validate_verdict({**RECORD, 'blockingFindings': ['bug']})
 
     def test_reject_malformed(self):
-        for value in ({}, {'verdict': 'APPROVED'}, {'verdict': 'APPROVED', 'blockingFindings': [], 'warnings': [], 'summary': ''}):
-            with self.assertRaises(ValueError):
+        for value in ({}, {'verdict': 'APPROVED'},
+                      {'verdict': 'APPROVED', 'blockingFindings': [], 'warnings': [], 'summary': ''}):
+            with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_verdict(value)
 
-    @patch('opus_review_publisher.subprocess.run')
-    @patch('opus_review_publisher.subprocess.check_output')
-    def test_publisher_approval(self, get, post):
-        get.return_value = '{"head":{"sha":"' + SHA_A + '"},"base":{"sha":"' + SHA_B + '"},"state":"open"}'
-        record = {'repository': 'o/r', 'pullRequest': 54, 'headSha': SHA_A, 'baseSha': SHA_B, 'model': 'claude-opus-test', 'verdict': 'APPROVED', 'blockingFindings': [], 'warnings': [], 'summary': 'ok'}
-        self.assertTrue(publish(record, 'o/r', 54, 123))
-        self.assertTrue(post.called)
-        record['headSha'] = SHA_B
-        with self.assertRaises(ValueError):
-            publish(record, 'o/r', 54, 123)
+    def test_no_existing_check_creates(self):
+        self.assertEqual(choose_action([], EXTERNAL, 42), ('create', None))
 
+    def test_same_run_is_idempotent_update(self):
+        self.assertEqual(choose_action([check()], EXTERNAL, 42), ('update', 100))
+
+    def test_different_run_is_rejected(self):
+        with self.assertRaises(ValueError):
+            choose_action([check(external=EXTERNAL[:-3] + '999')], EXTERNAL, 42)
+
+    def test_duplicate_checks_are_rejected(self):
+        with self.assertRaises(ValueError):
+            choose_action([check(), check(check_id=101)], EXTERNAL, 42)
+
+    def test_untrusted_app_is_rejected(self):
+        with self.assertRaises(ValueError):
+            choose_action([check(app=999)], EXTERNAL, 42)
+
+    def test_missing_app_configuration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            choose_action([], EXTERNAL, '')
+
+    def test_invalid_existing_check_id_is_rejected(self):
+        with self.assertRaises(ValueError):
+            choose_action([check(check_id='100')], EXTERNAL, 42)
+
+    @patch('opus_review_publisher.gh')
+    def test_existing_checks_pagination_and_filtering(self, gh):
+        page = [check(check_id=i) for i in range(100)]
+        gh.side_effect = [{'check_runs': page}, {'check_runs': [
+            {'name': 'build', 'id': 200}, check(check_id=201)]}]
+        self.assertEqual(len(existing_checks('o/r', SHA_A)), 101)
+        self.assertEqual(gh.call_count, 2)
+
+    @patch('opus_review_publisher.gh', return_value={'check_runs': 'invalid'})
+    def test_malformed_check_response_is_rejected(self, _):
+        with self.assertRaises(ValueError):
+            existing_checks('o/r', SHA_A)
+
+    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
     @patch('opus_review_publisher.subprocess.run')
-    @patch('opus_review_publisher.subprocess.check_output')
-    def test_rejection_publishes_failure(self, get, post):
-        get.return_value = '{"head":{"sha":"' + SHA_A + '"},"base":{"sha":"' + SHA_B + '"},"state":"open"}'
-        record = {'repository': 'o/r', 'pullRequest': 54, 'headSha': SHA_A, 'baseSha': SHA_B, 'model': 'claude-opus-test', 'verdict': 'REJECTED', 'blockingFindings': ['bug'], 'warnings': [], 'summary': 'no'}
+    @patch('opus_review_publisher.gh')
+    def test_publisher_creates_only_when_no_check_exists(self, gh, write):
+        gh.side_effect = [PR, {'check_runs': []}, PR]
+        self.assertTrue(publish(dict(RECORD), 'o/r', 54, 123))
+        self.assertEqual(write.call_args.args[3], 'POST')
+
+    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
+    @patch('opus_review_publisher.subprocess.run')
+    @patch('opus_review_publisher.gh')
+    def test_publisher_updates_same_run(self, gh, write):
+        gh.side_effect = [PR, {'check_runs': [check()]}, PR]
+        self.assertTrue(publish(dict(RECORD), 'o/r', 54, 123))
+        self.assertEqual(write.call_args.args[3], 'PATCH')
+        self.assertIn('check-runs/100', write.call_args.args)
+
+    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
+    @patch('opus_review_publisher.subprocess.run')
+    @patch('opus_review_publisher.gh')
+    def test_publisher_duplicate_never_writes(self, gh, write):
+        gh.side_effect = [PR, {'check_runs': [check(), check(check_id=101)]}]
+        with self.assertRaises(ValueError):
+            publish(dict(RECORD), 'o/r', 54, 123)
+        write.assert_not_called()
+
+    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
+    @patch('opus_review_publisher.subprocess.run')
+    @patch('opus_review_publisher.gh')
+    def test_rejection_publishes_failure(self, gh, write):
+        gh.side_effect = [PR, {'check_runs': []}, PR]
+        record = {**RECORD, 'verdict': 'REJECTED', 'blockingFindings': ['bug']}
         self.assertFalse(publish(record, 'o/r', 54, 123))
-        self.assertIn('"failure"', post.call_args.kwargs['input'])
+        self.assertEqual(json.loads(write.call_args.kwargs['input'])['conclusion'], 'failure')
 
     def test_other_pr_rejected(self):
         with self.assertRaises(ValueError):
-            publish({'repository': 'o/r', 'pullRequest': 99}, 'o/r', 54, 123)
+            publish({**RECORD, 'pullRequest': 99}, 'o/r', 54, 123)
 
 
 if __name__ == '__main__':
