@@ -18,6 +18,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +38,7 @@ jobs:
           REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review.json
         run: python3 .github/scripts/opus_reviewer.py
       - name: Upload review result
+        id: upload
         uses: actions/upload-artifact@v4
         with:
           name: opus-review-${{ github.run_id }}
@@ -49,17 +53,27 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
-      - name: Download review result
+      - name: Verify artifact provenance before download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REVIEW_ARTIFACT_ID: ${{ needs.review.outputs.artifact_id }}
+          REVIEW_ARTIFACT_DIGEST: ${{ needs.review.outputs.artifact_digest }}
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_verify_review_artifact.py'
+          python3 .github/scripts/verify_review_artifact.py
+      - name: Download exact artifact
         uses: actions/download-artifact@v4
         with:
-          name: opus-review-${{ github.run_id }}
+          artifact-ids: ${{ needs.review.outputs.artifact_id }}
           path: ${{ runner.temp }}/opus-review
-      - name: Validate downloaded review record before obtaining credentials
+      - name: Validate review record before obtaining credentials
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
