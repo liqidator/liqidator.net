@@ -9,26 +9,24 @@ on:
 permissions:
   contents: read
   pull-requests: read
-concurrency:
-  group: trusted-opus-review-${{ inputs.pr_number }}
-  cancel-in-progress: false
 jobs:
   review:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
-    outputs:
-      artifact_id: ${{ steps.upload.outputs.artifact-id }}
-      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
-      - name: Run all Python tests
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-      - name: Independent Opus review (no write credentials)
+      - name: Install verification dependency
+        run: python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
+      - name: Run Python tests
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+          python3 -m unittest discover -s tools/local-review -p 'test_*.py'
+      - name: Independent Opus review (read-only, no publisher)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -37,72 +35,11 @@ jobs:
           OPUS_MODEL: ${{ vars.OPUS_MODEL }}
           REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review.json
         run: python3 .github/scripts/opus_reviewer.py
-      - name: Upload review result
-        id: upload
+      - name: Upload review result (untrusted artifact, not a check)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: opus-review-${{ github.run_id }}
           path: ${{ runner.temp }}/opus-review.json
           if-no-files-found: error
           retention-days: 1
-
-  publish:
-    needs: review
-    if: ${{ needs.review.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Verify artifact provenance before download
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          REVIEW_ARTIFACT_ID: ${{ needs.review.outputs.artifact_id }}
-          REVIEW_ARTIFACT_DIGEST: ${{ needs.review.outputs.artifact_digest }}
-          EXPECTED_WORKFLOW_SHA: ${{ github.sha }}
-        run: |
-          python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-          python3 .github/scripts/verify_review_artifact.py
-      - name: Download exact artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          artifact-ids: ${{ needs.review.outputs.artifact_id }}
-          path: ${{ runner.temp }}/opus-review
-      - name: Validate review record before obtaining credentials
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ inputs.pr_number }}
-          REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review/opus-review.json
-        run: |
-          python3 - <<'PY'
-          import json, os, sys
-          sys.path.insert(0, '.github/scripts')
-          from opus_review_publisher import validate_record
-          with open(os.environ['REVIEW_RESULT_FILE'], encoding='utf-8') as f:
-              record = json.load(f)
-          validate_record(record, os.environ['GH_REPO'], os.environ['PR_NUMBER'])
-          PY
-      - name: Generate review-only GitHub App token
-        id: review-token
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
-        with:
-          app-id: ${{ vars.REVIEW_APP_ID }}
-          private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
-          permission-checks: write
-          permission-contents: read
-          permission-pull-requests: read
-      - name: Publish validated review
-        env:
-          GH_TOKEN: ${{ steps.review-token.outputs.token }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ inputs.pr_number }}
-          TRUSTED_REVIEW_APP_ID: ${{ vars.TRUSTED_REVIEW_APP_ID }}
-          REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review/opus-review.json
-        run: python3 .github/scripts/opus_review_publisher.py
+  # No publisher job: never mint a checks:write token for a disabled feature.

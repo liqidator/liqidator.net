@@ -1,0 +1,76 @@
+name: trusted-local-review
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  checks: read
+# No workflow-level concurrency: unrelated comments must not replace pending runs.
+# The privileged merge job remains hard-disabled pending durable replay protection.
+jobs:
+  validate:
+    if: ${{ github.event.issue.pull_request != null && startsWith(github.event.comment.body, '<!-- trusted-local-opus-review:v1 -->') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install pinned verification dependency
+        run: python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
+      - name: Verify signed review and merge eligibility (read-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
+          TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
+          TRUSTED_LOCAL_REVIEW_AUTHOR: ${{ vars.TRUSTED_LOCAL_REVIEW_AUTHOR }}
+        run: python3 .github/scripts/local_merge_eligibility.py
+  merge:
+    needs: validate
+    if: ${{ false }}
+    environment: trusted-local-merge
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install pinned verification dependency
+        run: python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
+      - name: Fresh preflight before issuing credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
+          TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
+          TRUSTED_LOCAL_REVIEW_AUTHOR: ${{ vars.TRUSTED_LOCAL_REVIEW_AUTHOR }}
+          TRUSTED_LOCAL_SQUASH_ENABLED: ${{ vars.TRUSTED_LOCAL_SQUASH_ENABLED }}
+        run: python3 .github/scripts/trusted_local_squash.py preflight
+      - name: Obtain short-lived merge-only App token
+        id: merge-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.MERGE_APP_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Revalidate signed event and squash only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
+          TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
+          TRUSTED_LOCAL_REVIEW_AUTHOR: ${{ vars.TRUSTED_LOCAL_REVIEW_AUTHOR }}
+          TRUSTED_LOCAL_SQUASH_ENABLED: ${{ vars.TRUSTED_LOCAL_SQUASH_ENABLED }}
+          TRUSTED_MERGE_TOKEN: ${{ steps.merge-token.outputs.token }}
+        run: python3 .github/scripts/trusted_local_squash.py merge
