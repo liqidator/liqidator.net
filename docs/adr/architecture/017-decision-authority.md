@@ -2,7 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-12-27
-**Related:** ARCHITECTURE-003, -011
+**Amended:** 2026-12-29 — conditional autonomous implementation squash merges under ARCHITECTURE-018; effective only after human merge of the approving PR.
+**Related:** ARCHITECTURE-003, -011, -018
 
 ## Context
 Much of the code is written by AI agents. They must know which decisions are theirs, and the rules must hold for people as well. Until now these rules stood only in the instructions of one agent tool.
@@ -14,7 +15,7 @@ Agents and developers decide freely within the accepted ADRs. Decisions that are
 **Only a human:**
 - creates a BC or approves extracting one (ARCHITECTURE-003);
 - accepts, changes or withdraws an ADR. Merging the pull request that contains the change is the acceptance, so the pull request names every change of meaning;
-- merges into `main`;
+- merges into `main`, **except** for low-risk implementation PRs eligible for trusted autonomous squash merge under ARCHITECTURE-018 after its safeguards are configured and verified;
 - weakens or removes a check, a test, a module border or a security rule.
 
 **Everyone else:**
@@ -35,4 +36,4 @@ Agents and developers decide freely within the accepted ADRs. Decisions that are
 A rule is written in one place. Agents stop and ask at the listed points, which costs time there.
 
 ## Verification
-Branch protection on `main` (ARCHITECTURE-011). The rest is review.
+Branch protection on `main` (ARCHITECTURE-011), and autonomous merge gates in ARCHITECTURE-018. The rest is review.
