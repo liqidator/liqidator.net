@@ -28,5 +28,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr_number }}
+          TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
           TRUSTED_REVIEW_APP_ID: ${{ vars.TRUSTED_REVIEW_APP_ID }}
         run: python3 .github/scripts/trusted_merge.py

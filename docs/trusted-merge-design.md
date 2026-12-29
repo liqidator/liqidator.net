@@ -1,20 +1,21 @@
 # Trusted merge: shadow implementation
 
-**NOT ACTIVE. NO MERGE PERMISSIONS.** `trusted-merge-shadow.yml` and `trusted-opus-review.yml` are manual, read-only workflows running code from `main`. They are only usable after this PR is merged to `main`.
+**NOT ACTIVE. NO MERGE PERMISSIONS.** The manual workflows run trusted code from `main` and become usable after this PR is merged. They do not merge.
 
 ## Review trust boundary
-- `trusted-opus-review.yml` is a preflight only. It verifies PR identity and captures the exact head SHA. It does **not** call Opus or publish an approval.
-- The independent Opus execution must be implemented as a separate trusted service/job that reads PR content strictly as untrusted data, bounds input size, avoids running PR code, and uses a secret not accessible to PR jobs. It must validate a structured verdict and blocking findings.
-- Only a trusted GitHub App with Checks write permission may publish `trusted-opus-review` for the exact reviewed head SHA. Configure `TRUSTED_REVIEW_APP_ID` to its numeric GitHub App ID. Never accept PR comments, labels, branch artifacts or an arbitrary JSON file as review authorization.
-- If the model service, trusted App, review check or SHA binding is missing, the evaluator returns WAITING, not CANDIDATE.
+- `trusted-opus-review.yml` is a preflight only. It verifies PR identity and captures the exact head SHA. It does not call Opus or publish an approval.
+- Independent Opus execution must be implemented by a trusted service/job reading PR content only as untrusted data, bounding input, never executing PR code, and protecting model secrets. It must validate the structured verdict and blocking findings.
+- A trusted GitHub App with Checks write permission must publish `trusted-opus-review` for the reviewed head SHA only after checking the real review. Its `external_id` contract is `opus-review:v1:<repository>:<PR-number>:<head-SHA>:<base-SHA>:<nonempty-run-ID>`. The app must generate the fields itself, not accept them from the implementer.
+- Configure numeric `TRUSTED_REVIEW_APP_ID` and `TRUSTED_CI_APP_ID` repository variables. A check from a different App, wrong SHA, duplicate name or stale PR/base is rejected.
 
 ## Evaluator
-- `trusted_merge.py` uses GitHub API to read PR, paginated files and checks. It fails closed on errors, stale/missing checks, unconfirmed mergeability, protected paths, absent review App or duplicate trusted review checks.
-- `CANDIDATE` means read-only precheck only. It does not verify all branch rules, human approvals or semantic risk, and **must never directly trigger merge**.
-- Required check names are currently `build` and `secrets`; confirm them against the repository's ruleset before activation.
+- Read-only `trusted_merge.py` uses GitHub API to fetch PR, paginated files and check runs; re-reads PR to detect races.
+- Requires exact names `build`, `secrets`, and `trusted-opus-review`, matching SHA, configured App identity, completed/success, and unique check per name. Requires `mergeable_state=clean`.
+- `CANDIDATE` means precheck only, not permission to merge. It does not yet prove GitHub Actions workflow identity beyond App ID, full branch rules, semantic risk or actual review contents. These must be enforced by the trusted publisher/final gate.
+- Non-candidate returns a failing exit code in shadow mode, but never merges. This workflow is manual, not a globally required CI check.
 
-## Next steps
-1. Implement trusted Opus execution and GitHub App check publishing; bind verdict to SHA and make review stale on push.
-2. Validate independent source and CI results; enforce branch rules and human-only changes in a separate final gate.
-3. Test positive/negative PRs and races. Only then implement a squash-only merge executor with expected HEAD SHA.
-4. Keep these workflows read-only until the human explicitly approves activation.
+## Activation prerequisites
+1. Implement trusted Opus execution and publisher with immutable review record and verified `external_id` binding.
+2. Validate CI workflow run identity, exact check source, branch rules and semantic risk in a separate final gate.
+3. Test both positive and negative scenarios, especially race conditions, and implement squash-only executor with expected SHA.
+4. Enable only after human approval; no bypass privileges.
