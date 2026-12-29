@@ -1,23 +1,25 @@
-# Hybrid local Opus review (pilot, fail closed)
+# Local Opus review: disabled pilot
 
-The API workflow `.github/workflows/trusted-opus-review.yml` remains unchanged.
+This is **not** an autonomous merge or trusted check publisher. The API `trusted-opus-review.yml` can produce a read-only review artifact, but its publish job has been removed. The local `trusted-local-review.yml` validates signed PR comments read-only. The privileged merge job is hard-disabled. Do not interpret an eligible result as merge authorization.
 
-## Local mode
+## Identity and credentials
 
-Use a dedicated WSL/Linux account with a separate HOME and Claude subscription login (`claude auth login`). Do not share the signing key, home directory, or write credentials with Sonnet. Run in a read-only isolated environment without repository write mounts, project hooks, MCP servers, or network egress beyond GitHub and Claude. The runner does not write to the repository.
+- The `opus-reviewer` Linux account holds the Claude login and Ed25519 signing key (0600). It must not hold a GitHub App private key or a GitHub write token.
+- The separate *submitter* identity invokes `tools/local-review/submit.py` and needs GitHub permission to POST issue comments. Do not share its write credentials with the signing process.
+- The comment is untrusted transport. Validation checks signature, PR/HEAD/BASE, expiry, configured author (`TRUSTED_LOCAL_REVIEW_AUTHOR`) and GitHub's remotely fetched comment. No trusted Check Run is published.
 
-Install Python `cryptography` in this trusted environment. Generate an Ed25519 PEM keypair using a trusted tool, store the private key with mode 0600 in the reviewer account only, and put the base64-encoded raw public key in GitHub variable `LOCAL_REVIEW_PUBLIC_KEY`. Never commit private keys.
+## CRITICAL: trusted checkout bootstrap
 
-Set `LOCAL_OPUS_MODEL_ID` to the exact model ID confirmed for the local Claude Code session. Run:
+Never execute `runner.py` from an unreviewed PR checkout with access to the signing key. It imports local Python modules before loading the key. A Git branch name alone is not proof that the code is trusted. Run only from a separately maintained, human-reviewed, pinned commit of trusted `main`, with a clean worktree and verified provenance. A reviewer built in PR #55 must first be manually audited and merged without using its own unreviewed code to authorize that merge. Do not treat an Opus signature produced by a PR checkout as a trusted approval.
 
-```bash
-python3 tools/local-review/runner.py --pr 55 --signing-key /secure/reviewer-ed25519.pem --output /secure/review-55.json
-```
+If a private signing key has already been exposed to code from an unverified PR checkout, treat it as potentially compromised: replace the key and update the corresponding public-key variable before any future trusted use. Keep the old key untrusted.
 
-Review output is an untrusted transport object until signature, PR identity, freshness, and GitHub App publisher checks pass. The local reviewer has no GitHub write token. Do not grant it the GitHub App private key. The publisher workflow must execute only trusted code from `main` and accept the envelope as data, never as code.
+## Operation after bootstrap
 
-**Pilot limitation:** A secure transport/trigger for delivering signed envelopes into a trusted GitHub Actions run is not yet connected. Do not submit envelopes via PR files or untrusted workflow inputs and do not enable auto-merge. Until a trusted transport is implemented and end-to-end tested, signed local reviews are audit artifacts, not merge authorization.
+1. In a dedicated, clean, pinned trusted checkout, confirm `git rev-parse HEAD` matches the approved commit and `git status --porcelain` is empty. Verify the commit against an independently approved SHA, not against the current PR.
+2. Set `TRUSTED_REVIEW_REPOSITORY` and `LOCAL_OPUS_MODEL_ID` in the signer environment. Do not set `GH_TOKEN` or `GITHUB_TOKEN` to a write-capable token.
+3. Run the local runner with `--repo`, `--pr`, `--signing-key` and `--output`; it must not write into the repository. A generated envelope is only an audit artifact.
+4. If transporting a signed envelope, use the separate submitter identity to run `submit.py --envelope ...`. Never transfer the private signing key.
+5. Inspect both Python test suites and the actual GitHub CI evidence separately. Runner source context does not prove live CI, branch protection or App permissions.
 
-## API mode
-
-Existing manual `trusted-opus-review` GitHub Actions workflow remains available with `ANTHROPIC_API_KEY`, `OPUS_MODEL`, and the GitHub App secrets/variables. No automatic fallback to API is configured.
+The `--restricted`, `--tools ''` and other Claude CLI flags are defense in depth, not an OS security boundary. No automatic fallback to paid API is configured. See `docs/security/pr55-final-opus-review-checklist.md` and `docs/security/trusted-review-publisher-audit.md`.
