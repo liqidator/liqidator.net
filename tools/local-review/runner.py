@@ -27,54 +27,33 @@ CONTEXT_FILES = (
     '.github/scripts/publish_local_review.py',
 )
 MAX_CONTEXT_BYTES = 240000
-
-
-def validate_reviewer_settings(path):
-    """Allow cosmetic theme only; reject other settings and malformed files."""
-    if not path.exists() and not path.is_symlink():
-        return
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
-        raise ValueError('Unsafe reviewer settings file')
-    try:
-        settings = json.loads(path.read_text(encoding='utf-8'))
-    except (OSError, UnicodeError, ValueError):
-        raise ValueError('Invalid reviewer settings JSON') from None
-    if not isinstance(settings, dict) or set(settings) - {'theme'}:
-        raise ValueError('Reviewer settings contain non-cosmetic configuration')
-    if 'theme' in settings and (not isinstance(settings['theme'], str) or
-                                not settings['theme'] or len(settings['theme']) > 80):
-        raise ValueError('Invalid reviewer theme')
+ISOLATION_FLAGS = ('--restricted', '--disable-slash-commands', '--strict-mcp-config')
 
 
 def check_reviewer_environment():
-    """Fail closed on user-level Claude customization; OS isolation needs separate audit."""
-    home = Path.home()
+    """Reject dangerous inherited overrides; restricted mode handles user skills/settings."""
     if os.geteuid() == 0:
         raise ValueError('Review must not run as root')
     for name in ('CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD',
-                 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'):
+                 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CONFIG_DIR',
+                 'CLAUDE_CODE_PLUGIN_SEED_DIR', 'CLAUDE_CODE_ENABLE_TELEMETRY'):
         if os.environ.get(name):
             raise ValueError('Unexpected reviewer environment configuration')
-    config = home / '.claude'
-    validate_reviewer_settings(config / 'settings.json')
-    for name in ('settings.local.json', 'CLAUDE.md', 'agents', 'skills',
-                 'commands', 'hooks', 'plugins', 'projects', 'rules'):
-        if (config / name).exists() or (config / name).is_symlink():
-            raise ValueError(f'Reviewer Claude customization detected: {name}')
-    if (home / 'CLAUDE.md').exists() or (home / '.mcp.json').exists():
-        raise ValueError('Reviewer HOME contains project instructions or MCP configuration')
-    if (ROOT / '.mcp.json').exists():
-        raise ValueError('Review checkout contains MCP configuration')
+
+
+def build_claude_command(model):
+    if not model.startswith('claude-opus-'):
+        raise ValueError('Set LOCAL_OPUS_MODEL_ID to verified Opus model ID')
+    return ['claude', '-p', '--model', model, *ISOLATION_FLAGS, '--tools', '',
+            '--max-turns', '1', '--output-format', 'json',
+            '--json-schema', json.dumps(REVIEW_SCHEMA)]
 
 
 def invoke_opus(prompt):
     check_reviewer_environment()
     env = {k: v for k, v in os.environ.items() if k not in ('GH_TOKEN', 'GITHUB_TOKEN')}
     model = os.environ.get('LOCAL_OPUS_MODEL_ID', '')
-    if not model.startswith('claude-opus-'):
-        raise ValueError('Set LOCAL_OPUS_MODEL_ID to verified Opus model ID')
-    command = ['claude', '-p', '--model', model, '--tools', '', '--max-turns', '1',
-               '--output-format', 'json', '--json-schema', json.dumps(REVIEW_SCHEMA)]
+    command = build_claude_command(model)
     try:
         proc = subprocess.run(command, input=prompt, cwd=str(Path.home()), env=env,
                               capture_output=True, text=True, timeout=180, check=False)
