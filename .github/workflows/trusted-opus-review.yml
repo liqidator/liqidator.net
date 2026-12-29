@@ -102,5 +102,6 @@ jobs:
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr_number }}
+          TRUSTED_REVIEW_APP_ID: ${{ vars.TRUSTED_REVIEW_APP_ID }}
           REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review/opus-review.json
         run: python3 .github/scripts/opus_review_publisher.py
