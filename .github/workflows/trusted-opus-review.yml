@@ -39,7 +39,7 @@ jobs:
         run: python3 .github/scripts/opus_reviewer.py
       - name: Upload review result
         id: upload
-        uses: actions/upload-artifact@6f4e25a47b9a9f2d2d31d86c8e81c84bba6a0d5d # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: opus-review-${{ github.run_id }}
           path: ${{ runner.temp }}/opus-review.json
@@ -91,7 +91,7 @@ jobs:
           PY
       - name: Generate review-only GitHub App token
         id: review-token
-        uses: actions/create-github-app-token@fee1f7d4d6a76a8f0d927c979d1fd0c3a99f8f8a # v2.2.2
+        uses: actions/create-github-app-token@fee1f7d4d6a76a8f0d927c979d1fd0c3a99f8f8a # v2.2.2 (verify full SHA before activation)
         with:
           app-id: ${{ vars.REVIEW_APP_ID }}
           private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
