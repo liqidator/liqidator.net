@@ -4,10 +4,11 @@ import json
 import os
 import re
 import subprocess
-from opus_reviewer import validate_verdict
+from opus_reviewer import VERDICT_FIELDS, validate_verdict
 
 SHA = re.compile(r"^[a-f0-9]{40}$")
 CHECK_NAME = "trusted-opus-review"
+RECORD_FIELDS = VERDICT_FIELDS | frozenset(("repository", "pullRequest", "headSha", "baseSha", "model"))
 
 
 def gh(path):
@@ -15,15 +16,15 @@ def gh(path):
 
 
 def validate_record(record, repo, number):
-    if not isinstance(record, dict) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not str(number).isdigit():
-        raise ValueError("Invalid identity")
-    if record.get("repository") != repo or record.get("pullRequest") != int(number):
+    if not isinstance(record, dict) or set(record) != RECORD_FIELDS or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not str(number).isdigit():
+        raise ValueError("Invalid review record or identity")
+    if record.get("repository") != repo or type(record.get("pullRequest")) is not int or record["pullRequest"] != int(number):
         raise ValueError("Review belongs to another PR")
     head, base = record.get("headSha"), record.get("baseSha")
     if not isinstance(head, str) or not SHA.fullmatch(head) or not isinstance(base, str) or not SHA.fullmatch(base):
         raise ValueError("Invalid SHA")
-    validate_verdict(record)
-    if not str(record.get("model", "")).startswith("claude-opus-"):
+    validate_verdict({key: record[key] for key in VERDICT_FIELDS})
+    if type(record.get("model")) is not str or not record["model"].startswith("claude-opus-"):
         raise ValueError("Unexpected model")
     pr = gh(f"repos/{repo}/pulls/{number}")
     if pr.get("head", {}).get("sha") != head or pr.get("base", {}).get("sha") != base or pr.get("state") != "open":
@@ -67,7 +68,6 @@ def publish(record, repo, number, run_id):
     head, base = validate_record(record, repo, number)
     external_id = f"opus-review:v1:{repo}:{number}:{head}:{base}:{run_id}"
     action, check_id = choose_action(existing_checks(repo, head), external_id, os.environ["TRUSTED_REVIEW_APP_ID"])
-    # Revalidate immediately before mutation to reduce the stale-PR window.
     validate_record(record, repo, number)
     success = record["verdict"] == "APPROVED" and not record["blockingFindings"]
     payload = {"name": CHECK_NAME, "head_sha": head, "status": "completed", "conclusion": "success" if success else "failure", "external_id": external_id, "output": {"title": "Independent Opus review", "summary": record["summary"][:60000]}}
