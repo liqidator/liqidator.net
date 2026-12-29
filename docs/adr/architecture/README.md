@@ -16,4 +16,5 @@
 - [BFF page API](014-bff-page-api.md) — Accepted
 - [Shared contracts and libraries](015-shared-projects.md) — Accepted
 - [Idempotency keys for BFF actions](016-idempotency-keys.md) — Accepted
-- [Who decides, and how ADRs change](017-decision-authority.md) — Accepted
+- [Who decides, and how ADRs change](017-decision-authority.md) — Accepted (amendment pending PR merge)
+- [Conditional autonomous squash merge of implementation PRs](018-autonomous-implementation-merge.md) — Accepted upon human PR merge
