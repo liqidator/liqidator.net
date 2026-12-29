@@ -1,0 +1,19 @@
+name: trusted-opus-pr-tests
+on:
+  pull_request:
+    paths:
+      - '.github/scripts/**'
+      - '.github/workflows/trusted-opus-*.yml'
+permissions:
+  contents: read
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run all Python tests from PR head without secrets
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Compile Python sources
+        run: python3 -m compileall -q .github/scripts
