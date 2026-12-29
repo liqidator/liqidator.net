@@ -22,7 +22,7 @@ def valid_attestation(external_id, repo, number, head, base):
         return False
     v1 = f'opus-review:v1:{repo}:{number}:{head}:{base}:'
     if external_id.startswith(v1):
-        return bool(re.fullmatch(r'[A-Za-z0-9_-]+', external_id[len(v1):]))
+        return bool(re.fullmatch(r'(?:run-)?[1-9][0-9]*', external_id[len(v1):]))
     v2 = f'opus-review:v2:local:{repo}:{number}:{head}:{base}:'
     if external_id.startswith(v2):
         return bool(re.fullmatch(r'[1-9][0-9]*:[a-f0-9]{32}', external_id[len(v2):]))
