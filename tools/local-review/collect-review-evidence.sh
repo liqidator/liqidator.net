@@ -4,10 +4,10 @@ set -eu
 pr=55
 out=${1:?Usage: collect-review-evidence.sh OUTPUT_DIRECTORY}
 mkdir -p "$out"
-# Resolve repository identity from the checked-out GitHub repository, not a literal.
 repo=$(gh repo view --json nameWithOwner --jq '.nameWithOwner')
 [ -n "$repo" ] || { echo 'Cannot resolve repository identity' >&2; exit 1; }
-gh pr view "$pr" --repo "$repo" --json number,headRefOid,baseRefOid,isDraft,state,mergeStateStatus > "$out/pr.json"
+# gh pr view does not expose baseRefOid. The REST pull request contains base.sha.
+gh api "repos/$repo/pulls/$pr" --jq '{number: .number, headSha: .head.sha, baseSha: .base.sha, baseRef: .base.ref, state: .state, draft: .draft}' > "$out/pr.json"
 gh pr checks "$pr" --repo "$repo" > "$out/checks.txt"
 gh pr diff "$pr" --repo "$repo" > "$out/diff.patch"
 python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v > "$out/python-scripts-tests.txt" 2>&1
