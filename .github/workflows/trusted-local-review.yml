@@ -1,0 +1,84 @@
+name: trusted-local-review
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+concurrency:
+  group: trusted-local-review-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: ${{ github.event.issue.pull_request != null }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      approved: ${{ steps.verify.outputs.approved }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify signed review without App credentials
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
+          LOCAL_REVIEW_RESULT_FILE: ${{ runner.temp }}/validated-local-review.json
+        run: |
+          python3 -m pip install --disable-pip-version-check cryptography
+          python3 .github/scripts/local_review_transport.py
+          echo 'approved=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-local-${{ github.run_id }}
+          path: ${{ runner.temp }}/validated-local-review.json
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: verify
+    if: ${{ needs.verify.outputs.approved == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: verified-local-${{ github.run_id }}
+          path: ${{ runner.temp }}/local
+      - name: Revalidate signed source before credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
+          LOCAL_REVIEW_RESULT_FILE: ${{ runner.temp }}/validated-local-review.json
+        run: |
+          python3 -m pip install --disable-pip-version-check cryptography
+          python3 .github/scripts/local_review_transport.py
+          cmp "$LOCAL_REVIEW_RESULT_FILE" "${{ runner.temp }}/local/validated-local-review.json"
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        id: review-token
+        with:
+          app-id: ${{ vars.REVIEW_APP_ID }}
+          private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
+          permission-checks: write
+          permission-contents: read
+          permission-pull-requests: read
+      - name: Publish check
+        env:
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          TRUSTED_REVIEW_APP_ID: ${{ vars.TRUSTED_REVIEW_APP_ID }}
+          LOCAL_REVIEW_RESULT_FILE: ${{ runner.temp }}/local/validated-local-review.json
+        run: python3 .github/scripts/publish_local_review.py
