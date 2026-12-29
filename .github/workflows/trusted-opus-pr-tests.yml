@@ -1,4 +1,5 @@
 name: trusted-opus-pr-tests
+
 on:
   pull_request:
     paths:
@@ -6,20 +7,32 @@ on:
       - '.github/workflows/trusted-opus-*.yml'
       - '.github/workflows/trusted-local-review.yml'
       - 'tools/local-review/**'
+
 permissions:
   contents: read
+
 jobs:
   python-tests:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - name: Install verification dependency
-        run: python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
+        run: |
+          python3 -m pip install \
+            --disable-pip-version-check \
+            --only-binary=:all: \
+            'cryptography==46.0.5'
+
       - name: Run all Python tests from PR head without secrets
         run: |
+          set -e
           python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
           python3 -m unittest discover -s tools/local-review -p 'test_*.py' -v
+
       - name: Compile Python sources
         run: python3 -m compileall -q .github/scripts tools/local-review
