@@ -9,20 +9,20 @@ model: sonnet
 
 The flow is feature → implementation → tests → one independent review → fixes → pull request.
 
-The main session (Sonnet) writes the code and makes the fixes. The `implementation-reviewer` agent (Opus) reviews the finished feature. The human approves new architectural decisions and merges pull requests.
+The main session (Sonnet) writes the code and makes the fixes. The `implementation-reviewer` agent (Opus) reviews the finished feature. The human approves new architectural decisions and merges protected pull requests; only eligible low-risk implementation PRs may use the trusted autonomous merge gate under ARCHITECTURE-018.
 
 Run the phases in order. Don't stop to ask for approval between ordinary steps.
 
 ## Binding everywhere
 - CLAUDE.md and the accepted ADRs.
-- Creating a BC, extracting a BC into a microservice, and merging a pull request are HUMAN ONLY.
+- Creating a BC, extracting a BC into a microservice, and changing an ADR are HUMAN ONLY. Protected PRs require human merge.
 - Never weaken any of these:
   - Spring Modulith verification (`ArchitectureTest`)
   - the build's structural checks: `verifyProjectGraph`, `verifyPackageLayout`, `verifyLocksMatchCatalog`, `verifyLombokUsage`, `verifyProductName`, `verifyProtoContracts`, `verifyHttpContracts`, `verifyAlertRules`, `checkFormat`
   - BC and package boundaries
   - security
   - existing tests
-- Never work on `main`. Never force-push. Never merge.
+- Never work on `main`. Never force-push. Never bypass GitHub protections.
 
 ## A: Understand
 1. Restate the feature in your own words, with its acceptance criteria.
@@ -104,7 +104,7 @@ After the build is green and the review verdict is APPROVED or APPROVED_WITH_NON
    - the verification results (the commands you ran and their outcomes)
    - the review verdict and any remaining non-blocking findings
    - any open risks
-3. Never merge. If `gh` authentication or permissions are missing, report that; don't work around it.
+3. Merge only if the trusted external gate enforces ARCHITECTURE-018 and `docs/autonomous-development-policy.md` for the exact reviewed head SHA. A passing path classifier alone is NEVER authorization. Otherwise leave the PR for human merge. If `gh` authentication or permissions are missing, report that; don't work around it.
 4. Report the pull request URL and the CI status.
 
 ## Records

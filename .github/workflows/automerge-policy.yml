@@ -1,0 +1,25 @@
+name: automerge-policy
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  automerge-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Unit tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_automerge_policy.py'
+      - name: Classify change (report only)
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 .github/scripts/automerge_policy.py
+      - name: Show classification
+        run: echo 'Classification ${{ steps.classify.outputs.classification }} (not a merge approval)'
