@@ -2,7 +2,6 @@ package app.bff.gateway.security;
 
 import app.bff.gateway.IdentityProviderProperties;
 import app.bff.gateway.page.Problems;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

@@ -2,7 +2,6 @@ package app.bff;
 
 import app.bff.gateway.IdentityProviderProperties;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;

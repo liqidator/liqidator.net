@@ -1,6 +1,5 @@
 package app.shared.outbox.autoconfigure;
 
-import app.shared.outbox.PublishingBc;
 import java.util.Objects;
 
 import io.namastack.outbox.Outbox;

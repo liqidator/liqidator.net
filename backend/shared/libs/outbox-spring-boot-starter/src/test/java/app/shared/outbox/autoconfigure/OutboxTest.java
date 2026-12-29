@@ -10,7 +10,6 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
 import app.shared.messaging.MessagePublisher;
-import app.shared.outbox.autoconfigure.OutboxTestApp.ThingHappenedV1;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
