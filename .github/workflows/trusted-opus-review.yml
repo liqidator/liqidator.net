@@ -15,6 +15,9 @@ concurrency:
 jobs:
   review:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,6 +34,46 @@ jobs:
           OPUS_MODEL: ${{ vars.OPUS_MODEL }}
           REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review.json
         run: python3 .github/scripts/opus_reviewer.py
+      - name: Upload review result
+        uses: actions/upload-artifact@v4
+        with:
+          name: opus-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/opus-review.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: review
+    if: ${{ needs.review.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Download review result
+        uses: actions/download-artifact@v4
+        with:
+          name: opus-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/opus-review
+      - name: Validate downloaded review record before obtaining credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review/opus-review.json
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, '.github/scripts')
+          from opus_review_publisher import validate_record
+          with open(os.environ['REVIEW_RESULT_FILE'], encoding='utf-8') as f:
+              record = json.load(f)
+          validate_record(record, os.environ['GH_REPO'], os.environ['PR_NUMBER'])
+          PY
       - name: Generate review-only GitHub App token
         id: review-token
         uses: actions/create-github-app-token@v2
@@ -45,5 +88,5 @@ jobs:
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr_number }}
-          REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review.json
+          REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review/opus-review.json
         run: python3 .github/scripts/opus_review_publisher.py
