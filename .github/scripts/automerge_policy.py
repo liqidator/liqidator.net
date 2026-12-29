@@ -10,12 +10,18 @@ PROTECTED = (
     "docs/adr/", ".claude/", ".github/", "infra/", "CLAUDE.md",
     "docs/autonomous-development-policy.md", "docs/autonomous-branch-rules.md",
 )
-SENSITIVE = re.compile(r"(^|/)(auth|security|secrets?|migrations?|deploy|billing)(/|[-_.])", re.I)
+# Deliberately conservative; semantic review is still mandatory for any candidate.
+SENSITIVE = re.compile(
+    r"(auth(?:entication|orization|orize|n|z)?|access[-_]?control|permissions?|"
+    r"security|secrets?|credentials?|tokens?|passwords?|crypt(?:o|ography)|"
+    r"keys?|certificates?|migrations?|deploy(?:ment)?|billing|payments?|"
+    r"iam|oauth|oidc|jwt|saml|keycloak|flyway)", re.I
+)
 
 
 def classify(paths):
     """Return human_required or candidate; candidate is never a merge authorization."""
-    if not paths or any(not isinstance(p, str) or not p.strip() for p in paths):
+    if not paths or any(not isinstance(p, str) or not p.strip() or p.startswith("/") or ".." in p.split("/") for p in paths):
         return {"classification": "human_required", "reason": "missing_or_invalid_files", "protected": []}
     rejected = [p for p in paths if p.startswith(PROTECTED) or SENSITIVE.search(p)]
     return {
@@ -33,8 +39,7 @@ def main():
             ["gh", "api", "--paginate", f"repos/{repo}/pulls/{number}/files", "--jq", ".[].filename"],
             text=True,
         )
-        paths = raw.splitlines()
-        result = classify(paths)
+        result = classify(raw.splitlines())
     except (OSError, subprocess.CalledProcessError, KeyError) as exc:
         result = {"classification": "human_required", "reason": "lookup_failed", "protected": [], "error": str(exc)}
     print(json.dumps(result, indent=2))
@@ -42,7 +47,7 @@ def main():
     if output:
         with open(output, "a", encoding="utf-8") as stream:
             stream.write(f"classification={result['classification']}\n")
-    # A classified human-only PR is not a broken CI run. Eligibility is enforced by a separate trusted gate.
+    # A human-only PR is not a failed CI run. Only a separate trusted gate may authorize merging.
     return 0
 
 
