@@ -17,7 +17,6 @@ sys.path.insert(0, str(ROOT / '.github/scripts'))
 from hybrid_review import canonical, validate_review
 from opus_reviewer import gh, SHA, REVIEW_SCHEMA, validate_verdict
 
-# Include security-critical dependencies absent from a PR-only diff.
 CONTEXT_FILES = (
     '.github/scripts/opus_review_publisher.py',
     '.github/scripts/opus_reviewer.py',
@@ -84,16 +83,26 @@ def invoke_opus(prompt):
 
 
 def immutable_diff(repo, base, head):
-    """Use immutable commits, not mutable PR-number diff."""
+    """Review an immutable compare, independently verifying its endpoint commits."""
+    if not SHA.fullmatch(base) or not SHA.fullmatch(head):
+        raise ValueError('Invalid compare SHA')
     response = json.loads(gh(f'repos/{repo}/compare/{base}...{head}'))
-    if response.get('base_commit', {}).get('sha') != base or response.get('head_commit', {}).get('sha') != head:
-        raise ValueError('Compare response does not match signed commits')
-    if response.get('status') not in ('ahead', 'identical') or response.get('total_commits', 0) < 1:
+    if response.get('base_commit', {}).get('sha') != base:
+        raise ValueError('Compare base does not match signed commit')
+    # GitHub's compare response does not expose head_commit. Verify the immutable
+    # endpoint directly, and ensure the compare commit sequence terminates there.
+    head_commit = json.loads(gh(f'repos/{repo}/commits/{head}'))
+    commits = response.get('commits')
+    total = response.get('total_commits')
+    if (head_commit.get('sha') != head or not isinstance(commits, list) or
+            not isinstance(total, int) or total < 1 or total > 250 or
+            len(commits) != total or commits[-1].get('sha') != head):
+        raise ValueError('Compare head or commit history does not match signed commit')
+    if response.get('status') != 'ahead':
         raise ValueError('Unexpected compare history')
     files = response.get('files')
     if not isinstance(files, list) or not files or len(files) >= 300:
         raise ValueError('Incomplete or empty compare file list')
-    # Fetch the actual patch for the same immutable compare identity.
     patch = gh(f'repos/{repo}/compare/{base}...{head}', 'application/vnd.github.v3.diff')
     if not isinstance(patch, str) or not patch.startswith('diff --git ') or len(patch.encode()) > 180000:
         raise ValueError('Invalid or oversized immutable diff')
@@ -103,13 +112,8 @@ def immutable_diff(repo, base, head):
 def trusted_context(repo, head):
     parts = []
     for path in CONTEXT_FILES:
-        # Immutable blob from reviewed HEAD; untrusted code is data only.
         encoded = gh(f'repos/{repo}/contents/{path}?ref={head}')
-        if not isinstance(encoded, str):
-            # gh helper may return JSON; decode GitHub contents representation.
-            data = json.loads(encoded) if isinstance(encoded, str) else encoded
-        else:
-            data = json.loads(encoded)
+        data = json.loads(encoded) if isinstance(encoded, str) else encoded
         if data.get('encoding') != 'base64' or data.get('type') != 'file':
             raise ValueError('Missing security dependency')
         source = base64.b64decode(data['content'], validate=False).decode('utf-8')
