@@ -10,8 +10,8 @@ from opus_reviewer import validate_verdict
 SHA = re.compile(r"^[a-f0-9]{40}$")
 
 
-def publish(record, repo, number, run_id):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not str(number).isdigit() or not str(run_id).isdigit():
+def validate_record(record, repo, number):
+    if not isinstance(record, dict) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not str(number).isdigit():
         raise ValueError("Invalid identity")
     if record.get("repository") != repo or record.get("pullRequest") != int(number):
         raise ValueError("Review belongs to another PR")
@@ -24,6 +24,13 @@ def publish(record, repo, number, run_id):
     pr = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/pulls/{number}"], text=True))
     if pr.get("head", {}).get("sha") != head or pr.get("base", {}).get("sha") != base or pr.get("state") != "open":
         raise ValueError("Review is stale")
+    return head, base
+
+
+def publish(record, repo, number, run_id):
+    if not str(run_id).isdigit():
+        raise ValueError("Invalid run ID")
+    head, base = validate_record(record, repo, number)
     success = record["verdict"] == "APPROVED" and not record["blockingFindings"]
     payload = {"name": "trusted-opus-review", "head_sha": head, "status": "completed", "conclusion": "success" if success else "failure", "external_id": f"opus-review:v1:{repo}:{number}:{head}:{base}:{run_id}", "output": {"title": "Independent Opus review", "summary": record["summary"][:60000]}}
     subprocess.run(["gh", "api", "--method", "POST", "-H", "Accept: application/vnd.github+json", f"repos/{repo}/check-runs", "--input", "-"], input=json.dumps(payload), text=True, check=True, capture_output=True)
