@@ -29,6 +29,23 @@ CONTEXT_FILES = (
 MAX_CONTEXT_BYTES = 240000
 
 
+def validate_reviewer_settings(path):
+    """Allow cosmetic theme only; reject other settings and malformed files."""
+    if not path.exists() and not path.is_symlink():
+        return
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+        raise ValueError('Unsafe reviewer settings file')
+    try:
+        settings = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, UnicodeError, ValueError):
+        raise ValueError('Invalid reviewer settings JSON') from None
+    if not isinstance(settings, dict) or set(settings) - {'theme'}:
+        raise ValueError('Reviewer settings contain non-cosmetic configuration')
+    if 'theme' in settings and (not isinstance(settings['theme'], str) or
+                                not settings['theme'] or len(settings['theme']) > 80):
+        raise ValueError('Invalid reviewer theme')
+
+
 def check_reviewer_environment():
     """Fail closed on user-level Claude customization; OS isolation needs separate audit."""
     home = Path.home()
@@ -39,9 +56,10 @@ def check_reviewer_environment():
         if os.environ.get(name):
             raise ValueError('Unexpected reviewer environment configuration')
     config = home / '.claude'
-    for name in ('settings.json', 'settings.local.json', 'CLAUDE.md', 'agents', 'skills',
+    validate_reviewer_settings(config / 'settings.json')
+    for name in ('settings.local.json', 'CLAUDE.md', 'agents', 'skills',
                  'commands', 'hooks', 'plugins', 'projects', 'rules'):
-        if (config / name).exists():
+        if (config / name).exists() or (config / name).is_symlink():
             raise ValueError(f'Reviewer Claude customization detected: {name}')
     if (home / 'CLAUDE.md').exists() or (home / '.mcp.json').exists():
         raise ValueError('Reviewer HOME contains project instructions or MCP configuration')
@@ -89,8 +107,6 @@ def immutable_diff(repo, base, head):
     response = json.loads(gh(f'repos/{repo}/compare/{base}...{head}'))
     if response.get('base_commit', {}).get('sha') != base:
         raise ValueError('Compare base does not match signed commit')
-    # GitHub's compare response does not expose head_commit. Verify the immutable
-    # endpoint directly, and ensure the compare commit sequence terminates there.
     head_commit = json.loads(gh(f'repos/{repo}/commits/{head}'))
     commits = response.get('commits')
     total = response.get('total_commits')
