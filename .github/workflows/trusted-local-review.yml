@@ -12,7 +12,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    # Shadow pilot. No write token and no automatic merge until audited.
     if: ${{ github.event.issue.pull_request != null && startsWith(github.event.comment.body, '<!-- trusted-local-opus-review:v1 -->') }}
     runs-on: ubuntu-latest
     permissions:
@@ -27,9 +26,42 @@ jobs:
           persist-credentials: false
       - name: Install pinned verification dependency
         run: python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
-      - name: Verify signature and merge eligibility (read-only)
+      - name: Verify signed review and merge eligibility (read-only)
         env:
           GH_TOKEN: ${{ github.token }}
           LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
           TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
         run: python3 .github/scripts/local_merge_eligibility.py
+  merge:
+    needs: validate
+    # Explicitly disabled until independent audit and sandbox E2E are complete.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install pinned verification dependency
+        run: python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
+      - name: Obtain short-lived merge-only App token
+        id: merge-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.MERGE_APP_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Revalidate signed event and squash only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
+          TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
+          TRUSTED_LOCAL_SQUASH_ENABLED: 'true'
+          TRUSTED_MERGE_TOKEN: ${{ steps.merge-token.outputs.token }}
+        run: python3 .github/scripts/trusted_local_squash.py
