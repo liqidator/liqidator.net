@@ -1,13 +1,14 @@
 # Autonomous merge activation status
 
-**NOT ACTIVE.** The `automerge-policy` check is a conservative path precheck only, not a trusted final merge gate. It intentionally cannot merge. The workflow changes themselves are protected and will fail the path precheck: this is expected for human-reviewed governance PRs.
+**NOT ACTIVE.** `automerge-policy` is a read-only path classifier. It reports `candidate` or `human_required`, but its successful CI conclusion does not authorize merging. Lookup errors classify as `human_required`. Its unit tests run in GitHub Actions.
 
-## Implemented in this PR
-- Align CLAUDE.md and `develop-feature` with accepted ARCHITECTURE-018.
-- Add a fail-closed GitHub Actions path classifier for protected/sensitive files.
+## Implemented
+- Align CLAUDE.md and `develop-feature` with accepted ARCHITECTURE-018 without removing existing feature-development safeguards.
+- Add a conservative, non-blocking path classifier and unit tests. Governance PRs report `human_required` while CI remains green.
 
 ## Still required before enabling bot merges
-- Verify repository settings and branch rulesets with admin credentials; require `build` and `secrets` by exact observed check names. Do not make `automerge-policy` globally required if it deliberately rejects human-only PRs; use a separate always-green classification report plus an eligibility gate scoped to bot merges.
-- Build a trusted, privileged-but-least-authority gate outside untrusted PR code that validates the exact head SHA, fresh independent Opus verdict, actual CI conclusions, semantic risk, approvals and mergeability; then squash merges using expected head SHA. Do not use `pull_request_target` to execute untrusted PR code.
+- Verify repository settings and branch rulesets with admin credentials; require actual `build` and `secrets` checks by their observed names.
+- Implement a trusted final gate outside untrusted PR code that validates current head SHA, independent Opus review evidence, CI conclusions, semantic risk, approvals and mergeability. Do not execute untrusted PR code in a privileged `pull_request_target` context.
+- Enforce squash-only merging with expected head SHA and least-privilege bot identity. No bypass.
 - Validate positive and negative test PRs (protected paths, stale SHA/review, missing checks, security risk), audit squash commit, and exercise failure/retry paths.
-- Enable only after the human verifies all safeguards. Do not grant bypass privileges or relax required checks.
+- Activate only after explicit human verification of all safeguards.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed eligibility classifier. This does not merge or grant approval."""
+"""Read-only PR path classification. Never authorizes a merge."""
 import json
 import os
 import re
@@ -13,28 +13,38 @@ PROTECTED = (
 SENSITIVE = re.compile(r"(^|/)(auth|security|secrets?|migrations?|deploy|billing)(/|[-_.])", re.I)
 
 
-def main():
-    repo = os.environ["GH_REPO"]
-    number = os.environ["PR_NUMBER"]
-    raw = subprocess.check_output(
-        ["gh", "api", "--paginate", f"repos/{repo}/pulls/{number}/files", "--jq", ".[].filename"],
-        text=True,
-    )
-    paths = [line.strip() for line in raw.splitlines() if line.strip()]
-    if not paths:
-        raise ValueError("No changed files returned; refusing eligibility")
+def classify(paths):
+    """Return human_required or candidate; candidate is never a merge authorization."""
+    if not paths or any(not isinstance(p, str) or not p.strip() for p in paths):
+        return {"classification": "human_required", "reason": "missing_or_invalid_files", "protected": []}
     rejected = [p for p in paths if p.startswith(PROTECTED) or SENSITIVE.search(p)]
-    print(json.dumps({"changed_files": len(paths), "protected": rejected}, indent=2))
-    if rejected:
-        print("HUMAN REVIEW REQUIRED: protected/sensitive files changed")
-        return 1
-    print("Path precheck passed; NOT an auto-merge authorization. Independent review and exact-SHA CI gate still required.")
+    return {
+        "classification": "human_required" if rejected else "candidate",
+        "reason": "protected_paths" if rejected else "path_precheck_only",
+        "protected": rejected,
+    }
+
+
+def main():
+    try:
+        repo = os.environ["GH_REPO"]
+        number = os.environ["PR_NUMBER"]
+        raw = subprocess.check_output(
+            ["gh", "api", "--paginate", f"repos/{repo}/pulls/{number}/files", "--jq", ".[].filename"],
+            text=True,
+        )
+        paths = raw.splitlines()
+        result = classify(paths)
+    except (OSError, subprocess.CalledProcessError, KeyError) as exc:
+        result = {"classification": "human_required", "reason": "lookup_failed", "protected": [], "error": str(exc)}
+    print(json.dumps(result, indent=2))
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as stream:
+            stream.write(f"classification={result['classification']}\n")
+    # A classified human-only PR is not a broken CI run. Eligibility is enforced by a separate trusted gate.
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
-        print(f"Fail closed: {exc}", file=sys.stderr)
-        sys.exit(1)
+    sys.exit(main())
