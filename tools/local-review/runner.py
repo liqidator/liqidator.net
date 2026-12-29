@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT / '.github/scripts'))
 from hybrid_review import canonical, validate_review
 from opus_reviewer import gh, SHA, REVIEW_SCHEMA, validate_verdict
 
+# All review/merge code and workflow definitions are part of the security review.
+# Missing files fail closed; this is source context, not external CI evidence.
 CONTEXT_FILES = (
     '.github/scripts/opus_review_publisher.py',
     '.github/scripts/opus_reviewer.py',
@@ -25,6 +27,18 @@ CONTEXT_FILES = (
     '.github/scripts/hybrid_review.py',
     '.github/scripts/local_review_transport.py',
     '.github/scripts/publish_local_review.py',
+    '.github/scripts/local_merge_eligibility.py',
+    '.github/scripts/trusted_local_squash.py',
+    'tools/local-review/runner.py',
+    'tools/local-review/submit.py',
+    '.github/workflows/trusted-local-review.yml',
+    '.github/workflows/trusted-opus-review.yml',
+    '.github/workflows/trusted-merge-shadow.yml',
+    '.github/workflows/trusted-opus-pr-tests.yml',
+    '.github/workflows/build.yml',
+    '.github/workflows/automerge-policy.yml',
+    'docs/security/trusted-review-publisher-audit.md',
+    'docs/security/pr55-opus-review-package.md',
 )
 MAX_CONTEXT_BYTES = 240000
 ISOLATION_FLAGS = ('--restricted', '--disable-slash-commands', '--strict-mcp-config')
