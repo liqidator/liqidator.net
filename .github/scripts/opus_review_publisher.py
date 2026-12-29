@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Publish a check only after independent review and exact PR identity validation."""
+"""Publish one check per PR head; fail closed on ambiguous existing checks."""
 import json
 import os
 import re
 import subprocess
-
 from opus_reviewer import validate_verdict
 
 SHA = re.compile(r"^[a-f0-9]{40}$")
+CHECK_NAME = "trusted-opus-review"
+
+
+def gh(path):
+    return json.loads(subprocess.check_output(["gh", "api", path], text=True))
 
 
 def validate_record(record, repo, number):
@@ -21,19 +25,57 @@ def validate_record(record, repo, number):
     validate_verdict(record)
     if not str(record.get("model", "")).startswith("claude-opus-"):
         raise ValueError("Unexpected model")
-    pr = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/pulls/{number}"], text=True))
+    pr = gh(f"repos/{repo}/pulls/{number}")
     if pr.get("head", {}).get("sha") != head or pr.get("base", {}).get("sha") != base or pr.get("state") != "open":
         raise ValueError("Review is stale")
     return head, base
+
+
+def existing_checks(repo, head):
+    items = []
+    for page in range(1, 32):
+        response = gh(f"repos/{repo}/commits/{head}/check-runs?per_page=100&page={page}")
+        chunk = response.get("check_runs")
+        if not isinstance(chunk, list):
+            raise ValueError("Invalid check response")
+        items.extend(c for c in chunk if c.get("name") == CHECK_NAME)
+        if len(chunk) < 100:
+            return items
+    raise ValueError("Check pagination limit reached")
+
+
+def choose_action(checks, expected_external_id, expected_app_id):
+    if not isinstance(checks, list) or not str(expected_app_id).isdigit():
+        raise ValueError("Invalid check configuration")
+    if len(checks) > 1:
+        raise ValueError("Ambiguous duplicate review checks: human intervention required")
+    if not checks:
+        return "create", None
+    check = checks[0]
+    if str(check.get("app", {}).get("id")) != str(expected_app_id):
+        raise ValueError("Review check from unexpected GitHub App")
+    if check.get("external_id") != expected_external_id:
+        raise ValueError("Existing review for different run: human intervention required")
+    if not isinstance(check.get("id"), int):
+        raise ValueError("Invalid existing check ID")
+    return "update", check["id"]
 
 
 def publish(record, repo, number, run_id):
     if not str(run_id).isdigit():
         raise ValueError("Invalid run ID")
     head, base = validate_record(record, repo, number)
+    external_id = f"opus-review:v1:{repo}:{number}:{head}:{base}:{run_id}"
+    action, check_id = choose_action(existing_checks(repo, head), external_id, os.environ["TRUSTED_REVIEW_APP_ID"])
+    # Revalidate immediately before mutation to reduce the stale-PR window.
+    validate_record(record, repo, number)
     success = record["verdict"] == "APPROVED" and not record["blockingFindings"]
-    payload = {"name": "trusted-opus-review", "head_sha": head, "status": "completed", "conclusion": "success" if success else "failure", "external_id": f"opus-review:v1:{repo}:{number}:{head}:{base}:{run_id}", "output": {"title": "Independent Opus review", "summary": record["summary"][:60000]}}
-    subprocess.run(["gh", "api", "--method", "POST", "-H", "Accept: application/vnd.github+json", f"repos/{repo}/check-runs", "--input", "-"], input=json.dumps(payload), text=True, check=True, capture_output=True)
+    payload = {"name": CHECK_NAME, "head_sha": head, "status": "completed", "conclusion": "success" if success else "failure", "external_id": external_id, "output": {"title": "Independent Opus review", "summary": record["summary"][:60000]}}
+    if action == "create":
+        endpoint, method = f"repos/{repo}/check-runs", "POST"
+    else:
+        endpoint, method = f"repos/{repo}/check-runs/{check_id}", "PATCH"
+    subprocess.run(["gh", "api", "--method", method, "-H", "Accept: application/vnd.github+json", endpoint, "--input", "-"], input=json.dumps(payload), text=True, check=True, capture_output=True)
     return success
 
 
