@@ -8,9 +8,9 @@ import sys
 
 PROTECTED = (
     "docs/adr/", ".claude/", ".github/", "infra/", "CLAUDE.md",
+    "tools/local-review/",
     "docs/autonomous-development-policy.md", "docs/autonomous-branch-rules.md",
 )
-# Deliberately conservative; semantic review is still mandatory for any candidate.
 SENSITIVE = re.compile(
     r"(auth(?:entication|orization|orize|n|z)?|access[-_]?control|permissions?|"
     r"security|secrets?|credentials?|tokens?|passwords?|crypt(?:o|ography)|"
@@ -47,7 +47,6 @@ def main():
     if output:
         with open(output, "a", encoding="utf-8") as stream:
             stream.write(f"classification={result['classification']}\n")
-    # A human-only PR is not a failed CI run. Only a separate trusted gate may authorize merging.
     return 0
 
 
