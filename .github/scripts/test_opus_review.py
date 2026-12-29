@@ -1,5 +1,4 @@
-import json
-import os
+"""Validation tests and negative checks for disabled review publishing."""
 import sys
 import unittest
 from pathlib import Path
@@ -7,7 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 from opus_reviewer import VERDICT_FIELDS, validate_verdict
-from opus_review_publisher import choose_action, existing_checks, publish
+from opus_review_publisher import choose_action, existing_checks, publish, validate_record
 
 SHA_A = 'a' * 40
 SHA_B = 'b' * 40
@@ -41,30 +40,32 @@ class ReviewTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_verdict(value)
 
-    def test_no_existing_check_creates(self):
-        self.assertEqual(choose_action([], EXTERNAL, 42), ('create', None))
+    def test_no_check_does_not_authorize_creation(self):
+        with self.assertRaises(RuntimeError):
+            choose_action([], EXTERNAL, 42)
 
-    def test_same_run_is_idempotent_update(self):
-        self.assertEqual(choose_action([check()], EXTERNAL, 42), ('update', 100))
+    def test_same_run_cannot_patch(self):
+        with self.assertRaises(RuntimeError):
+            choose_action([check()], EXTERNAL, 42)
 
-    def test_different_run_is_rejected(self):
-        with self.assertRaises(ValueError):
+    def test_other_run_cannot_patch(self):
+        with self.assertRaises(RuntimeError):
             choose_action([check(external=EXTERNAL[:-3] + '999')], EXTERNAL, 42)
 
-    def test_duplicate_checks_are_rejected(self):
-        with self.assertRaises(ValueError):
+    def test_duplicates_cannot_publish(self):
+        with self.assertRaises(RuntimeError):
             choose_action([check(), check(check_id=101)], EXTERNAL, 42)
 
-    def test_untrusted_app_is_rejected(self):
-        with self.assertRaises(ValueError):
+    def test_wrong_app_cannot_publish(self):
+        with self.assertRaises(RuntimeError):
             choose_action([check(app=999)], EXTERNAL, 42)
 
-    def test_missing_app_configuration_is_rejected(self):
-        with self.assertRaises(ValueError):
+    def test_missing_app_cannot_publish(self):
+        with self.assertRaises(RuntimeError):
             choose_action([], EXTERNAL, '')
 
-    def test_invalid_existing_check_id_is_rejected(self):
-        with self.assertRaises(ValueError):
+    def test_invalid_check_id_cannot_publish(self):
+        with self.assertRaises(RuntimeError):
             choose_action([check(check_id='100')], EXTERNAL, 42)
 
     @patch('opus_review_publisher.gh')
@@ -80,51 +81,26 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             existing_checks('o/r', SHA_A)
 
-    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
-    @patch('opus_review_publisher.subprocess.run')
-    @patch('opus_review_publisher.gh')
-    def test_publisher_creates_only_when_no_check_exists(self, gh, write):
-        gh.side_effect = [PR, {'check_runs': []}, PR]
-        self.assertTrue(publish(dict(RECORD), 'o/r', 54, 123))
-        command = write.call_args.args[0]
-        self.assertEqual(command[3], 'POST')
-        self.assertIn('repos/o/r/check-runs', command)
+    @patch('opus_review_publisher.gh', return_value=PR)
+    def test_valid_record(self, _):
+        self.assertEqual(validate_record(dict(RECORD), 'o/r', 54), (SHA_A, SHA_B))
 
-    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
-    @patch('opus_review_publisher.subprocess.run')
-    @patch('opus_review_publisher.gh')
-    def test_publisher_updates_same_run(self, gh, write):
-        gh.side_effect = [PR, {'check_runs': [check()]}, PR]
-        self.assertTrue(publish(dict(RECORD), 'o/r', 54, 123))
-        command = write.call_args.args[0]
-        self.assertEqual(command[3], 'PATCH')
-        self.assertIn('repos/o/r/check-runs/100', command)
-
-    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
-    @patch('opus_review_publisher.subprocess.run')
-    @patch('opus_review_publisher.gh')
-    def test_publisher_duplicate_never_writes(self, gh, write):
-        gh.side_effect = [PR, {'check_runs': [check(), check(check_id=101)]}]
+    @patch('opus_review_publisher.gh', return_value=PR)
+    def test_other_pr_rejected(self, _):
         with self.assertRaises(ValueError):
-            publish(dict(RECORD), 'o/r', 54, 123)
-        write.assert_not_called()
+            validate_record({**RECORD, 'pullRequest': 99}, 'o/r', 54)
 
-    @patch.dict(os.environ, {'TRUSTED_REVIEW_APP_ID': '42'})
-    @patch('opus_review_publisher.subprocess.run')
-    @patch('opus_review_publisher.gh')
-    def test_rejection_publishes_failure(self, gh, write):
-        gh.side_effect = [PR, {'check_runs': []}, PR]
-        record = {**RECORD, 'verdict': 'REJECTED', 'blockingFindings': ['bug']}
-        self.assertFalse(publish(record, 'o/r', 54, 123))
-        self.assertEqual(json.loads(write.call_args.kwargs['input'])['conclusion'], 'failure')
-
-    def test_other_pr_rejected(self):
+    @patch('opus_review_publisher.gh', return_value=PR)
+    def test_unknown_record_field_rejected(self, _):
         with self.assertRaises(ValueError):
-            publish({**RECORD, 'pullRequest': 99}, 'o/r', 54, 123)
+            validate_record({**RECORD, 'unexpected': True}, 'o/r', 54)
 
-    def test_unknown_record_field_rejected(self):
-        with self.assertRaises(ValueError):
-            publish({**RECORD, 'unexpected': True}, 'o/r', 54, 123)
+    def test_api_publisher_never_writes_for_any_verdict(self):
+        with patch('opus_review_publisher.subprocess.run') as write:
+            for record in (dict(RECORD), {**RECORD, 'verdict': 'REJECTED', 'blockingFindings': ['bug']}):
+                with self.subTest(verdict=record['verdict']), self.assertRaises(RuntimeError):
+                    publish(record, 'o/r', 54, 123)
+            write.assert_not_called()
 
 
 if __name__ == '__main__':

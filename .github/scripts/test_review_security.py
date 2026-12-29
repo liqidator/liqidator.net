@@ -1,4 +1,4 @@
-"""Regression tests for attestation identity and publisher replay/concurrency boundaries."""
+"""Attestation parsing and publisher fail-closed security regressions."""
 import sys
 import unittest
 from pathlib import Path
@@ -26,10 +26,9 @@ class AttestationTests(unittest.TestCase):
             with self.subTest(suffix=suffix):
                 self.assertFalse(gate.valid_attestation(V1 + suffix, REPO, 55, HEAD, BASE))
 
-    def test_v2_strict_transport_identity(self):
-        self.assertTrue(gate.valid_attestation(PREFIX + '123:' + 'f' * 32, REPO, 55, HEAD, BASE))
-        for suffix in ('0:' + 'f' * 32, '01:' + 'f' * 32, '123:' + 'F' * 32,
-                       '123:' + 'f' * 31, '123:' + 'f' * 33, '123:garbage', '123:' + 'f' * 32 + ':extra'):
+    def test_v2_is_disabled_even_when_well_formed(self):
+        for suffix in ('123:' + 'f' * 32, '0:' + 'f' * 32, '123:' + 'F' * 32,
+                       '123:garbage', '123:' + 'f' * 32 + ':extra'):
             with self.subTest(suffix=suffix):
                 self.assertFalse(gate.valid_attestation(PREFIX + suffix, REPO, 55, HEAD, BASE))
 
@@ -41,42 +40,39 @@ class AttestationTests(unittest.TestCase):
 
 
 class ReplayAndRaceTests(unittest.TestCase):
-    def test_same_transport_is_idempotent_update(self):
+    def test_same_transport_cannot_update(self):
         identity = PREFIX + '123:' + 'f' * 32
-        self.assertEqual(publisher.choose_action([{'id': 7, 'app': {'id': 456}, 'external_id': identity}], identity, 456), ('update', 7))
+        with self.assertRaises(RuntimeError):
+            publisher.choose_action([{'id': 7, 'app': {'id': 456}, 'external_id': identity}], identity, 456)
 
-    def test_different_comment_or_nonce_rejected(self):
+    def test_different_comment_or_nonce_cannot_update(self):
         original = PREFIX + '123:' + 'f' * 32
         for attempted in (PREFIX + '124:' + 'f' * 32, PREFIX + '123:' + 'e' * 32):
-            with self.subTest(attempted=attempted):
-                with self.assertRaises(ValueError):
-                    publisher.choose_action([{'id': 7, 'app': {'id': 456}, 'external_id': original}], attempted, 456)
+            with self.subTest(attempted=attempted), self.assertRaises(RuntimeError):
+                publisher.choose_action([{'id': 7, 'app': {'id': 456}, 'external_id': original}], attempted, 456)
 
-    def test_duplicate_check_runs_fail_closed(self):
+    def test_duplicate_check_runs_cannot_publish(self):
         identity = PREFIX + '123:' + 'f' * 32
         checks = [{'id': i, 'app': {'id': 456}, 'external_id': identity} for i in (7, 8)]
-        with self.assertRaises(ValueError):
+        with self.assertRaises(RuntimeError):
             publisher.choose_action(checks, identity, 456)
 
-    def test_wrong_app_fails_closed(self):
+    def test_wrong_app_cannot_publish(self):
         identity = PREFIX + '123:' + 'f' * 32
-        with self.assertRaises(ValueError):
+        with self.assertRaises(RuntimeError):
             publisher.choose_action([{'id': 7, 'app': {'id': 999}, 'external_id': identity}], identity, 456)
 
-    def test_local_publisher_rechecks_pr_before_write(self):
-        record = {'headSha': HEAD, 'baseSha': BASE, 'verdict': 'APPROVED', 'blockingFindings': [], 'summary': 'ok'}
-        with patch.object(local, 'validate_record', side_effect=[(HEAD, BASE), ValueError('stale')]), \
-             patch.object(local, 'existing_checks', return_value=[]), \
-             patch.object(local.subprocess, 'run') as run:
-            with self.assertRaisesRegex(ValueError, 'stale'):
-                local.publish_local({'review': record, 'commentId': 123, 'nonce': 'f' * 32}, REPO, 55, '123', 456)
+    def test_local_publisher_never_writes(self):
+        with patch('opus_review_publisher.subprocess.run') as run:
+            with self.assertRaises(RuntimeError):
+                local.publish_local({'review': {}, 'commentId': 123, 'nonce': 'f' * 32}, REPO, 55, '123', 456)
             run.assert_not_called()
 
-    def test_concurrent_empty_reads_are_not_atomic(self):
-        # Documents an outstanding race: both workers may independently select create.
-        # This test does NOT assert that the current implementation prevents that race.
-        self.assertEqual(publisher.choose_action([], 'identity', 456), ('create', None))
-        self.assertEqual(publisher.choose_action([], 'identity', 456), ('create', None))
+    def test_concurrent_empty_reads_cannot_authorize_create(self):
+        # Both contenders fail closed; this is containment, not an atomic reservation.
+        for _ in range(2):
+            with self.assertRaises(RuntimeError):
+                publisher.choose_action([], 'identity', 456)
 
 
 if __name__ == '__main__':
