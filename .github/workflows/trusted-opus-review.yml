@@ -1,9 +1,9 @@
-name: trusted-opus-review-preflight
+name: trusted-opus-review
 on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: PR number to prepare for independent review
+        description: PR number to review
         required: true
         type: number
 permissions:
@@ -13,17 +13,37 @@ concurrency:
   group: trusted-opus-review-${{ inputs.pr_number }}
   cancel-in-progress: false
 jobs:
-  preflight:
+  review:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
-      - name: Validate PR and record exact SHA
+      - name: Run security tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_opus_review.py'
+      - name: Independent Opus review (no write credentials)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pr_number }}
-        run: |
-          python3 .github/scripts/opus_review_preflight.py
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPUS_MODEL: ${{ vars.OPUS_MODEL }}
+          REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review.json
+        run: python3 .github/scripts/opus_reviewer.py
+      - name: Generate review-only GitHub App token
+        id: review-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.REVIEW_APP_ID }}
+          private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
+          permission-checks: write
+          permission-contents: read
+          permission-pull-requests: read
+      - name: Publish validated review
+        env:
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          REVIEW_RESULT_FILE: ${{ runner.temp }}/opus-review.json
+        run: python3 .github/scripts/opus_review_publisher.py
