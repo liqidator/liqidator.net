@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parent))
-from opus_reviewer import validate_verdict
+from opus_reviewer import VERDICT_FIELDS, validate_verdict
 from opus_review_publisher import choose_action, existing_checks, publish
 
 SHA_A = 'a' * 40
@@ -18,6 +18,10 @@ RECORD = {'repository': 'o/r', 'pullRequest': 54, 'headSha': SHA_A, 'baseSha': S
 PR = {'head': {'sha': SHA_A}, 'base': {'sha': SHA_B}, 'state': 'open'}
 
 
+def verdict(record=RECORD):
+    return {key: record[key] for key in VERDICT_FIELDS}
+
+
 def check(app=42, external=EXTERNAL, check_id=100):
     return {'name': 'trusted-opus-review', 'id': check_id,
             'app': {'id': app}, 'external_id': external}
@@ -25,15 +29,15 @@ def check(app=42, external=EXTERNAL, check_id=100):
 
 class ReviewTests(unittest.TestCase):
     def test_valid_approval(self):
-        self.assertEqual(validate_verdict(RECORD)['verdict'], 'APPROVED')
+        self.assertEqual(validate_verdict(verdict())['verdict'], 'APPROVED')
 
     def test_reject_approval_with_blockers(self):
         with self.assertRaises(ValueError):
-            validate_verdict({**RECORD, 'blockingFindings': ['bug']})
+            validate_verdict({**verdict(), 'blockingFindings': ['bug']})
 
     def test_reject_malformed(self):
         for value in ({}, {'verdict': 'APPROVED'},
-                      {'verdict': 'APPROVED', 'blockingFindings': [], 'warnings': [], 'summary': ''}):
+                      {'verdict': 'APPROVED', 'blockingFindings': [], 'warnings': [], 'summary': ''}, RECORD):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_verdict(value)
 
@@ -114,6 +118,10 @@ class ReviewTests(unittest.TestCase):
     def test_other_pr_rejected(self):
         with self.assertRaises(ValueError):
             publish({**RECORD, 'pullRequest': 99}, 'o/r', 54, 123)
+
+    def test_unknown_record_field_rejected(self):
+        with self.assertRaises(ValueError):
+            publish({**RECORD, 'unexpected': True}, 'o/r', 54, 123)
 
 
 if __name__ == '__main__':
