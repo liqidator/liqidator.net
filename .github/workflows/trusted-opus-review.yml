@@ -10,7 +10,7 @@ permissions:
   contents: read
   pull-requests: read
 concurrency:
-  group: trusted-opus-review-${{ inputs.pr_number }}
+  group: trusted-review-${{ github.repository }}-${{ inputs.pr_number }}
   cancel-in-progress: false
 jobs:
   review:
