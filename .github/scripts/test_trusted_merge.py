@@ -15,7 +15,7 @@ SHA = "a" * 40
 BASE = "b" * 40
 CI_APP = 123
 REVIEW_APP = 456
-REPO = "liqidator/liqidator.net"
+REPO = "owner/repo"
 
 
 def pr(**kwargs):
@@ -87,6 +87,11 @@ class GateTests(unittest.TestCase):
         responses = [pr(), [{"filename": self.files[0]}], {"check_runs": self.checks}, pr(head={"sha": "c" * 40})]
         with patch.object(gate, "gh", side_effect=responses):
             self.assertEqual(gate.evaluate(REPO, 53)["reason"], "pr_changed_during_evaluation")
+
+    def test_rename_from_protected_path(self):
+        renamed = {"filename": self.files[0], "previous_filename": ".github/workflows/build.yml"}
+        with patch.object(gate, "gh", side_effect=[pr(), [renamed], {"check_runs": self.checks}, pr()]):
+            self.assertEqual(gate.evaluate(REPO, 53)["reason"], "protected_or_invalid_files")
 
     def test_api_error_fails_closed(self):
         with patch.object(gate, "gh", side_effect=OSError("network")):

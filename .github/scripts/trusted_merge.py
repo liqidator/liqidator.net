@@ -80,7 +80,9 @@ def evaluate(repo, number):
         return {"decision": "BLOCKED", "reason": "invalid_input"}
     try:
         pr = gh(f"repos/{repo}/pulls/{number}")
-        files = [x["filename"] for x in pages(f"repos/{repo}/pulls/{number}/files")]
+        # A rename must also be judged by its old path, or moving a protected file away would pass.
+        files = [x[key] for x in pages(f"repos/{repo}/pulls/{number}/files")
+                 for key in ("filename", "previous_filename") if key in x]
         sha = pr.get("head", {}).get("sha", "")
         if not isinstance(sha, str) or not SHA.fullmatch(sha):
             return {"decision": "BLOCKED", "reason": "invalid_head_sha"}
