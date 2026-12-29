@@ -1,0 +1,29 @@
+name: trusted-opus-review-preflight
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number to prepare for independent review
+        required: true
+        type: number
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: trusted-opus-review-${{ inputs.pr_number }}
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Validate PR and record exact SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          python3 .github/scripts/opus_review_preflight.py
