@@ -24,7 +24,8 @@ class ProvenanceIntegrationTests(unittest.TestCase):
         gh.side_effect = [json.dumps(RUN), json.dumps(ARTIFACT)]
         provenance.main()
         self.assertEqual(gh.call_count, 2)
-        self.assertIn('actions/runs/123', gh.call_args_list[0].args[0][-1])
+        self.assertEqual(gh.call_args_list[0].args[0], ['gh', 'api', 'repos/o/r/actions/runs/123'])
+        self.assertEqual(gh.call_args_list[1].args[0], ['gh', 'api', 'repos/o/r/actions/artifacts/456'])
 
     @patch.dict(os.environ, ENV)
     @patch('verify_review_artifact.subprocess.check_output')
