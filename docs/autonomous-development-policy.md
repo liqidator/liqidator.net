@@ -12,12 +12,13 @@
 - PR is up-to-date with protected base; no merge conflicts; no unresolved blocking findings.
 - Required CI checks pass on the **exact current head SHA**: backend build including structural/architecture tests, relevant integration tests, frontend tests/build when touched, security/secret scanning and any repository-required checks.
 - Independent Opus review is recorded with verdict and reviewed head SHA. A model review is advisory, not a substitute for GitHub required human approval where configured.
-- No self-approval, no bypass, no force-push. Trusted bot/service account performs merge only after GitHub rulesets/branch protection verify gates. Prefer squash and delete branch.
+- No self-approval, no bypass, no force-push. Trusted bot/service account performs merge only after GitHub rulesets/branch protection verify gates.
+- **Autonomous merges MUST use squash only** (`gh pr merge --squash` or GitHub API merge method `squash`), then delete the feature branch. Never use merge commits or rebase merge as fallback. If squash is unavailable, STOP and request human intervention.
 - Any failed or unavailable check, stale review, protected-path change, missing permission or unknown risk means **do not merge**; escalate.
 
 ## Rollout
 1. Shadow mode: PRs and reports, all merges human.
-2. After accepted ADR and protected branch rules, allow bot merge for a narrowly scoped pilot with audit logging.
+2. After accepted ADR and protected branch rules, allow bot squash-merge for a narrowly scoped pilot with audit logging.
 3. Expand only after measuring false approvals, rollback incidents and review quality.
 
 ## Operational safeguards
