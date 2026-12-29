@@ -17,8 +17,7 @@ sys.path.insert(0, str(ROOT / '.github/scripts'))
 from hybrid_review import canonical, validate_review
 from opus_reviewer import gh, SHA, REVIEW_SCHEMA, validate_verdict
 
-# All review/merge code and workflow definitions are part of the security review.
-# Missing files fail closed; this is source context, not external CI evidence.
+# Source context is untrusted PR HEAD content; external CI evidence is separate.
 CONTEXT_FILES = (
     '.github/scripts/opus_review_publisher.py',
     '.github/scripts/opus_reviewer.py',
@@ -27,6 +26,7 @@ CONTEXT_FILES = (
     '.github/scripts/hybrid_review.py',
     '.github/scripts/local_review_transport.py',
     '.github/scripts/publish_local_review.py',
+    '.github/scripts/verify_review_artifact.py',
     '.github/scripts/local_merge_eligibility.py',
     '.github/scripts/trusted_local_squash.py',
     'tools/local-review/runner.py',
@@ -39,13 +39,13 @@ CONTEXT_FILES = (
     '.github/workflows/automerge-policy.yml',
     'docs/security/trusted-review-publisher-audit.md',
     'docs/security/pr55-opus-review-package.md',
+    'docs/security/pr55-final-opus-review-checklist.md',
 )
 MAX_CONTEXT_BYTES = 240000
 ISOLATION_FLAGS = ('--restricted', '--disable-slash-commands', '--strict-mcp-config')
 
 
 def check_reviewer_environment():
-    """Reject dangerous inherited overrides; restricted mode handles user skills/settings."""
     if os.geteuid() == 0:
         raise ValueError('Review must not run as root')
     for name in ('CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD',
@@ -94,7 +94,6 @@ def invoke_opus(prompt):
 
 
 def immutable_diff(repo, base, head):
-    """Review an immutable compare, independently verifying its endpoint commits."""
     if not SHA.fullmatch(base) or not SHA.fullmatch(head):
         raise ValueError('Invalid compare SHA')
     response = json.loads(gh(f'repos/{repo}/compare/{base}...{head}'))
