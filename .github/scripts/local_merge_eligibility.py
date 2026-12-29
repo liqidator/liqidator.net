@@ -1,0 +1,46 @@
+"""Read-only local-review merge eligibility; never authorizes a merge by itself."""
+import json
+import os
+from pathlib import Path
+from local_review_transport import validate_event
+from automerge_policy import classify
+from trusted_merge import gh, pages, SHA
+
+
+def evaluate(event, public_key):
+    record, comment_id, nonce = validate_event(event, public_key)
+    if record['verdict'] != 'APPROVED' or record['blockingFindings']:
+        raise ValueError('Opus did not approve')
+    repo, number, head, base = (record['repository'], record['pullRequest'],
+                                record['headSha'], record['baseSha'])
+    pr = gh(f'repos/{repo}/pulls/{number}')
+    if (pr.get('state') != 'open' or pr.get('draft') is not False or
+            pr.get('mergeable') is not True or pr.get('mergeable_state') != 'clean' or
+            pr.get('head', {}).get('sha') != head or pr.get('base', {}).get('sha') != base or
+            pr.get('base', {}).get('ref') != 'main'):
+        raise ValueError('PR not mergeable or changed')
+    filenames = [f[k] for f in pages(f'repos/{repo}/pulls/{number}/files')
+                 for k in ('filename', 'previous_filename') if k in f]
+    if classify(filenames)['classification'] != 'candidate':
+        raise ValueError('Protected paths require human review')
+    checks = pages(f'repos/{repo}/commits/{head}/check-runs', 'check_runs')
+    for name in ('build', 'secrets'):
+        matching = [c for c in checks if c.get('name') == name]
+        if len(matching) != 1 or matching[0].get('head_sha') != head or matching[0].get('conclusion') != 'success' or matching[0].get('status') != 'completed':
+            raise ValueError('Required CI check missing, failed or ambiguous')
+        expected_app = os.environ.get('TRUSTED_CI_APP_ID', '')
+        if not expected_app.isdigit() or str(matching[0].get('app', {}).get('id')) != expected_app:
+            raise ValueError('Untrusted CI check identity')
+    # This is a shadow result. No write credentials or merge authorization.
+    return {'eligible': True, 'repository': repo, 'pr': number, 'head': head,
+            'base': base, 'commentId': comment_id, 'nonce': nonce}
+
+
+def main():
+    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    result = evaluate(event, os.environ['LOCAL_REVIEW_PUBLIC_KEY'])
+    print(json.dumps(result))
+
+
+if __name__ == '__main__':
+    main()

@@ -6,32 +6,30 @@ permissions:
   contents: read
   pull-requests: read
   issues: read
+  checks: read
+concurrency:
+  group: trusted-review-${{ github.repository }}-${{ github.event.issue.number }}
+  cancel-in-progress: false
 jobs:
-  verify:
-    # Pilot is intentionally read-only. Do not issue a GitHub App token or publish checks.
+  validate:
+    # Shadow pilot. No write token and no automatic merge until audited.
     if: ${{ github.event.issue.pull_request != null && startsWith(github.event.comment.body, '<!-- trusted-local-opus-review:v1 -->') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
       issues: read
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
-      - name: Verify signed review (no publishing credentials)
+      - name: Install pinned verification dependency
+        run: python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
+      - name: Verify signature and merge eligibility (read-only)
         env:
           GH_TOKEN: ${{ github.token }}
           LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
-          LOCAL_REVIEW_RESULT_FILE: ${{ runner.temp }}/validated-local-review.json
-        run: |
-          python3 -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography==46.0.5'
-          python3 .github/scripts/local_review_transport.py
-      - name: Record pilot validation artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: verified-local-${{ github.run_id }}
-          path: ${{ runner.temp }}/validated-local-review.json
-          retention-days: 1
-          if-no-files-found: error
+          TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
+        run: python3 .github/scripts/local_merge_eligibility.py
