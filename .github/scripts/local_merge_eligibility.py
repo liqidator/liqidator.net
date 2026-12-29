@@ -9,24 +9,31 @@ from trusted_merge import gh, pages
 
 
 def check_unique_review(repo, number, head, base, comment_id, nonce, public_key):
-    """Require exactly one signed review for the current commit pair.
+    """Fail closed on multiple authentic reviews for the same commit pair.
 
-    Any malformed or conflicting signed review is a reason to stop, not to
-    silently select an approval. This is a snapshot check, not a durable lock.
+    Historical signatures are checked at issuance, not at the current time.
+    This snapshot is NOT a durable replay ledger; auto-merge stays disabled.
     """
+    author = os.environ.get('TRUSTED_LOCAL_REVIEW_AUTHOR', '')
+    if not author:
+        raise ValueError('Trusted review author not configured')
     comments = pages(f'repos/{repo}/issues/{number}/comments')
     matches = []
     for comment in comments:
+        if comment.get('user', {}).get('login') != author:
+            continue
         body = comment.get('body')
         if not isinstance(body, str) or not body.startswith(MARKER):
             continue
         try:
             envelope = parse_comment(body)
-            record = verify_envelope(envelope, public_key)
+            # Preserve strict signature and structural verification, without
+            # making a past signed review expire retroactively for this scan.
+            record = verify_envelope(envelope, public_key, now=envelope['issuedAt'])
         except (ValueError, KeyError, TypeError) as exc:
-            raise ValueError('Unverifiable signed review comment') from exc
+            raise ValueError('Unverifiable trusted review comment') from exc
         if record.get('repository') != repo or record.get('pullRequest') != number:
-            raise ValueError('Signed review identity mismatch')
+            raise ValueError('Trusted review identity mismatch')
         if record.get('headSha') == head and record.get('baseSha') == base:
             matches.append((comment.get('id'), envelope.get('nonce')))
     if matches != [(comment_id, nonce)]:
@@ -34,11 +41,13 @@ def check_unique_review(repo, number, head, base, comment_id, nonce, public_key)
 
 
 def evaluate(event, public_key):
+    author = os.environ.get('TRUSTED_LOCAL_REVIEW_AUTHOR', '')
+    if not author or event.get('comment', {}).get('user', {}).get('login') != author:
+        raise ValueError('Untrusted review author')
     record, comment_id, nonce = validate_event(event, public_key)
     if record['verdict'] != 'APPROVED' or record['blockingFindings']:
         raise ValueError('Opus did not approve')
-    repo, number, head, base = (record['repository'], record['pullRequest'],
-                                record['headSha'], record['baseSha'])
+    repo, number, head, base = (record['repository'], record['pullRequest'], record['headSha'], record['baseSha'])
     check_unique_review(repo, number, head, base, comment_id, nonce, public_key)
     pr = gh(f'repos/{repo}/pulls/{number}')
     if (pr.get('state') != 'open' or pr.get('draft') is not False or
@@ -64,8 +73,7 @@ def evaluate(event, public_key):
 
 def main():
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
-    result = evaluate(event, os.environ['LOCAL_REVIEW_PUBLIC_KEY'])
-    print(json.dumps(result))
+    print(json.dumps(evaluate(event, os.environ['LOCAL_REVIEW_PUBLIC_KEY'])))
 
 
 if __name__ == '__main__':
