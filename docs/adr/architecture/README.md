@@ -17,3 +17,4 @@
 - [Shared contracts and libraries](015-shared-projects.md) — Accepted
 - [Idempotency keys for BFF actions](016-idempotency-keys.md) — Accepted
 - [Who decides, and how ADRs change](017-decision-authority.md) — Accepted
+- [Conditional autonomous squash merge of implementation PRs](018-autonomous-implementation-merge.md) — Proposed
