@@ -1,10 +1,12 @@
 #!/bin/sh
-# Read-only evidence collection. Run with GitHub CLI read access, NOT the signing key.
+# Read-only evidence collection. Run from the repository with GitHub CLI read access.
 set -eu
-repo=liqidator/liqidator.net
 pr=55
 out=${1:?Usage: collect-review-evidence.sh OUTPUT_DIRECTORY}
 mkdir -p "$out"
+# Resolve repository identity from the checked-out GitHub repository, not a literal.
+repo=$(gh repo view --json nameWithOwner --jq '.nameWithOwner')
+[ -n "$repo" ] || { echo 'Cannot resolve repository identity' >&2; exit 1; }
 gh pr view "$pr" --repo "$repo" --json number,headRefOid,baseRefOid,isDraft,state,mergeStateStatus > "$out/pr.json"
 gh pr checks "$pr" --repo "$repo" > "$out/checks.txt"
 gh pr diff "$pr" --repo "$repo" > "$out/diff.patch"
