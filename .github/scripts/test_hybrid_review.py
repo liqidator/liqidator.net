@@ -14,7 +14,7 @@ class HybridReviewTests(unittest.TestCase):
         self.public = base64.b64encode(self.key.public_key().public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)).decode()
         now = int(time.time())
         self.envelope = {'schemaVersion': 1, 'provider': 'local', 'issuedAt': now, 'expiresAt': now + 300, 'nonce': 'a' * 32,
-            'review': {'repository': 'liqidator/liqidator.net', 'pullRequest': 55, 'headSha': 'a' * 40, 'baseSha': 'b' * 40,
+            'review': {'repository': 'sample-org/sample-repository', 'pullRequest': 55, 'headSha': 'a' * 40, 'baseSha': 'b' * 40,
                        'model': 'claude-opus-test', 'verdict': 'APPROVED', 'blockingFindings': [], 'warnings': [], 'summary': 'ok'}}
         self.sign()
 
