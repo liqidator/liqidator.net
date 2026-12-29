@@ -34,8 +34,9 @@ jobs:
         run: python3 .github/scripts/local_merge_eligibility.py
   merge:
     needs: validate
-    # Fail closed until sandbox E2E, replay audit and branch protection verified.
+    # Deliberately disabled until real sandbox E2E and replay audit are approved.
     if: ${{ false }}
+    environment: trusted-local-merge
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -54,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
           TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
-          TRUSTED_LOCAL_SQUASH_ENABLED: 'true'
+          TRUSTED_LOCAL_SQUASH_ENABLED: ${{ vars.TRUSTED_LOCAL_SQUASH_ENABLED }}
         run: python3 .github/scripts/trusted_local_squash.py preflight
       - name: Obtain short-lived merge-only App token
         id: merge-token
@@ -69,6 +70,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LOCAL_REVIEW_PUBLIC_KEY: ${{ vars.LOCAL_REVIEW_PUBLIC_KEY }}
           TRUSTED_CI_APP_ID: ${{ vars.TRUSTED_CI_APP_ID }}
-          TRUSTED_LOCAL_SQUASH_ENABLED: 'true'
+          TRUSTED_LOCAL_SQUASH_ENABLED: ${{ vars.TRUSTED_LOCAL_SQUASH_ENABLED }}
           TRUSTED_MERGE_TOKEN: ${{ steps.merge-token.outputs.token }}
         run: python3 .github/scripts/trusted_local_squash.py merge
