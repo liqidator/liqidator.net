@@ -1,4 +1,5 @@
 """Strictly parse and validate signed review from an issue_comment event."""
+import base64
 import json
 import os
 import re
@@ -11,10 +12,16 @@ MARKER = '<!-- trusted-local-opus-review:v1 -->'
 def parse_comment(body):
     if type(body) is not str or len(body.encode('utf-8')) > 25000:
         raise ValueError('Invalid comment size')
-    match = re.fullmatch(re.escape(MARKER) + r'\n```json\n([^`]+)\n```', body)
+    match = re.fullmatch(re.escape(MARKER) + r'\n```base64\n([A-Za-z0-9+/=]+)\n```', body)
     if not match:
         raise ValueError('Invalid review comment format')
-    return json.loads(match.group(1))
+    try:
+        raw = base64.b64decode(match.group(1), validate=True)
+        if len(raw) > 18000:
+            raise ValueError('Review envelope too large')
+        return json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        raise ValueError('Invalid review envelope encoding') from None
 
 
 def gh(path):
@@ -33,7 +40,6 @@ def validate_event(event, public_key):
     record = verify_envelope(envelope, public_key)
     if record['repository'] != repo or record['pullRequest'] != number:
         raise ValueError('Review belongs to another PR')
-    # Re-fetch transport and PR from GitHub, not only the webhook payload.
     remote = gh(f"repos/{repo}/issues/comments/{comment['id']}")
     if remote.get('body') != comment['body'] or remote.get('id') != comment['id']:
         raise ValueError('Transport changed')
