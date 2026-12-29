@@ -17,12 +17,14 @@ CHECKS = [{'name': name, 'head_sha': HEAD, 'conclusion': 'success',
 
 class EligibilityTests(unittest.TestCase):
     @patch.dict('os.environ', {'TRUSTED_CI_APP_ID': '42'})
-    @patch.object(eligibility, 'classify', return_value={'classification': 'candidate'})
+    @patch.object(eligibility, 'parse_comment', return_value={'nonce': 'f' * 32})
+    @patch.object(eligibility, 'verify_envelope', return_value=RECORD)
     @patch.object(eligibility, 'pages')
     @patch.object(eligibility, 'gh', return_value=PR)
     @patch.object(eligibility, 'validate_event', return_value=(RECORD, 10, 'f' * 32))
-    def test_eligible_read_only(self, verify, gh, pages, classify):
-        pages.side_effect = [[{'filename': 'src/Main.java'}], CHECKS]
+    def test_eligible_read_only(self, verify, gh, pages, signature, parse):
+        pages.side_effect = [[{'id': 10, 'body': eligibility.MARKER}],
+                             [{'filename': 'src/Main.java'}], CHECKS]
         self.assertTrue(eligibility.evaluate({}, 'key')['eligible'])
 
     @patch.object(eligibility, 'validate_event', return_value=({**RECORD, 'verdict': 'REJECTED'}, 10, 'f' * 32))
@@ -31,9 +33,63 @@ class EligibilityTests(unittest.TestCase):
             eligibility.evaluate({}, 'key')
 
     @patch.object(eligibility, 'validate_event', return_value=(RECORD, 10, 'f' * 32))
+    @patch.object(eligibility, 'pages', return_value=[])
+    def test_missing_signed_comment_rejected(self, *_):
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
+            eligibility.evaluate({}, 'key')
+
+    @patch.object(eligibility, 'parse_comment', return_value={'nonce': 'f' * 32})
+    @patch.object(eligibility, 'verify_envelope', return_value=RECORD)
+    @patch.object(eligibility, 'pages', return_value=[{'id': 10, 'body': eligibility.MARKER},
+                                                       {'id': 11, 'body': eligibility.MARKER}])
+    def test_duplicate_signed_review_rejected(self, *_):
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
+            eligibility.check_unique_review('example/repo', 7, HEAD, BASE, 10, 'f' * 32, 'key')
+
+    @patch.object(eligibility, 'parse_comment', side_effect=ValueError('invalid'))
+    @patch.object(eligibility, 'pages', return_value=[{'id': 10, 'body': eligibility.MARKER}])
+    def test_invalid_signed_comment_rejected(self, *_):
+        with self.assertRaisesRegex(ValueError, 'Unverifiable'):
+            eligibility.check_unique_review('example/repo', 7, HEAD, BASE, 10, 'f' * 32, 'key')
+
+    @patch.object(eligibility, 'validate_event', return_value=(RECORD, 10, 'f' * 32))
+    @patch.object(eligibility, 'check_unique_review')
     @patch.object(eligibility, 'gh', return_value={**PR, 'head': {'sha': 'c' * 40}})
     def test_stale_head_rejected(self, *_):
         with self.assertRaises(ValueError):
+            eligibility.evaluate({}, 'key')
+
+    @patch.object(eligibility, 'validate_event', return_value=(RECORD, 10, 'f' * 32))
+    @patch.object(eligibility, 'check_unique_review')
+    @patch.object(eligibility, 'gh', return_value={**PR, 'draft': True})
+    def test_draft_rejected(self, *_):
+        with self.assertRaises(ValueError):
+            eligibility.evaluate({}, 'key')
+
+    @patch.object(eligibility, 'validate_event', return_value=(RECORD, 10, 'f' * 32))
+    @patch.object(eligibility, 'check_unique_review')
+    @patch.object(eligibility, 'gh', return_value=PR)
+    @patch.object(eligibility, 'pages', side_effect=[[{'filename': 'tools/local-review/runner.py'}], CHECKS])
+    def test_signer_protected(self, *_):
+        with self.assertRaisesRegex(ValueError, 'Protected'):
+            eligibility.evaluate({}, 'key')
+
+    @patch.dict('os.environ', {'TRUSTED_CI_APP_ID': '42'})
+    @patch.object(eligibility, 'validate_event', return_value=(RECORD, 10, 'f' * 32))
+    @patch.object(eligibility, 'check_unique_review')
+    @patch.object(eligibility, 'gh', return_value=PR)
+    @patch.object(eligibility, 'pages', side_effect=[[{'filename': 'src/Main.java'}], CHECKS + [CHECKS[0]]])
+    def test_duplicate_ci_rejected(self, *_):
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            eligibility.evaluate({}, 'key')
+
+    @patch.dict('os.environ', {'TRUSTED_CI_APP_ID': '99'})
+    @patch.object(eligibility, 'validate_event', return_value=(RECORD, 10, 'f' * 32))
+    @patch.object(eligibility, 'check_unique_review')
+    @patch.object(eligibility, 'gh', return_value=PR)
+    @patch.object(eligibility, 'pages', side_effect=[[{'filename': 'src/Main.java'}], CHECKS])
+    def test_wrong_ci_app_rejected(self, *_):
+        with self.assertRaisesRegex(ValueError, 'Untrusted'):
             eligibility.evaluate({}, 'key')
 
 
